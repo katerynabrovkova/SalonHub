@@ -65,8 +65,11 @@ def customer_account(salon, customer):
 
 
 def test_account_can_cancel_its_own_customers_appointment(
-    client, salon, customer, specialist, service, customer_account
+    client, salon, customer, specialist, service, customer_account, monkeypatch
 ):
+    # Before START: a cancel at or after the start is a 409
+    # (docs/DECISIONS.md § Cancellation, 28.11.2026).
+    monkeypatch.setattr(timezone, "now", lambda: START - dt.timedelta(hours=1))
     appt = make_appointment(
         salon=salon,
         customer=customer,
@@ -373,6 +376,32 @@ def test_account_cannot_cancel_an_already_cancelled_appointment(
 
     assert response.status_code == 409
     assert response.data["error"]["details"] == {"current_status": AppointmentStatus.CANCELLED}
+
+
+def test_account_cannot_cancel_an_appointment_that_has_already_started(
+    client, salon, customer, specialist, service, customer_account
+):
+    """docs/DECISIONS.md § Cancellation (28.11.2026): once `now >=
+    start_datetime` the cancel is a 409 with its own code. Started an hour
+    ago by the real request-time clock and still CONFIRMED (the completion
+    sweep has not run), same relative-time approach as the refund tests
+    above."""
+    appt = make_appointment(
+        salon=salon,
+        customer=customer,
+        specialist=specialist,
+        service=service,
+        start=timezone.now() - dt.timedelta(hours=1),
+        status=AppointmentStatus.CONFIRMED,
+    )
+
+    client.force_authenticate(user=customer_account)
+    response = client.post(_cancel_url(salon, appt))
+
+    assert response.status_code == 409
+    assert response.data["error"]["code"] == "appointment_already_started"
+    with tenant_context(salon.id):
+        assert Appointment.objects.get(pk=appt.id).status == AppointmentStatus.CONFIRMED
 
 
 # --- 5. Unauthenticated request is rejected ---------------------------------

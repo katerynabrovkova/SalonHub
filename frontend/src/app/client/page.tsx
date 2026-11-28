@@ -44,6 +44,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError, RenewalUnsureError } from "@/lib/api/errors";
 import { cancelConfirmText, DEPOSIT_OUTCOME_LABELS } from "@/lib/booking/cancelTexts";
+import { hasStarted } from "@/lib/booking/hasStarted";
 import { getMyAppointments, type MyAppointment } from "@/lib/booking/getMyAppointments";
 import { payForAppointment } from "@/lib/booking/payForAppointment";
 import { formatSalonDateTime } from "@/lib/datetime/formatSalonDateTime";
@@ -188,6 +189,8 @@ function dashboardCancelConfirmText(appointment: MyAppointment, nowMs: number): 
 
 interface AppointmentCardProps {
   appointment: MyAppointment;
+  /** The moment the list was fetched; a started appointment has no cancel button. */
+  asOfMs: number;
   onCancel: (appointment: MyAppointment) => void;
   cancelling: boolean;
   onPay: (id: number) => void;
@@ -196,6 +199,7 @@ interface AppointmentCardProps {
 
 function AppointmentCard({
   appointment,
+  asOfMs,
   onCancel,
   cancelling,
   onPay,
@@ -203,7 +207,9 @@ function AppointmentCard({
 }: AppointmentCardProps) {
   const badge = STATUS_BADGES[appointment.status];
   const line = moneyLine(appointment);
-  const cancellable = CANCELLABLE_STATUSES.has(appointment.status);
+  const cancellable =
+    CANCELLABLE_STATUSES.has(appointment.status) &&
+    !hasStarted(appointment.start_datetime, asOfMs);
   const payable = appointment.status === "pending_payment";
   const awaitingConfirmation =
     payable && (payState.started || appointment.payment_status === "pending");
@@ -269,6 +275,7 @@ function AppointmentCard({
 interface AppointmentSectionProps {
   title: string;
   appointments: MyAppointment[];
+  asOfMs: number;
   emptyMessage: string;
   onCancel: (appointment: MyAppointment) => void;
   cancellingId: number | null;
@@ -279,6 +286,7 @@ interface AppointmentSectionProps {
 function AppointmentSection({
   title,
   appointments,
+  asOfMs,
   emptyMessage,
   onCancel,
   cancellingId,
@@ -296,6 +304,7 @@ function AppointmentSection({
             <AppointmentCard
               key={appointment.id}
               appointment={appointment}
+              asOfMs={asOfMs}
               onCancel={onCancel}
               cancelling={cancellingId === appointment.id}
               onPay={onPay}
@@ -434,6 +443,7 @@ export default function ClientDashboardPage() {
         <AppointmentSection
           title="Найближчі"
           appointments={upcoming}
+          asOfMs={asOfMs}
           emptyMessage="Немає майбутніх записів."
           onCancel={handleCancel}
           cancellingId={cancellingId}
@@ -444,6 +454,7 @@ export default function ClientDashboardPage() {
         <AppointmentSection
           title="Минулі"
           appointments={past}
+          asOfMs={asOfMs}
           emptyMessage="Немає минулих записів."
           onCancel={handleCancel}
           cancellingId={cancellingId}

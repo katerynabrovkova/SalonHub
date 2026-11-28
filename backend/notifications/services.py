@@ -590,7 +590,7 @@ def _build_booking_email(
         # A booking made less than 24 hours ahead must not promise a refund
         # until a moment that has already passed: decided at build time,
         # with the cancel flow's own comparison.
-        deadline = amounts.refund_deadline_or_none(appointment)
+        deadline = amounts.refund_deadline_or_none(appointment, now=now)
         if deadline is not None and amounts.cancellation_refunds_at(appointment, now):
             lines.append(
                 texts["deadline"].format(

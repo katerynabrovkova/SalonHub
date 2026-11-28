@@ -260,8 +260,9 @@ def test_guest_token_write_is_exempt_from_csrf(
 ) -> None:
     # The guest token expires 30 days after the fixed START appointment
     # ends, checked against the real timezone.now() (booking/guest_tokens.py);
-    # freeze now to START so the token stays valid regardless of the date.
-    monkeypatch.setattr(timezone, "now", lambda: START)
+    # freeze now an hour before START so the token stays valid regardless of
+    # the date and the cancel is not refused as already started.
+    monkeypatch.setattr(timezone, "now", lambda: START - dt.timedelta(hours=1))
     appointment = make_appointment(
         salon=salon, customer=customer, specialist=specialist, service=service, start=START
     )

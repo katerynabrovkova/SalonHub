@@ -17,11 +17,12 @@ from decimal import Decimal
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import Account, AccountRole, Customer
 from booking import services as booking_services
-from booking.models import AppointmentStatus, CancelledBy
+from booking.models import Appointment, AppointmentStatus, CancelledBy
 from booking.services import REFUND_ELIGIBILITY_CUTOFF
 from catalog.models import Service, ServiceCategory
 from core.tenancy import tenant_context
@@ -479,8 +480,11 @@ def _refund_deadline(row) -> dt.datetime | None:
     "appointment_status", [AppointmentStatus.CONFIRMED, AppointmentStatus.PENDING_PAYMENT]
 )
 def test_refund_deadline_is_start_minus_cutoff_for_a_succeeded_payment(
-    client, salon, customer, specialist, service, customer_account, appointment_status
+    client, salon, customer, specialist, service, customer_account, appointment_status, monkeypatch
 ):
+    # Before START: once started the deadline is null (docs/DECISIONS.md §
+    # Cancellation, 28.11.2026).
+    monkeypatch.setattr(timezone, "now", lambda: START - dt.timedelta(days=3))
     appt = make_appointment(
         salon=salon,
         customer=customer,
@@ -550,12 +554,46 @@ def test_refund_deadline_is_null_when_the_appointment_can_no_longer_be_cancelled
     assert row["refund_deadline"] is None
 
 
+def test_refund_deadline_is_null_once_a_paid_confirmed_appointment_has_started(
+    client, salon, customer, specialist, service, customer_account
+):
+    """docs/DECISIONS.md § Cancellation (28.11.2026): once the appointment
+    has started it can no longer be cancelled, so there is no deadline.
+    Started an hour ago and ending in an hour by the real request-time clock
+    (still CONFIRMED: the completion sweep keys on end_datetime)."""
+    now = timezone.now()
+    appt = make_appointment(
+        salon=salon,
+        customer=customer,
+        specialist=specialist,
+        service=service,
+        start=now - dt.timedelta(hours=1),
+        status=AppointmentStatus.CONFIRMED,
+    )
+    with tenant_context(salon.id):
+        Appointment.objects.filter(pk=appt.pk).update(
+            end_datetime=now + dt.timedelta(hours=1),
+            blocked_until=now + dt.timedelta(hours=1),
+        )
+    _make_payment(salon, appt, status=PaymentStatus.SUCCEEDED)
+
+    client.force_authenticate(user=customer_account)
+    response = client.get(_mine_url(salon))
+
+    (row,) = response.data["results"]
+    assert row["status"] == AppointmentStatus.CONFIRMED
+    assert row["refund_deadline"] is None
+
+
 def test_refund_deadline_follows_the_cutoff_constant_not_a_hardcoded_24h(
     client, salon, customer, specialist, service, customer_account, monkeypatch
 ):
     """Fails if the serializer hardcodes 24h instead of deriving the value
     from booking.services' cutoff, the same one cancel_appointment uses."""
     monkeypatch.setattr(booking_services, "REFUND_ELIGIBILITY_CUTOFF", dt.timedelta(hours=37))
+    # Before START: once started the deadline is null (docs/DECISIONS.md §
+    # Cancellation, 28.11.2026).
+    monkeypatch.setattr(timezone, "now", lambda: START - dt.timedelta(days=3))
     appt = make_appointment(
         salon=salon,
         customer=customer,

@@ -49,6 +49,16 @@ const START = "2026-11-14T14:00:00+02:00";
 const END = "2026-11-14T15:30:00+02:00";
 const DEADLINE = "2026-11-13T14:00:00+02:00";
 const DEADLINE_MS = new Date(DEADLINE).getTime();
+// A fixed moment before START (and before DEADLINE), so the cancel button is
+// shown whatever the real date is: it is hidden once START has passed
+// (docs/DECISIONS.md "Guest manage page", States, 28.11.2026).
+const BEFORE_START_MS = new Date("2026-11-12T10:00:00+02:00").getTime();
+
+/** Fakes only `Date`, frozen before START. */
+function freezeBeforeStart() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(BEFORE_START_MS);
+}
 
 function detail(overrides: Record<string, unknown> = {}) {
   return {
@@ -180,6 +190,7 @@ describe("ManageAppointment", () => {
   // --- cancel confirmation -----------------------------------------------------
 
   it("test_confirmation_before_the_refund_deadline_is_the_dashboard_refund_text", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(DEADLINE_MS - 60 * 60 * 1000);
@@ -190,6 +201,7 @@ describe("ManageAppointment", () => {
   });
 
   it("test_confirmation_after_the_refund_deadline_is_the_dashboard_no_refund_text", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(DEADLINE_MS + 60 * 1000);
@@ -200,6 +212,7 @@ describe("ManageAppointment", () => {
   });
 
   it("test_confirmation_without_a_refund_deadline_is_the_dashboard_plain_text", async () => {
+    freezeBeforeStart();
     await renderLoaded(
       detail({ refund_deadline: null, deposit_amount: "24.00", amount_due_at_visit: null }),
     );
@@ -212,6 +225,7 @@ describe("ManageAppointment", () => {
   // --- cancel ----------------------------------------------------------------
 
   it("test_confirming_sends_the_cancel_request_with_the_token_and_shows_the_outcome", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     guestApiRequestMock.mockResolvedValueOnce(
       detail({ status: "cancelled", deposit_outcome: "refund_processing", refund_deadline: null }),
@@ -235,6 +249,7 @@ describe("ManageAppointment", () => {
   });
 
   it("test_dismissing_the_confirmation_sends_nothing", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     vi.mocked(window.confirm).mockReturnValue(false);
 
@@ -276,6 +291,20 @@ describe("ManageAppointment", () => {
     },
   );
 
+  it("test_confirmed_booking_past_its_start_shows_the_past_message_and_no_button", async () => {
+    // docs/DECISIONS.md "Guest manage page", States (28.11.2026). The clock
+    // is frozen 30 minutes after START (before END), so this holds whatever
+    // the real date is.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(START).getTime() + 30 * 60 * 1000);
+
+    // refund_deadline null, as the backend returns it once started.
+    await renderLoaded(detail({ status: "confirmed", refund_deadline: null }));
+
+    expect(screen.getByText("Цей запис уже минув.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: CANCEL_BUTTON })).not.toBeInTheDocument();
+  });
+
   // --- errors ----------------------------------------------------------------
 
   it("test_invalid_or_expired_token_on_load_shows_the_invalid_link_message_and_a_home_link", async () => {
@@ -291,6 +320,7 @@ describe("ManageAppointment", () => {
   });
 
   it("test_409_on_cancel_reloads_the_detail_and_shows_the_current_state", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     guestApiRequestMock.mockRejectedValueOnce(
       new ApiError(409, "invalid_state_transition", "Not valid.", { current_status: "cancelled" }),
@@ -316,6 +346,7 @@ describe("ManageAppointment", () => {
   // A 400 on cancel is the token's cancel capability already spent or the
   // link expired: the page reloads the detail and shows what it returns.
   it("test_400_on_cancel_reloads_the_detail_and_shows_the_already_cancelled_state", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     guestApiRequestMock.mockRejectedValueOnce(
       new ApiError(400, "invalid_or_expired_token", "This link is invalid or has expired."),
@@ -345,6 +376,7 @@ describe("ManageAppointment", () => {
   });
 
   it("test_400_on_cancel_with_an_expired_link_reloads_and_shows_the_invalid_link_message", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     const expired = new ApiError(
       400,
@@ -370,6 +402,7 @@ describe("ManageAppointment", () => {
   });
 
   it("test_network_error_on_cancel_shows_the_error_and_the_button_works_again", async () => {
+    freezeBeforeStart();
     await renderLoaded();
     guestApiRequestMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 

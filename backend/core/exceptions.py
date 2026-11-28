@@ -104,6 +104,20 @@ class InvalidStateTransitionError(DomainError):
     default_message = "This action isn't valid for the current state."
 
 
+class AppointmentAlreadyStartedError(DomainError):
+    """
+    docs/DECISIONS.md § Cancellation (decided 28.11.2026): a cancel at or
+    after the appointment's start (`now >= start_datetime`). Raised by
+    booking.services.cancel_appointment for every caller; its own code, not
+    `invalid_state_transition`, so a client can tell "too late" from "already
+    changed".
+    """
+
+    code = "appointment_already_started"
+    status_code = status.HTTP_409_CONFLICT
+    default_message = "This appointment has already started and can no longer be cancelled."
+
+
 class EmailNotVerifiedError(DomainError):
     """
     docs/DECISIONS.md § Stage 15 planning, item 5, "Cycle B — account

@@ -12,15 +12,19 @@ from tests.conftest import make_appointment
 pytestmark = pytest.mark.django_db
 
 START = dt.datetime(2026, 9, 1, 10, 0, tzinfo=dt.UTC)
+# A successful cancel must happen before the start (docs/DECISIONS.md §
+# Cancellation, 28.11.2026: at or after it is a 409).
+BEFORE_START = START - dt.timedelta(hours=1)
 
 
-def _freeze_now(monkeypatch: pytest.MonkeyPatch) -> None:
+def _freeze_now(monkeypatch: pytest.MonkeyPatch, now: dt.datetime = START) -> None:
     """validate_guest_token checks expires_at (appointment end + 30 days,
     booking/guest_tokens.py) against the real timezone.now(), and START is
     a fixed literal, so a valid-token test fails once the real date passes
-    that expiry. Freezing now to START keeps the token valid forever, the
-    same fix as test_guest_token_derive.py."""
-    monkeypatch.setattr(timezone, "now", lambda: START)
+    that expiry. Freezing now to START (or BEFORE_START, for a cancel that
+    must succeed) keeps the token valid forever, the same fix as
+    test_guest_token_derive.py."""
+    monkeypatch.setattr(timezone, "now", lambda: now)
 
 
 @pytest.fixture
@@ -143,7 +147,7 @@ def test_all_guest_token_failure_modes_produce_an_identical_response(
 def test_cancel_transitions_status_and_records_cancelled_by_guest(
     monkeypatch, client, salon, appointment, token
 ):
-    _freeze_now(monkeypatch)
+    _freeze_now(monkeypatch, BEFORE_START)
     response = client.post(_cancel_url(salon, appointment), HTTP_X_GUEST_TOKEN=token)
 
     assert response.status_code == 200
@@ -156,7 +160,7 @@ def test_cancel_transitions_status_and_records_cancelled_by_guest(
 def test_cancelling_twice_rejects_the_second_attempt_but_retrieve_still_works(
     monkeypatch, client, salon, appointment, token
 ):
-    _freeze_now(monkeypatch)
+    _freeze_now(monkeypatch, BEFORE_START)
     first = client.post(_cancel_url(salon, appointment), HTTP_X_GUEST_TOKEN=token)
     assert first.status_code == 200
 
@@ -191,6 +195,25 @@ def test_cancel_is_rejected_for_an_appointment_not_in_an_active_status(
     assert response.data["error"]["code"] == "invalid_state_transition"
 
 
+def test_cancel_after_start_is_rejected_and_does_not_use_up_the_token(
+    monkeypatch, client, salon, appointment, token
+):
+    """docs/DECISIONS.md § Cancellation (28.11.2026): a guest cancel after
+    start is a 409 with its own code, and the token's cancel capability is
+    not spent (cancelled_via_token_at stays null)."""
+    monkeypatch.setattr(timezone, "now", lambda: START + dt.timedelta(minutes=30))
+
+    response = client.post(_cancel_url(salon, appointment), HTTP_X_GUEST_TOKEN=token)
+
+    assert response.status_code == 409
+    assert response.data["error"]["code"] == "appointment_already_started"
+    appointment.refresh_from_db()
+    assert appointment.status == AppointmentStatus.CONFIRMED
+    with tenant_context(salon.id):
+        token_row = GuestAccessToken.objects.get(appointment=appointment)
+    assert token_row.cancelled_via_token_at is None
+
+
 def test_cancel_updates_both_the_appointment_and_the_token_row(
     monkeypatch, client, salon, appointment, token
 ):
@@ -201,7 +224,7 @@ def test_cancel_updates_both_the_appointment_and_the_token_row(
     thing most at risk of being dropped when the inline logic moves into the
     service — proving both effects land guards the rewrite.
     """
-    _freeze_now(monkeypatch)
+    _freeze_now(monkeypatch, BEFORE_START)
     response = client.post(_cancel_url(salon, appointment), HTTP_X_GUEST_TOKEN=token)
 
     assert response.status_code == 200

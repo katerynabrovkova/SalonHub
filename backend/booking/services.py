@@ -44,6 +44,7 @@ from booking.models import (
 from catalog.models import Service
 from core.exceptions import (
     AccountLinkUnavailableError,
+    AppointmentAlreadyStartedError,
     EmailNotVerifiedError,
     InvalidStateTransitionError,
     PaymentProviderError,
@@ -531,7 +532,9 @@ def cancel_appointment(
     recheck both happen inside the same atomic() block, in that order, so
     the row is locked before its status is read — closing the lost-update
     window a future concurrent sweep (Stage 7.F) could otherwise race
-    through between an unlocked read and the write.
+    through between an unlocked read and the write. After the status check,
+    a cancel at or after `start_datetime` raises
+    AppointmentAlreadyStartedError (409), for every caller.
 
     Refund eligibility (docs/DECISIONS.md § "Refund-eligibility gap (found
     19.09.2026, closing Stage 8)") is decided inside the cancellation
@@ -565,6 +568,11 @@ def cancel_appointment(
         appointment = Appointment.objects.select_for_update().get(salon=salon, pk=appointment_id)
         if appointment.status not in ACTIVE_APPOINTMENT_STATUSES:
             raise InvalidStateTransitionError(details={"current_status": appointment.status})
+        # docs/DECISIONS.md § Cancellation (28.11.2026): the exact start
+        # counts as started. Checked on the locked row, before any write, so
+        # nothing is saved, notified or refunded.
+        if now >= appointment.start_datetime:
+            raise AppointmentAlreadyStartedError()
 
         appointment.status = AppointmentStatus.CANCELLED
         appointment.cancelled_at = now

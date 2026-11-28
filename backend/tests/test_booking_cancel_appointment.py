@@ -40,8 +40,9 @@ import pytest
 
 from booking.models import Appointment, AppointmentStatus, CancelledBy
 from booking.services import cancel_appointment
-from core.exceptions import InvalidStateTransitionError
+from core.exceptions import DomainError, InvalidStateTransitionError
 from core.tenancy import tenant_context
+from notifications.models import Notification, NotificationTrigger
 from payments.models import Payment, PaymentStatus
 from payments.providers.mock import MockPaymentProvider
 from tests.conftest import make_appointment
@@ -695,3 +696,92 @@ def test_cancel_appointment_still_cancels_even_when_the_refund_provider_call_fai
         row = Appointment.objects.get(pk=appt.id)
     assert row.status == AppointmentStatus.CANCELLED
     assert _payment_status(salon, payment.id) == PaymentStatus.REFUND_PENDING
+
+
+# --- Cancel after start (docs/DECISIONS.md § Cancellation, 28.11.2026) -------
+# `now >= start_datetime` is rejected with its own 409 code
+# `appointment_already_started`, checked inside the locked block after the
+# status check, for every caller. The exception class does not exist yet, so
+# these tests catch the DomainError base and assert on its `code`.
+# cancelled_by=STAFF on the rejected cases: a staff cancel is always
+# refund-eligible, so without the new check refund_due would become True and
+# the refund_due assertion has teeth.
+
+
+def _confirmed_paid_appointment(salon, specialist, service, customer):
+    appt = make_appointment(
+        salon=salon,
+        customer=customer,
+        specialist=specialist,
+        service=service,
+        start=START,
+        status=AppointmentStatus.CONFIRMED,
+    )
+    payment = _make_succeeded_payment(salon, appt)
+    return appt, payment
+
+
+def _assert_cancel_rejected_as_already_started(salon, appt, payment, *, now):
+    with tenant_context(salon.id), pytest.raises(DomainError) as excinfo:
+        cancel_appointment(
+            appointment_id=appt.id,
+            salon=salon,
+            cancelled_by=CancelledBy.STAFF,
+            now=now,
+            provider=_FakeRefundProvider(),
+        )
+    assert excinfo.value.code == "appointment_already_started"
+
+    with tenant_context(salon.id):
+        row = Appointment.objects.get(pk=appt.id)
+        assert row.status == AppointmentStatus.CONFIRMED
+        assert row.cancelled_at is None
+        assert not Notification.objects.filter(
+            appointment=appt, trigger_type=NotificationTrigger.BOOKING_CANCELLED
+        ).exists()
+        assert Payment.objects.get(pk=payment.id).refund_due is False
+
+
+def test_cancel_appointment_rejects_a_confirmed_appointment_exactly_at_its_start(
+    salon, specialist, service, customer
+):
+    """The exact start counts as started (`now >= start_datetime`)."""
+    appt, payment = _confirmed_paid_appointment(salon, specialist, service, customer)
+
+    _assert_cancel_rejected_as_already_started(salon, appt, payment, now=START)
+
+
+def test_cancel_appointment_rejects_a_confirmed_appointment_between_its_start_and_end(
+    salon, specialist, service, customer
+):
+    """The window the bug left open: started, not yet ended, so the
+    completion sweep has not made it COMPLETED."""
+    appt, payment = _confirmed_paid_appointment(salon, specialist, service, customer)
+    assert appt.end_datetime > START + dt.timedelta(minutes=1)
+
+    _assert_cancel_rejected_as_already_started(
+        salon, appt, payment, now=START + dt.timedelta(minutes=1)
+    )
+
+
+def test_cancel_appointment_still_cancels_a_confirmed_appointment_one_second_before_start(
+    salon, specialist, service, customer
+):
+    """Boundary control for the two tests above: one second before start is
+    not started, so the cancel goes through."""
+    appt, _payment = _confirmed_paid_appointment(salon, specialist, service, customer)
+    now = START - dt.timedelta(seconds=1)
+
+    with tenant_context(salon.id):
+        result = cancel_appointment(
+            appointment_id=appt.id,
+            salon=salon,
+            cancelled_by=CancelledBy.CUSTOMER,
+            now=now,
+            provider=_FakeRefundProvider(),
+        )
+
+    assert result.status == AppointmentStatus.CANCELLED
+    assert result.cancelled_at == now
+    with tenant_context(salon.id):
+        assert Appointment.objects.get(pk=appt.id).status == AppointmentStatus.CANCELLED

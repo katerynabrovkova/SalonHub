@@ -33,6 +33,7 @@ import { guestApiRequest } from "@/lib/api/guestClient";
 import { cancelConfirmText, DEPOSIT_OUTCOME_LABELS } from "@/lib/booking/cancelTexts";
 import type { DepositOutcomeValue } from "@/lib/booking/getMyAppointments";
 import { INVALID_GUEST_LINK_MESSAGE } from "@/lib/booking/guestLinkTexts";
+import { hasStarted } from "@/lib/booking/hasStarted";
 import { formatAppointmentDuration } from "@/lib/datetime/formatDuration";
 import { formatSalonDateTime } from "@/lib/datetime/formatSalonDateTime";
 import { formatPrice } from "@/lib/pricing/formatPrice";
@@ -61,7 +62,9 @@ interface GuestAppointment {
 type Phase =
   | { kind: "loading" }
   | { kind: "invalid" }
-  | { kind: "loaded"; appointment: GuestAppointment };
+  // `asOfMs`: when the response arrived, read in the settle callback (not
+  // the render body: Date.now() is impure), like the client dashboard.
+  | { kind: "loaded"; appointment: GuestAppointment; asOfMs: number };
 
 const CANCELLABLE_STATUSES = new Set(["confirmed", "pending_payment"]);
 const PAST_STATUSES = new Set(["no_show", "expired"]);
@@ -140,7 +143,7 @@ function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
       `/guest/appointments/${appointmentId}/`,
       token,
     ).then(
-      (appointment) => setPhase({ kind: "loaded", appointment }),
+      (appointment) => setPhase({ kind: "loaded", appointment, asOfMs: Date.now() }),
       () => setPhase({ kind: "invalid" }),
     );
   }
@@ -163,7 +166,7 @@ function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
         token,
         { method: "POST" },
       );
-      setPhase({ kind: "loaded", appointment: updated });
+      setPhase({ kind: "loaded", appointment: updated, asOfMs: Date.now() });
     } catch (err) {
       if (err instanceof ApiError && (err.status === 409 || err.status === 400)) {
         await loadDetail();
@@ -182,7 +185,14 @@ function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
     return <InvalidLink />;
   }
 
-  const { appointment } = phase;
+  const { appointment, asOfMs } = phase;
+  // docs/DECISIONS.md "Guest manage page", States (28.11.2026): no cancel
+  // once the start has passed, and a confirmed booking past its start reads
+  // as past.
+  const started = hasStarted(appointment.start_datetime, asOfMs);
+  const cancellable = CANCELLABLE_STATUSES.has(appointment.status) && !started;
+  const past =
+    PAST_STATUSES.has(appointment.status) || (appointment.status === "confirmed" && started);
   const format = (amount: string) => formatPrice(amount, appointment.currency);
   const outcomeLine =
     appointment.deposit_outcome !== null && appointment.deposit_amount !== null
@@ -220,7 +230,7 @@ function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
         </div>
       ) : null}
       {appointment.status === "completed" ? <p>Дякуємо за візит</p> : null}
-      {PAST_STATUSES.has(appointment.status) ? <p>Цей запис уже минув.</p> : null}
+      {past ? <p>Цей запис уже минув.</p> : null}
 
       {error !== null ? (
         <p role="alert" className="text-red-600">
@@ -228,7 +238,7 @@ function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
         </p>
       ) : null}
 
-      {CANCELLABLE_STATUSES.has(appointment.status) ? (
+      {cancellable ? (
         <button
           type="button"
           onClick={() => void handleCancel(appointment)}

@@ -22,6 +22,8 @@ evaluates, imported at call time for the same reason (and so a monkeypatched
 import datetime as dt
 from decimal import Decimal
 
+from django.utils import timezone
+
 from booking.models import ACTIVE_APPOINTMENT_STATUSES, Appointment, AppointmentStatus
 from payments.models import Payment, PaymentStatus
 from payments.services import compute_deposit_amount, compute_deposit_breakdown
@@ -108,7 +110,9 @@ def deposit_outcome(appointment: Appointment) -> str | None:
     return None
 
 
-def refund_deadline_or_none(appointment: Appointment) -> dt.datetime | None:
+def refund_deadline_or_none(
+    appointment: Appointment, now: dt.datetime | None = None
+) -> dt.datetime | None:
     """
     When a customer cancellation stops being refund-eligible
     (docs/DECISIONS.md § Stage 15 planning, item 14 design details). A
@@ -119,13 +123,21 @@ def refund_deadline_or_none(appointment: Appointment) -> dt.datetime | None:
 
     None whenever a customer cancellation could refund nothing: no SUCCEEDED
     payment, or an appointment that can no longer be cancelled (anything
-    outside ACTIVE_APPOINTMENT_STATUSES).
+    outside ACTIVE_APPOINTMENT_STATUSES, or one that has started:
+    `now >= start_datetime`, docs/DECISIONS.md § Cancellation, 28.11.2026).
+    `now` defaults to `timezone.now()` for the serializers, which have no
+    `now` of their own; a caller that has one (the BOOKING_CONFIRMED email
+    build) passes it.
     """
     from booking.services import refund_deadline
 
     if appointment.status not in ACTIVE_APPOINTMENT_STATUSES or not has_succeeded_payment(
         appointment
     ):
+        return None
+    if now is None:
+        now = timezone.now()
+    if now >= appointment.start_datetime:
         return None
     return refund_deadline(appointment.start_datetime)
 

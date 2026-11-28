@@ -815,6 +815,24 @@ describe("ClientDashboardPage", () => {
     },
   );
 
+  it("test_confirmed_appointment_past_its_start_has_no_cancel_button", async () => {
+    // docs/DECISIONS.md § Client dashboard (28.11.2026): no cancel button
+    // once start_datetime has passed. Started an hour ago, ends in an hour,
+    // still confirmed (the completion sweep has not run).
+    const appointment = buildAppointment({
+      status: "confirmed",
+      start_datetime: salonIso(Date.now() - 60 * 60 * 1000),
+      end_datetime: salonIso(Date.now() + 60 * 60 * 1000),
+    });
+    mockApiRoutes({ list: () => pageOf([appointment]) });
+
+    renderDashboard();
+    const card = await findCard("Manicure");
+
+    expect(within(card).getByText("Підтверджено")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Скасувати" })).not.toBeInTheDocument();
+  });
+
   it("test_cancel_declined_sends_no_request_and_leaves_the_card_unchanged", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "confirm").mockReturnValue(false);

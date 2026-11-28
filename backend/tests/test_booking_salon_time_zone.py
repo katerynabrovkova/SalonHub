@@ -304,8 +304,11 @@ def test_mine_gives_each_time_its_own_offset_across_the_dst_switch(
 
 
 def test_mine_returns_refund_deadline_in_the_salon_offset(
-    client, salon, customer, specialist, service, customer_account
+    client, salon, customer, specialist, service, customer_account, monkeypatch
 ):
+    # Before the start: once started the deadline is null (docs/DECISIONS.md
+    # § Cancellation, 28.11.2026).
+    _freeze_now(monkeypatch, SUMMER_START - dt.timedelta(days=3))
     appointment = make_appointment(
         salon=salon, customer=customer, specialist=specialist, service=service, start=SUMMER_START
     )
@@ -324,10 +327,13 @@ def test_mine_returns_refund_deadline_in_the_salon_offset(
 
 
 def test_refund_deadline_and_start_carry_their_own_offsets_across_the_dst_switch(
-    client, salon, customer, specialist, service, customer_account
+    client, salon, customer, specialist, service, customer_account, monkeypatch
 ):
     """The start is after the 2026 switch (+03:00) and the deadline, a
     REFUND_ELIGIBILITY_CUTOFF earlier, before it (+02:00)."""
+    # Before the start: once started the deadline is null (docs/DECISIONS.md
+    # § Cancellation, 28.11.2026).
+    _freeze_now(monkeypatch, DST_SWITCH - dt.timedelta(days=3))
     start = DST_SWITCH + dt.timedelta(hours=1)
     deadline = start - REFUND_ELIGIBILITY_CUTOFF
     assert deadline < DST_SWITCH < start  # guards the setup, not the code

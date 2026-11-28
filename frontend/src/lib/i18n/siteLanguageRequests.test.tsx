@@ -54,6 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -93,6 +94,10 @@ describe("site language in the browser request layer", () => {
   });
 
   it("test_guest_manage_page_detail_and_cancel_both_carry_the_site_language", async () => {
+    // Only Date, frozen before start_datetime: the cancel button is hidden
+    // once the start has passed (docs/DECISIONS.md "Guest manage page").
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-12T10:00:00+02:00").getTime());
     const detail = {
       id: 42,
       status: "confirmed",
