@@ -17,4 +17,4 @@ Files (added one by one):
 - booking.md: booking flow, payment, guest booking page
 - account.md: login, registration, "Мої записи", profile
 - system.md: error states, service pages (404, pause, demo, salon not found, server down, offline), emails
-- assistant.md (planned): AI assistant button and chat
+- assistant.md: AI assistant button and chat

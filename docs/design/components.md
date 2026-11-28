@@ -20,13 +20,14 @@ Size depends on role, not on the page. Touch target is at least 44 everywhere.
 - Filled and outline buttons use the same three sizes. Filled = accent background, cream text. Destructive confirm ("Видалити") is filled accent, not red.
 - Shape follows the salon setting (fully round by default, or 14).
 - On error a button changes only its label (and a small icon), never its size or style.
-- Text actions: an action equal in weight to the main button ("Скасувати запис", "Вийти з акаунта", "Деталі ›", "Обрати іншу майстриню", "Усі відгуки", "Інший день або час") is 15. A helper link next to a field or form ("Забули пароль?", "Надіслати ще раз", "Вказали не ту адресу? Змінити", "Змінити") is 13, accent. A link inside a sentence takes the sentence size. "Читати далі" is accent 13, no underline. "Спробувати ще раз" is error colour, no underline.
+- Text actions: an action equal in weight to the main button ("Скасувати запис", "Вийти з акаунта", "Деталі ›", "Обрати іншу майстриню", "Усі відгуки", "Інший день або час") is 15. A helper link next to a field or form ("Забули пароль?", "Надіслати ще раз", "Вказали не ту адресу? Змінити", "Змінити") is 13, accent. A link inside a sentence takes the sentence size. "Читати далі" is accent 13, no underline. "Спробувати ще раз" is error colour, no underline. Exception: actions in chat error cards (including "Спробувати ще раз") are accent and underlined (assistant.md).
 
 ## Fields
 - Translucent field everywhere, on pages and in windows: semi-transparent white fill, white edge, soft shadow, no backdrop blur, light glow while typing. Height 50, radius 14, text 16.
 - Label above the field, 13, with 8 to the field.
 - Every field that can fail has a reserved line underneath so nothing shifts. The field itself does not change on error (no red border or fill). The hint line under the field (e.g. "Щонайменше 8 символів.") turns into the error text in the error colour, weight 500; nothing shifts. (decided 16.11.2026)
-- Exception: the service search line and the chat input keep their own simpler style (thin border, own "Очистити" cross instead of the browser one; hide the browser's search cross). The chat input grows up to 5 lines, then scrolls.
+- Exception: the service search line keeps its own simpler style (thin border, own "Очистити" cross instead of the browser one; hide the browser's search cross).
+- Exception: the chat input is a glass capsule, fully round, with the send button inside (not the thin-border style); it grows up to 5 lines, then scrolls (assistant.md).
 - Every input closes the keyboard easily: Enter / "Пошук" / the keyboard check either closes it or moves to the next field; scrolling a search result list also closes it. Never rely on "tap an empty area".
 - A button inside a field (clear cross, show-password eye) must not be inside the <label>.
 

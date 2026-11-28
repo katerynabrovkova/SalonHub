@@ -204,7 +204,8 @@ When an item is done, delete its line here and update its topic section.
 - Per-salon look settings applied on every page of the pilot template.
   [Salon look]
 - Gallery of works page: photo grid, large view on tap, filters by category
-  and specialist, linked works shown on specialist pages. [Salon look]
+  and specialist, linked works shown on specialist pages; add "Роботи" to the
+  assistant widget allowlist. [Salon look]
 - Navigation links ("← Профіль", "← Вхід") reworked into something minimal.
 - Booking step 3: "Далі →" has no upper bound; needs `max_advance_days` in the
   salon info endpoint (a contract change with its own test). Also revisit the
@@ -236,9 +237,9 @@ When an item is done, delete its line here and update its topic section.
 - Remove the repeat-password field from `/register` (and its error)
   (decided 15.11.2026).
 - Verification banner goes below the shared header, design-system width.
-- Assistant widget visual design: built neutral; amber failure-block colours
-  borrowed from `VerificationBanner`; styled tooltip for desktop header
-  buttons if wanted; final look of the "↓" button. [Assistant widget]
+- Assistant widget visual design: built neutral; styled tooltip for desktop
+  header buttons if wanted. [Assistant widget]
+- Desktop design of the assistant hint bubble. [Assistant]
 - Guest manage page: a banner "create an account with this email to see all
   your bookings in one place" (verifying that email links the old guest
   bookings automatically). [Frontend: guest manage page]
@@ -319,6 +320,8 @@ When an item is done, delete its line here and update its topic section.
 - Pause and demo flags in the salon info endpoint for the pause page (503),
   the hidden booking buttons in "Мої записи", and the demo plate, hidden
   login and last step. [Salon]
+- The assistant is off while the salon is paused (widget loader and chat
+  endpoints). [Assistant, Business model]
 - BellaBeauty as a Batumi salon: `Asia/Tbilisi`, GEL prices, a fictional
   Batumi address, a +995 placeholder phone, content in Georgian and every
   language the marketing site offers. [Marketing site, Demo salon]
@@ -333,10 +336,12 @@ When an item is done, delete its line here and update its topic section.
 - Privacy policy page: one policy per salon from a template filled with the
   salon's data; the salon is the controller, SalonHub the processor
   (decided 15.11.2026). It must mention the `safety_identifier` sent to OpenAI.
-  The widget's AI notice already links to `/privacy` (404 until then).
+  The chat's ⓘ popover links to `/privacy` (404 until then).
   The assistant is not enabled for real customers without it. [Assistant]
 - Whether legal texts (privacy policy) need a professional translator.
   [Localization]
+- Lawyer check whether the AI greeting plus the ⓘ popover is enough AI
+  disclosure. [Assistant, Legal]
 - Gate "Assistant quality before launch": model and reasoning effort (today
   `gpt-6-luna`, `low`; try `medium`), budget per salon, and whether to give
   the model a whole-salon snapshot instead of tools only (size, cost with
@@ -474,7 +479,7 @@ Passed together with the Georgian payment provider.
 Re-check each item after the Stage 20 widget redesign.
 
 - Keyboard closes after sending (checked only in DevTools).
-- AI notice against the iPhone home indicator (`safe-area-inset-bottom` is 0
+- Chat input against the iPhone home indicator (`safe-area-inset-bottom` is 0
   until `viewport-fit=cover`).
 - The keyboard changes the message-list height without a scroll event, so the
   80 px "at the bottom" check is not re-run.
@@ -2519,12 +2524,15 @@ design pass. Mockups: Design canvas, row "Stage 17: віджет асистен�
   itself renders only after hydration (it was visible but dead on slow
   connections).
 - **Phone:** collapsed to a narrow stripe on the right edge, slightly below
-  the middle (tap area at least 44 px); opened full screen and modal (focus
-  trap, no background scroll). **Desktop (from 1024 px):** the same stripe;
-  opened as a small bottom-right window that can expand into a side panel
-  that shifts the page instead of covering it. Escape minimises.
+  the middle (tap area at least 44 px); opened as a glass bottom sheet, 86% of
+  the height, that closes by swipe down or overlay tap (decided 16.11.2026).
+  **Desktop (from 1024 px):** collapsed to a round glass button bottom right
+  next to "Звʼязатися" (decided 24.11.2026); opened as a small bottom-right
+  window that can expand into a side panel that shifts the page instead of
+  covering it. Escape minimises.
 - **Header:** "Асистентка <salon name>" (plain "Асистентка" without a name);
-  phone has only "minimise"; desktop has "resize" (window ↔ panel) and
+  phone has no visible "minimise", only a hidden one for screen readers
+  (decided 16.11.2026); desktop has "resize" (window ↔ panel) and
   "minimise", with native `title` tooltips. No close button: the conversation
   ends on tab close or 30 minutes of silence.
 - **Mode (collapsed, window, panel) is kept in `sessionStorage`** for the
@@ -2534,9 +2542,12 @@ design pass. Mockups: Design canvas, row "Stage 17: віджет асистен�
 
 ### Conversation
 
-- **Greeting shown by the widget:** "Вітаю! Я допоможу дізнатися ціни, обрати
-  послугу і знайти вільний час у нашому салоні. Що Вас цікавить?" (so the
-  model never greets).
+- **Greeting shown by the widget:** "Вітаю! Я AI-асистентка салону <назва>.
+  Допоможу обрати послугу, <майстриню|майстра> і вільний час." (decided
+  16.11.2026; the specialist word follows the salon's specialist wording);
+  when the salon has no name, "Вітаю! Я AI-асистентка. Допоможу обрати
+  послугу, <майстриню|майстра> і вільний час." (decided 28.11.2026); so the
+  model never greets.
 - **Session id** in `sessionStorage` (`salonhub:assistant-session`), stored
   only after `done` (the backend issues an id even when the first message
   fails). The id is not an auth credential, so `sessionStorage` does not
@@ -2544,8 +2555,9 @@ design pass. Mockups: Design canvas, row "Stage 17: віджет асистен�
 - **History** loads once per page load when an id is stored. While it loads,
   "Надіслати" stays disabled (the input stays enabled), the greeting is
   hidden and a spinner shows after a short delay; the request times out
-  after 10 s. On failure: an amber block "Не вдалося завантажити розмову."
-  with "Повторити" and "Записатись самостійно"; it is retried automatically
+  after 10 s. On failure: a glass card "Не вдалося завантажити розмову."
+  with only "Спробувати ще раз", the greeting and frequent questions hidden
+  (decided 17.11.2026); it is retried automatically
   on chat open and tab return, never two requests at once. A late answer can
   never duplicate a new turn, because nothing can be sent before it arrives.
 - **Expired conversation** (stored id, empty history): the id is dropped at
@@ -2583,13 +2595,14 @@ design pass. Mockups: Design canvas, row "Stage 17: віджет асистен�
   while the conversation has nothing but the greeting and history is not
   loading or failed; a tap sends at once and keeps the draft. None when the
   salon has none.
-- **AI notice:** one always-visible line under the input, "ШІ може
-  помилятися. Перевіряйте важливу інформацію.", itself the link to `/privacy`
-  (new tab; 404 until the Stage 22 page exists).
+- **AI notice:** no line under the input; the privacy link is in the ⓘ
+  popover in the chat header, linking to `/privacy` (new tab; 404 until the
+  Stage 22 page exists) (decided 16.11.2026).
 
 ### Failures
 
-Shown as one full-width block inside the message list with its action.
+Shown as one glass card without an icon inside the message list with its
+action (decided 16.11.2026).
 "Повторити" resends the last text with the stored id, without a second
 customer bubble, replacing any partial reply.
 
@@ -2599,7 +2612,7 @@ customer bubble, replacing any partial reply.
 | 429 `throttled` | "Ви пишете швидше, ніж я встигаю думати 😅 Зачекайте, будь ласка, хвилинку." | yes | no |
 | 429 `assistant_daily_limit` | "Я сьогодні наговорилась досхочу і пішла на заслужений манікюр 💅 Повертайтесь завтра! А записатися можна й без мене:" | no | yes |
 | `assistant_identifier_blocked` | "На жаль, зараз я не можу відповісти. Записатися можна через форму на сайті." (nothing blames the customer: an IP can be shared) | no | yes |
-| network lost | "Схоже, зник зв'язок. Перевірте інтернет і спробуйте ще раз." | yes | no |
+| network lost | "Не вдалося отримати відповідь. Перевірте підключення до інтернету." (decided 16.11.2026) | yes | no |
 | stopped after text began (`assistant_turn_limit`, `assistant_provider_error`, `internal_error`, or no `done`) | "Відповідь обірвалась. Спробуйте ще раз." | yes | no |
 | same endings before any text arrived, or 400 `invalid` | "Ой, щось пішло не так, і я не встигла відповісти. Спробуйте, будь ласка, ще раз." | yes (no for `invalid`) | no |
 | 404 `not_found` | "Асистентка зараз недоступна. Записатися можна через форму на сайті." | no | yes |
