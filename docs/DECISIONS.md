@@ -153,12 +153,6 @@ When an item is done, delete its line here and update its topic section.
   display]
 - Rename `middleware.ts` to the Next 16 proxy convention (the language prefix
   rework rewrites it anyway). [Frontend]
-- Bug (fix decided 28.11.2026, not yet implemented): a `CONFIRMED`
-  appointment can still be cancelled from its start until `end_datetime`
-  plus up to 15 minutes (`cancel_appointment` in `booking/services.py` has no
-  time check; the completion sweep keys on `end_datetime` and runs every 15
-  minutes). Fix as decided in "Cancellation" and the two frontend pages.
-  [Booking, Frontend]
 
 ### Stage 19 (salon content backend)
 
@@ -1223,14 +1217,14 @@ functions touch the ORM and need tenant context.
 - Only `PENDING_PAYMENT`/`CONFIRMED → CANCELLED`; anything else 409
   `InvalidStateTransitionError`. `cancelled_by` records customer, guest via
   token, staff or system.
-- **No cancelling once the appointment has started** (decided 28.11.2026,
-  fix pending, see register): `cancel_appointment` rejects the cancel when
+- **No cancelling once the appointment has started** (decided 28.11.2026):
+  `cancel_appointment` rejects the cancel when
   `now >= start_datetime` (the exact start counts as started). The check is
   inside its `select_for_update` block, after the status check, so it
   applies to every caller (guest, customer, and any future staff or
   assistant caller). The rejection is a 409 with its own code
-  `appointment_already_started` (its own `DomainError`), not
-  `invalid_state_transition`.
+  `appointment_already_started` (`AppointmentAlreadyStartedError`,
+  `core/exceptions.py`), not `invalid_state_transition`.
 - `refund_deadline` (`amounts.refund_deadline_or_none`) is null once the
   appointment has started, as "Account dashboard data" states (decided
   28.11.2026).
