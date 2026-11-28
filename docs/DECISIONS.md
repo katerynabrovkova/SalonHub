@@ -149,6 +149,10 @@ When an item is done, delete its line here and update its topic section.
   display]
 - Rename `middleware.ts` to the Next 16 proxy convention (the language prefix
   rework rewrites it anyway). [Frontend]
+- Bug: a `CONFIRMED` appointment can still be cancelled after its start time
+  (`cancel_appointment` in `booking/services.py`) until the completion sweep
+  marks it `COMPLETED`. Block cancellation after start, in the backend and
+  the frontend. [Booking]
 
 ### Stage 19 (salon content backend)
 
@@ -208,10 +212,17 @@ When an item is done, delete its line here and update its topic section.
 - Slot-taken window on step 4 (decided 16.11.2026): replace the current
   return to step 3 with `notice=slot_taken` (`ContactInfoForm.tsx` and its
   tests) with the window described in Booking flow. [Booking]
-- Endpoint for the nearest free time of a service across all specialists
-  who perform it, used in the expanded service row on the home page
-  (decided 14.11.2026). Until it exists the row shows only the booking
-  button. [Booking]
+- Endpoint for the nearest free time of a service, returned per specialist
+  and overall; used in the expanded service row on the home page and on the
+  master step (decided 14.11.2026). Until it exists, the home-page service
+  row shows only the booking button and the master step shows no time.
+  [Booking]
+- Appointment reminder choice field ("За день" | "Не нагадувати", decided
+  23.11.2026); the reminder sweep respects it. [Booking, Notifications]
+- Appointment "comment for the salon" field, up to 300 characters; the owner
+  dashboard shows it (Stage 21). [Booking]
+- Remaining amount to pay in the salon and the free-cancellation deadline
+  shown on step 4 before the booking exists. [Booking, Payments]
 - `/login` for an already authenticated user renders the form, which looks
   like a logout; consider redirecting (option E). [Auth: session]
 - Where logout goes (today plain `/login`). [Auth: session]
@@ -278,6 +289,8 @@ When an item is done, delete its line here and update its topic section.
 - Rate limiting on booking creation (guest and account): with 0% a booking is
   confirmed at once with no hold, so without a limit a bot can fill a
   salon's calendar. [Booking]
+- `hold_expires_at` in the guest pay/detail response for the hold line on
+  the payment page. [Payments]
 - Manual salon pause flag (late payment, see Business model).
 - Demo mode: the last booking step creates nothing in a demo salon,
   customer accounts are off (no email sent); the assistant's daily limit per
@@ -1340,7 +1353,10 @@ functions touch the ORM and need tenant context.
   - `BOOKING_CANCELLED`, `BOOKING_EXPIRED` and `LATE_PAYMENT_REFUNDED`
     carry no appointment link, only the salon's `/services` page ("book
     again"), the same for guest and account bookings.
-- **Reminder:** one day-before reminder per appointment, hourly sweep,
+- **Reminder:** one day-before reminder per appointment, sent unless the
+  customer chose "Не нагадувати" for that booking (decided 23.11.2026: the
+  choice is per booking, "За день" (default) or "Не нагадувати"; "За день"
+  is not offered when the visit is less than a day away), hourly sweep,
   window `start in (now+24h, now+25h]`, `CONFIRMED` only (a bare filter, not
   `ACTIVE_APPOINTMENT_STATUSES`: that set drives the double-booking
   constraint and must not be widened here). Dedup key
@@ -2034,13 +2050,17 @@ generated OpenAPI client). Pins: see "Dependency pins".
   what survives the step 4 → 3 → 4 round trip.
 - **Step 2:** for a service, specialists who perform it plus "Будь-який
   спеціаліст" (mutually exclusive with a specific card); for a specialist,
-  that specialist's services as a flat list. Select-then-confirm.
+  that specialist's services as a flat list. Select-then-confirm. When
+  exactly one active specialist performs the service, step 2 is skipped by a
+  server-side redirect to step 3, and "back" from step 3 goes to the
+  services (decided 14.11.2026).
 - **Step 3:** one availability call per 14-day window; days with no slots are
   disabled with no reason given; "← Назад"/"Далі →" are server-navigated
   links. Opened from the slot-taken window (see "Slot taken" below), it
   shows the taken time crossed out. Error codes map to honest messages:
-  `SPECIALIST_DOES_NOT_OFFER_SERVICE` ("Цей майстер не виконує обрану
-  послугу." + link to step 2), a service error ("Ця послуга зараз
+  `SPECIALIST_DOES_NOT_OFFER_SERVICE` (with the specialist's name: "Ніно не
+  виконує обрану послугу." + link "Обрати іншу майстриню" to step 2;
+  decided 17.11.2026), a service error ("Ця послуга зараз
   недоступна."), anything else ("Не вдалося завантажити доступні години."
   with retry and restart).
 - **Step 4:** the summary (service, specialist, date and time read from the
@@ -2050,8 +2070,10 @@ generated OpenAPI client). Pins: see "Dependency pins".
   unverified client also sees "Підтвердіть пошту, щоб бронювати з
   акаунта."); verified client with a linked Customer → email shown, no
   fields; verified client without one → name and phone. Button "Підтвердити
-  запис". Account booking success refreshes `me` and goes to `/client`;
-  guest success stores the token in sessionStorage under the pay page's key
+  запис". After any successful booking, guest or account, the customer sees
+  "Ви записані" (decided 14.11.2026); for an account booking it says "Запис
+  можна переглянути в розділі «Мої записи»." Account booking success
+  refreshes `me`; guest success stores the token in sessionStorage under the pay page's key
   for that appointment id and goes to `/booking/pay#appointment_id=<id>`, so
   the token does not enter the URL on that path; if storing fails, it goes to
   `/booking/pay#appointment_id=<id>&token=<token>` instead, so the guest can
@@ -2071,7 +2093,8 @@ generated OpenAPI client). Pins: see "Dependency pins".
   token from the hash when the inline script could not move it, otherwise
   from sessionStorage for that id (see "Guest token"); branches on
   appointment status: `PENDING_PAYMENT` → "Оплатити";
-  `CONFIRMED` → already paid; `EXPIRED`/`CANCELLED` → no longer available;
+  `CONFIRMED` → already paid; `EXPIRED` → "Час бронювання минув";
+  `CANCELLED` → "Бронювання недоступне" (split decided 28.11.2026);
   a bad or missing hash → "link invalid or expired". After paying it
   redirects to `provider_data` when present, otherwise shows the pending
   state.
@@ -2111,14 +2134,16 @@ Decided 10.11.2026.
 - **A cancel that fails:** a 409 (the booking changed meanwhile) or a 400
   (the token's cancel capability already spent, or the link expired) reloads
   the detail and shows what it returns, the real state or the invalid-link
-  message, never a connection error; any other failure shows "Не вдалося
-  скасувати запис. Перевірте інтернет і спробуйте ще раз." and keeps the
-  button.
+  message, never a connection error; on any other failure "Скасувати
+  запис" becomes "↻ Спробувати ще раз" in the same place (it retries without
+  the confirmation window) and a glass capsule "Не вдалося скасувати запис"
+  shows for a few seconds (decided 15.11.2026 and 17.11.2026).
 - **States:** cancelled (with the deposit outcome); completed ("Дякуємо за
   візит"); no-show or past (a short message, no actions); invalid or expired
   link (the same message as `/booking/pay` and a link to the salon home
   page; the public salon info endpoint is not widened for this).
-- No review button, no rescheduling, no assistant widget.
+- **"Залишити відгук" after a visit** (decided 15.11.2026; guests may
+  review with their token). No rescheduling, no assistant widget.
 
 ---
 
