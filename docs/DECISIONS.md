@@ -143,6 +143,10 @@ When an item is done, delete its line here and update its topic section.
   changed) are hardcoded Ukrainian, and the salon name in them uses
   `resolve_translation(salon.name, "uk")`; they should follow the customer's
   language. [Notifications]
+- Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
+  and "Записатися знову" buttons, the cabinet line removed, and the
+  specialist label per the salon's specialist wording (decided 28.11.2026).
+  [Notifications]
 - `formatPrice`: ISO codes for USD/EUR but "₴" for UAH, always ",00" for whole
   amounts; decide symbols and whole-amount format per language. The
   assistant must write currency the same way (today "109 UAH"). [Money
@@ -166,8 +170,8 @@ When an item is done, delete its line here and update its topic section.
   five keys), logo, cover, category and specialist photos, light or dark
   background, heading font from a curated set, button shape (round | soft),
   shown sections, home page headline (at most 60 characters), headline
-  placement (A | B), empty works and reviews blocks (hidden | caption)).
-  [Salon look]
+  placement (A | B), empty works and reviews blocks (hidden | caption),
+  specialist wording (feminine | general)). [Salon look]
 - Salon profile API: `Salon.about` and the other salon-identity fields
   (`name` is already exposed); enabled contact methods with their links,
   map location, translated "how to find us" hint; translated specialist
@@ -220,7 +224,8 @@ When an item is done, delete its line here and update its topic section.
 - Appointment reminder choice field ("За день" | "Не нагадувати", decided
   23.11.2026); the reminder sweep respects it. [Booking, Notifications]
 - Appointment "comment for the salon" field, up to 300 characters; the owner
-  dashboard shows it (Stage 21). [Booking]
+  dashboard shows it (Stage 21); never shown to the assistant (decided
+  17.11.2026). [Booking]
 - Remaining amount to pay in the salon and the free-cancellation deadline
   shown on step 4 before the booking exists. [Booking, Payments]
 - `/login` for an already authenticated user renders the form, which looks
@@ -250,6 +255,12 @@ When an item is done, delete its line here and update its topic section.
 - Return whether a booking has a review, and the review itself, in
   `GET appointments/mine/` and in the guest booking detail, so "Ваш відгук"
   can be shown and "Залишити відгук" hidden. [Reviews]
+- HTML email templates (multipart, card, button, heading font) instead of
+  plain text. [Notifications]
+- Cabinet pay route for account bookings: opens the bank payment directly,
+  login first if needed, the same error screens as "Мої записи"; the
+  `BOOKING_CREATED` and `PAYMENT_FAILED` account links point to it (decided
+  17.11.2026). [Payments]
 - `todayIsoDate()` in booking step 3 uses the UTC date, not the salon's (in
   Batumi, UTC+4, it shows yesterday between 00:00 and 04:00).
 - Review dates (`ReviewsList`) have no `timeZone`, so they can shift a day.
@@ -289,9 +300,11 @@ When an item is done, delete its line here and update its topic section.
 ### Stage 22 (pilot readiness)
 
 - 0% deposit flow (decided: no payment step, booking confirmed at once, no
-  slot hold). Building it means revisiting the "Передоплата: X (сплачено)"
-  line of the `BOOKING_CONFIRMED` email and the payment lines of
-  `BOOKING_CREATED`. [Business model, Notifications]
+  slot hold). Its emails (decided 17.11.2026, see "Notifications"):
+  `BOOKING_CONFIRMED` sent at creation, with no deposit line, the full price
+  as "Оплата при візиті" and the no-deposit sentence; `BOOKING_CREATED`,
+  `PAYMENT_FAILED`, `BOOKING_EXPIRED` and the refund email not sent.
+  [Business model, Notifications]
 - `Salon.deposit_percentage` 0-100 `CheckConstraint` (a `Meta` change, needs
   approval first). [Money]
 - Rate limiting on booking creation (guest and account): with 0% a booking is
@@ -303,16 +316,23 @@ When an item is done, delete its line here and update its topic section.
 - Demo mode: the last booking step creates nothing in a demo salon,
   customer accounts are off (no email sent); the assistant's daily limit per
   salon (small for the demo). [Demo salon, Business model]
+- Pause and demo flags in the salon info endpoint for the pause page (503),
+  the hidden booking buttons in "Мої записи", and the demo plate, hidden
+  login and last step. [Salon]
 - BellaBeauty as a Batumi salon: `Asia/Tbilisi`, GEL prices, a fictional
   Batumi address, a +995 placeholder phone, content in Georgian and every
   language the marketing site offers. [Marketing site, Demo salon]
 - BellaBeauty FAQ in English (FAQ is English-only), with more items (salon
   content, not code). [Demo salon, Localization]
 - `REVIEW_REQUEST` is never dispatched: the message text exists, but the
-  `CONFIRMED -> COMPLETED` sweep sends nothing. [Notifications]
+  `CONFIRMED -> COMPLETED` sweep sends nothing. Its star links open the
+  review page with the rating preselected and never write; the review is
+  saved only after "Надіслати". [Notifications]
 - Data retention after a salon leaves or stays paused (period before
   deletion); the privacy policy states it. [Business model]
-- Privacy policy page; must mention the `safety_identifier` sent to OpenAI.
+- Privacy policy page: one policy per salon from a template filled with the
+  salon's data; the salon is the controller, SalonHub the processor
+  (decided 15.11.2026). It must mention the `safety_identifier` sent to OpenAI.
   The widget's AI notice already links to `/privacy` (404 until then).
   The assistant is not enabled for real customers without it. [Assistant]
 - Whether legal texts (privacy policy) need a professional translator.
@@ -362,6 +382,8 @@ When an item is done, delete its line here and update its topic section.
   hash), like Next's own inline scripts (see "Booking > Guest token").
   [Frontend]
 - Log `assistant_busy` so the ASGI trigger can be seen. [Assistant]
+- Error monitoring and alerting in production (server errors reported to us
+  automatically). [Ops]
 
 ### Stage 25 (pilot launch)
 
@@ -494,6 +516,8 @@ Re-check each item after the Stage 20 widget redesign.
 - A user with a valid session but no `csrftoken` cookie is not renewed and
   ends up at `/login` (known limitation).
 - Cancel link in the email-change notice to the old address.
+- "Змінити пароль" button in the email-change notice to the old address (the
+  profile's change-password page, through login if needed). [Accounts]
 - Shared appointment-email builder refactor.
 - No email when a refund completes at the bank. [Notifications]
 
@@ -864,7 +888,10 @@ Decided 13.11.2026.
   first line in the glass card on the cover, default; or B, large heading
   font on the cover above the card; decided 23.11.2026), and how empty works
   and reviews blocks look (hidden, default, or a caption card; decided
-  23.11.2026). The home page headline (at most 60 characters, decided
+  23.11.2026), and how specialists are called in languages with
+  grammatical gender (Ukrainian, Russian): feminine, default ("майстриня",
+  "Майстрині", "Обрати іншу майстриню"), or general ("майстер", "Майстри",
+  "Обрати іншого майстра"; decided 28.11.2026). The home page headline (at most 60 characters, decided
   23.11.2026) and the salon description are salon content,
   so they must be filled in every enabled language (see Localization). Not
   settings: text size (tuned for readability on phones), the booking button
@@ -1315,10 +1342,17 @@ functions touch the ORM and need tenant context.
   A raising `channel.send` is not caught: the row stays `PENDING` and the
   retry policy handles it; exhausted retries mark it `FAILED`.
 - **Triggers in use:** `BOOKING_CREATED` (on creation, with a payment link),
-  `BOOKING_CONFIRMED` (only from the payment webhook, so the appointment is
-  always `CONFIRMED` then), `BOOKING_CANCELLED`, `BOOKING_EXPIRED`,
+  `BOOKING_CONFIRMED` (from the payment webhook, or at creation when the
+  salon takes no deposit, so the appointment is always `CONFIRMED` then), `BOOKING_CANCELLED`, `BOOKING_EXPIRED`,
   `PAYMENT_FAILED`, `APPOINTMENT_REMINDER`, and `LATE_PAYMENT_REFUNDED`.
   `REVIEW_REQUEST` has message text but is never dispatched (see register).
+- **Emails at 0% deposit** (decided 17.11.2026): `BOOKING_CONFIRMED` is
+  sent when the booking is created (there is no payment webhook);
+  `BOOKING_CREATED`, `PAYMENT_FAILED`, `BOOKING_EXPIRED` and
+  `LATE_PAYMENT_REFUNDED` are not sent. `BOOKING_CONFIRMED` then has no
+  deposit line, shows the full price as "Оплата при візиті", and instead of
+  the refund-deadline sentence says "Якщо плани зміняться, будь ласка,
+  скасуйте запис, щоб цей час могла зайняти інша клієнтка."
 - **`PAYMENT_SUCCEEDED` is not sent** (decided 11.11.2026):
   `BOOKING_CONFIRMED` already says the deposit is paid, and two emails in the
   same second look like a bug. The enum value stays for existing rows.
@@ -1343,7 +1377,9 @@ functions touch the ORM and need tenant context.
   inferred from whether the Customer has an Account. Two mechanisms, kept on
   purpose (10.11.2026):
   - `BOOKING_CREATED`: guest bookings link to `/booking/pay#...` with the
-    guest token, account bookings to `/client`. It has a creating call site,
+    guest token, account bookings to the cabinet pay route for that
+    booking, which opens the bank payment directly (login first if needed;
+    the same error screens as "Мої записи"; decided 17.11.2026). It has a creating call site,
     which passes the mode explicitly; it is persisted as
     `Notification.booking_link_mode` (the email is built later, in another
     process). A missing or unknown mode raises, never falls back to the guest
@@ -1357,7 +1393,8 @@ functions touch the ORM and need tenant context.
   - `PAYMENT_FAILED` (decided 11.11.2026): sent by the payment webhook, so
     the same token-row rule, but an appointment with a guest token row
     links to the pay page (`/booking/pay#...`, as `BOOKING_CREATED`), one
-    without to `/client`.
+    without to the cabinet pay route (as `BOOKING_CREATED`, decided
+    17.11.2026).
   - `BOOKING_CANCELLED`, `BOOKING_EXPIRED` and `LATE_PAYMENT_REFUNDED`
     carry no appointment link, only the salon's `/services` page ("book
     again"), the same for guest and account bookings.
@@ -1381,6 +1418,10 @@ functions touch the ORM and need tenant context.
   `core/formatting.py` with hardcoded weekday and month tables, never
   `%a`/`%b` (OS locale); every booking email uses the full weekday and the
   month name in the genitive ("10 листопада").
+- **Buttons and the specialist label in booking emails** (buttons decided
+  17.11.2026, label 28.11.2026): in the text blocks below, `[label] →
+  <link>` is a button, and `<Майстриня|Майстер>` follows the salon's
+  specialist wording (see "Salon look").
 - **Texts of `BOOKING_CONFIRMED` and `APPOINTMENT_REMINDER`** (decided
   10.11.2026). Amounts use the currency code for now, whole amounts without
   ".00" ("24 UAH"), others with cents ("24.50 UAH"), the same rule as the
@@ -1394,9 +1435,10 @@ functions touch the ORM and need tenant context.
   when the salon has a phone. The greeting name is the appointment's
   Customer (`appointment.customer.name`). Without a succeeded Payment the
   builder omits the "Передоплата" / "Deposit" and "Оплата при візиті" /
-  "Pay at the visit" lines and the refund-deadline sentence, and never
-  raises: a raising build fails the send task, so the email would never be
-  sent. When the refund deadline has already passed at the moment the email
+  "Pay at the visit" lines and the refund-deadline sentence; at 0% deposit
+  it instead shows the full price as "Оплата при візиті" and the no-deposit
+  sentence (see "Emails at 0% deposit"). It never raises: a raising build
+  fails the send task, so the email would never be sent. When the refund deadline has already passed at the moment the email
   is built (a booking made less than 24 hours before the visit), the
   deadline sentence is replaced by "До візиту менше 24 годин, тому при
   скасуванні передоплата не повертається." / "There are less than 24 hours
@@ -1411,14 +1453,13 @@ functions touch the ORM and need tenant context.
   Вітаємо, <name>!
   Ваш запис підтверджено:
   Послуга: <service>
-  Майстер: <specialist>
+  <Майстриня|Майстер>: <specialist>
   Коли: <weekday>, <day> <month> <year>, <time>
   Тривалість: <duration>
   Передоплата: <deposit> (сплачено)
   Оплата при візиті: <amount due>
   Скасувати запис з поверненням передоплати можна не пізніше ніж за 24 години до візиту, тобто до <time> <weekday>, <day> <month>. Пізніше передоплата не повертається.
-  Переглянути або скасувати запис:
-  <link>
+  [Переглянути запис] → <link>
   <salon>
   <phone> · <address>
   Якщо ви не записувалися в <salon>, будь ласка, повідомте салон за номером вище.
@@ -1434,8 +1475,7 @@ functions touch the ORM and need tenant context.
   Deposit: <deposit> (paid)
   Pay at the visit: <amount due>
   You can cancel with a refund of the deposit no later than 24 hours before the visit, that is until <time> on <weekday>, <day> <month>. After that the deposit is not refunded.
-  View or cancel your booking:
-  <link>
+  [View booking] → <link>
   <salon>
   <phone> · <address>
   If you did not book at <salon>, please let the salon know at the number above.
@@ -1447,11 +1487,11 @@ functions touch the ORM and need tenant context.
   Вітаємо, <name>!
   Нагадуємо про ваш запис завтра:
   Послуга: <service>
-  Майстер: <specialist>
+  <Майстриня|Майстер>: <specialist>
   Коли: <weekday>, <day> <month> <year>, <time>
   Оплата при візиті: <amount due>
-  Якщо плани змінились, скасувати запис можна за посиланням:
-  <link>
+  Якщо плани змінились, скасувати запис можна на сторінці запису.
+  [Переглянути запис] → <link>
   <salon>
   <phone> · <address>
   Якщо ви не записувалися в <salon>, будь ласка, повідомте салон за номером вище.
@@ -1464,8 +1504,8 @@ functions touch the ORM and need tenant context.
   Specialist: <specialist>
   When: <weekday>, <day> <month> <year>, <time>
   Pay at the visit: <amount due>
-  If your plans have changed, you can cancel your booking here:
-  <link>
+  If your plans have changed, you can cancel your booking on its page.
+  [View booking] → <link>
   <salon>
   <phone> · <address>
   If you did not book at <salon>, please let the salon know at the number above.
@@ -1509,21 +1549,20 @@ functions touch the ORM and need tenant context.
   Вітаємо, <name>!
   Ваш запис створено:
   Послуга: <service>
-  Майстер: <specialist>
+  <Майстриня|Майстер>: <specialist>
   Коли: <weekday>, <day> <month> <year>, <time>
   Тривалість: <duration>
   Передоплата: <deposit>
   Оплата при візиті: <amount due>
   Ми тримаємо цей час для вас до <hold time>. Якщо не встигнете оплатити, запис скасується автоматично.
-  Оплатити передоплату:
-  <pay link>
+  [Оплатити] → <pay link>
   <salon footer>
   Якщо ви не записувалися в <salon>, будь ласка, повідомте салон за номером вище.
   (no phone: Якщо ви не записувалися в <salon>, будь ласка, повідомте салон.)
 
-  BOOKING_CREATED, account: the same, but the two payment lines are
-  Оплатити передоплату можна в особистому кабінеті:
-  <link to /client>
+  BOOKING_CREATED, account: the same, but the button links to the cabinet
+  pay route for this booking:
+  [Оплатити] → <cabinet pay link>
 
   Subject: Your booking at <salon> is created, the deposit is still to be paid
   Hello, <name>!
@@ -1535,15 +1574,14 @@ functions touch the ORM and need tenant context.
   Deposit: <deposit>
   Pay at the visit: <amount due>
   We are holding this time for you until <hold time>. If you do not pay in time, the booking will be cancelled automatically.
-  Pay the deposit:
-  <pay link>
+  [Pay] → <pay link>
   <salon footer>
   If you did not book at <salon>, please let the salon know at the number above.
   (no phone: If you did not book at <salon>, please let the salon know.)
 
-  BOOKING_CREATED, account: the same, but the two payment lines are
-  You can pay the deposit in your account:
-  <link to /client>
+  BOOKING_CREATED, account: the same, but the button links to the cabinet
+  pay route for this booking:
+  [Pay] → <cabinet pay link>
   ```
 
   ```
@@ -1552,7 +1590,7 @@ functions touch the ORM and need tenant context.
   Вітаємо, <name>!
   Ваш запис скасовано:
   Послуга: <service>
-  Майстер: <specialist>
+  <Майстриня|Майстер>: <specialist>
   Коли: <weekday>, <day> <month> <year>, <time>
   (refund owed) Передоплату <deposit> буде повернено на картку, з якої ви платили. Термін залежить від вашого банку.
   (deposit kept) Запис скасовано менш ніж за 24 години до візиту, тому передоплата <deposit> не повертається.
@@ -1610,8 +1648,8 @@ functions touch the ORM and need tenant context.
   Послуга: <service>
   Коли: <weekday>, <day> <month> <year>, <time>
   Передоплата: <deposit>
-  Ми ще тримаємо цей час для вас до <hold time>. Спробувати оплатити ще раз:
-  <pay link, or link to /client>
+  Ми ще тримаємо цей час для вас до <hold time>.
+  [Оплатити] → <pay link, or the cabinet pay link>
   <salon footer>
   (no last line)
 
@@ -1621,8 +1659,8 @@ functions touch the ORM and need tenant context.
   Service: <service>
   When: <weekday>, <day> <month> <year>, <time>
   Deposit: <deposit>
-  We are still holding this time for you until <hold time>. Try to pay again:
-  <pay link, or link to /client>
+  We are still holding this time for you until <hold time>.
+  [Pay] → <pay link, or the cabinet pay link>
   <salon footer>
   (no last line)
   ```
@@ -1636,8 +1674,7 @@ functions touch the ORM and need tenant context.
   Коли: <weekday>, <day> <month> <year>, <time>
   Сума повернення: <payment amount>
   Гроші повернуться на картку, з якої ви платили. Термін залежить від вашого банку.
-  Щоб записатися знову, перейдіть на сайт салону:
-  <link to /services>
+  [Записатися знову] → <link to /services>
   <salon footer>
   (no last line)
 
@@ -1648,8 +1685,7 @@ functions touch the ORM and need tenant context.
   When: <weekday>, <day> <month> <year>, <time>
   Refund amount: <payment amount>
   The money will return to the card you paid with. How long it takes depends on your bank.
-  To book again, go to the salon's website:
-  <link to /services>
+  [Book again] → <link to /services>
   <salon footer>
   (no last line)
   ```
@@ -2206,6 +2242,8 @@ register).
   every call. Hard delete allowed. No deposit or cancellation items: those
   rules reach the model from the instructions and `get_salon_info`, and a
   copy would go stale.
+- **The booking comment for the salon is never shown to the assistant**
+  (decided 17.11.2026): no tool returns it; only the salon sees it.
 
 ### Tools
 
@@ -2453,9 +2491,9 @@ money is a string with the salon currency.
   Everything works (services, specialists, choosing a time, the assistant),
   but the last booking step creates nothing: no appointment, no hold, no
   email; instead the customer sees that this is a demo salon and the booking
-  was not created. Customer accounts are off too: login, registration,
-  password reset and email change show a "this is a demo salon" message
-  instead and send no email. The assistant is enabled in the demo with a
+  was not created. Customer accounts are off too: "Увійти" and "Мої записи"
+  are hidden in the menu, the header and the booking step (decided
+  15.11.2026), and no account email is sent. The assistant is enabled in the demo with a
   small daily limit (per salon, see "Business model").
 - **BellaBeauty is a Batumi salon** (decided 13.11.2026): time zone
   `Asia/Tbilisi`, prices in GEL, a fictional Batumi address, a +995

@@ -54,6 +54,7 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 - text inside input fields: 16 / 16 (prevents iPhone zoom)
 - big rating number "4,9": 40 / 40
 - logo: 20 / 24; header height: 48 / 72
+- Named exceptions on the phone: 404 title and "Сайт не відповідає" title 28 (decided 22.11.2026).
 Define the scale once as CSS variables for the two screen sizes. Phone/desktop switch by viewport width in CSS, not by device type (exact breakpoint is decided at implementation).
 
 ## Spacing
