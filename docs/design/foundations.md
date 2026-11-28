@@ -57,7 +57,7 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 Define the scale once as CSS variables for the two screen sizes. Phone/desktop switch by viewport width in CSS, not by device type (exact breakpoint is decided at implementation).
 
 ## Spacing
-Only 4, 8, 12, 16, 24, 32, 48. Smaller inside a group, larger between groups. Fixed values: page title to first block 24; padding inside cards, banners and messages 16; between home-page sections 32 (desktop 80); field label 13 with 8 to the field.
+Only 4, 8, 12, 16, 24, 32, 48. Smaller inside a group, larger between groups. Fixed values: page title to first block 24; padding inside cards, banners and messages 16; between home-page sections 32 on the phone; on desktop the home sections are 80 apart, a fixed layout constant of the desktop home page, not a spacing token; field label 13 with 8 to the field.
 
 ## Radii
 Only five: fully round (buttons, capsules, chips, toggles); 14 (inputs incl. chat input, time buttons, thumbnails and gallery photos, menu rows, "Відповідь салону"); 18 (cards, messages, banners); 22 (windows); 26 (bottom sheets, side menu). On desktop the windows that are bottom sheets on the phone have all four corners 22.

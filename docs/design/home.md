@@ -5,7 +5,7 @@ Sizes are phone / desktop where they differ; everything else comes from foundati
 ## Header
 Phone:
 - Sticky light bar: salon name (logo 20) on the left; language button (globe + language code, small outline button) and menu button (round outline 40) on the right. The language is only in the header, not in the menu.
-- Menu: drawer from the right (82% width, glass-window, radius 26 on the left corners, page behind blurred). Large full-width rows: Послуги, Майстрині, Роботи, Відгуки, Мої записи; booking button also in the menu. Rows open their pages ("Послуги" opens "Усі послуги"), they do not only scroll the home page.
+- Menu: drawer from the right (82% width, glass-window, radius 26 on the left corners, page behind blurred). Large full-width rows: Послуги, Майстрині, Роботи, Відгуки, Контакти, Мої записи; booking button also in the menu. Rows other than "Контакти" open their pages ("Послуги" opens "Усі послуги"), they do not only scroll the home page. "Контакти" scrolls the home page to the contacts block. The menu item is "Майстрині" on phone and desktop (not "Майстри").
 - Languages are labelled in their own language (e.g. "ქართ", not "грузинська").
 Desktop:
 - Same header on every page except booking: logo left (24), menu centred (Головна, Послуги, Майстрині, Роботи, Відгуки, Контакти), on the right a divider line, language (code only, e.g. "UK") and account icon. Height 72, page width 1440, side padding 32, gaps 32. No "Записатися" in the header.

@@ -15,17 +15,17 @@ In the dark theme shadows use rgba(241,231,218) at 0.45 of the light opacity (se
 ## Buttons
 Size depends on role, not on the page. Touch target is at least 44 everywhere.
 - Large: height 50, text 16. Main action of a page, form or bottom sheet. Full width on pages and in bottom sheets; in large desktop windows also full width.
-- Medium: height 44, text 15, width by text, centred. The single action in a small window; actions inside cards and rows ("Маршрут", "У календар", "Написати", "Показати ще", "Записатися знову", "Записатися до …").
+- Medium: height 44, text 15, width by text, centred. The single action in a small window; actions inside cards and rows ("Маршрут", "У календар", "Написати", "Показати ще", "Записатися знову", "Записатися до …"). "Записатися знову" is a medium outline button in cards and on the guest page after a visit; it is a large filled button only on state screens where it is the main action.
 - Small: height 36 (touch target 44), text 14. Time slots, categories, filters, language, chat suggestion chips. Exception: time buttons in the booking step and in the "<time> уже зайняли" window are 44.
 - Filled and outline buttons use the same three sizes. Filled = accent background, cream text. Destructive confirm ("Видалити") is filled accent, not red.
 - Shape follows the salon setting (fully round by default, or 14).
 - On error a button changes only its label (and a small icon), never its size or style.
-- Text actions: an action equal in weight to the main button ("Скасувати запис", "Вийти з акаунта", "Записатися знову", "Деталі ›", "Обрати іншу майстриню", "Усі відгуки", "Інший день або час") is 15. A helper link next to a field or form ("Забули пароль?", "Надіслати ще раз", "Вказали не ту адресу? Змінити", "Змінити") is 13, accent. A link inside a sentence takes the sentence size. "Читати далі" is accent 13, no underline. "Спробувати ще раз" is error colour, no underline.
+- Text actions: an action equal in weight to the main button ("Скасувати запис", "Вийти з акаунта", "Деталі ›", "Обрати іншу майстриню", "Усі відгуки", "Інший день або час") is 15. A helper link next to a field or form ("Забули пароль?", "Надіслати ще раз", "Вказали не ту адресу? Змінити", "Змінити") is 13, accent. A link inside a sentence takes the sentence size. "Читати далі" is accent 13, no underline. "Спробувати ще раз" is error colour, no underline.
 
 ## Fields
 - Translucent field everywhere, on pages and in windows: semi-transparent white fill, white edge, soft shadow, no backdrop blur, light glow while typing. Height 50, radius 14, text 16.
 - Label above the field, 13, with 8 to the field.
-- Every field that can fail has a reserved line underneath so nothing shifts. The error is only red text under the field; the field outline turns red and stays red until fixed.
+- Every field that can fail has a reserved line underneath so nothing shifts. The field itself does not change on error (no red border or fill). The hint line under the field (e.g. "Щонайменше 8 символів.") turns into the error text in the error colour, weight 500; nothing shifts. (decided 16.11.2026)
 - Exception: the service search line and the chat input keep their own simpler style (thin border, own "Очистити" cross instead of the browser one; hide the browser's search cross). The chat input grows up to 5 lines, then scrolls.
 - Every input closes the keyboard easily: Enter / "Пошук" / the keyboard check either closes it or moves to the next field; scrolling a search result list also closes it. Never rely on "tap an empty area".
 - A button inside a field (clear cross, show-password eye) must not be inside the <label>.
@@ -72,6 +72,7 @@ One template for all states (link invalid, payment failed, check your email, con
 - Small windows (like "<time> уже зайняли") use a smaller icon; they are not state pages.
 
 ## Loading skeletons
+- Show a skeleton only if loading takes longer than about 0.3 s, so fast loads do not flash grey.
 - Show for real everything that does not depend on loaded data: header with logo, menu and language, page titles, step label and step bar, static labels ("Ваш запис" labels, "Ще не обрано"), the "Записатися" and "Далі" buttons, the calendar (month, weekdays, numbers).
 - Grey only what is loading (services, masters, times, free days, bookings, address, rating): bars exactly as wide as the text they replace, colour color-mix(accent 13%, bg), soft blinking.
 - The assistant button and desktop "Звʼязатися" appear only after loading, with a soft fade-in. On the phone the "Звʼязатися" button in the bottom bar stays real, otherwise "Записатися" would jump in width.
