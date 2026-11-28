@@ -57,6 +57,6 @@ State pages / state windows (components.md):
 - Booking details in a card like "Деталі запису" in "Мої записи" (first row "Послуга"); status chip (components.md).
 - Short states as a compact centred capsule sized to the text: "Дякуємо за візит!", "Запис скасовано." (cancelled by the guest), "Цей запис уже минув." (past or no-show). Full width only: "На жаль, нам довелося скасувати цей запис. Передоплату повернемо повністю."
 - Cancel through our window "Скасувати бронювання?" (texts depend on the refund deadline), never window.confirm. Cancel failed: "Скасувати запис" becomes "↻ Спробувати ще раз" in the same place (retry without the confirmation window again) and a glass capsule "Не вдалося скасувати запис" shows for a few seconds above the window / title.
-- After a visit: "Залишити відгук" and "Записатися знову" (medium outline).
+- After a visit: "Записатися знову" (medium outline) after any past visit; "Залишити відгук" (medium outline) next to it only for a completed booking without a review. After a review the page shows "Ваш відгук: «…»" with the stars instead of "Залишити відгук".
 - At the bottom: "Потрібно перенести запис? Звʼяжіться з нами" with the salon's enabled contact buttons (as on the home page).
 - A confirmed booking whose time has passed must not be cancellable (frontend and backend).

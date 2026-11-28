@@ -14,6 +14,6 @@ Files (added one by one):
 - components.md: buttons, fields, windows and sheets, capsule messages, status chips, cards, loading skeletons
 - home.md: salon home page and the "All ..." pages
 - booking.md: booking flow, payment, guest booking page
-- account.md (planned): login, registration, "Мої записи", profile
+- account.md: login, registration, "Мої записи", profile
 - system.md (planned): error states, service pages (404, pause, demo, salon not found, server down, offline), emails
 - assistant.md (planned): AI assistant button and chat

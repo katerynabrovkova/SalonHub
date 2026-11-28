@@ -68,7 +68,7 @@ Desktop:
 ## State pages and state windows
 One template for all states (link invalid, payment failed, check your email, confirmed, etc.):
 - Phone page: salon name with back arrow on top; circle 92 with a 42 icon (line 2.8); title 32 (if it does not fit in two lines, 24); text; button at the bottom.
-- Desktop: a 420 × 560 window, circle 92 with a 42 icon at 64 from the top, title 32 at 176, full-width button at the bottom. The 64 and 176 positions are fixed constants of this 420 × 560 state window, not spacing tokens. Windows with a link instead of a button ("Адресу пошти змінено", "Ваші дані видалено", "Запис підтверджено", "Вже оплачено") keep the link.
+- Desktop: a 420 × 560 window, circle 92 with a 42 icon at 64 from the top, title 32 at 176, full-width button at the bottom. The 64 and 176 positions are fixed constants of this 420 × 560 state window, not spacing tokens. Windows with a link instead of a button ("Адресу пошти змінено", "Акаунт видалено", "Запис підтверджено", "Вже оплачено") keep the link.
 - Small windows (like "<time> уже зайняли") use a smaller icon; they are not state pages.
 
 ## Loading skeletons

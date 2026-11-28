@@ -228,8 +228,8 @@ When an item is done, delete its line here and update its topic section.
 - Where logout goes (today plain `/login`). [Auth: session]
 - Login notice ("Пароль змінено...") pops in after hydration; consider reading
   it server-side together with option E. [Auth: session]
-- `/register` "Паролі не збігаються." is easy to miss: style it as an error
-  linked to the confirm field (possibly an `error` prop on `PasswordField`).
+- Remove the repeat-password field from `/register` (and its error)
+  (decided 15.11.2026).
 - Verification banner goes below the shared header, design-system width.
 - Assistant widget visual design: built neutral; amber failure-block colours
   borrowed from `VerificationBanner`; styled tooltip for desktop header
@@ -242,6 +242,14 @@ When an item is done, delete its line here and update its topic section.
   cancel them first ('Спершу скасуйте записи'); personal data is anonymised,
   not deleted, because Customer, Appointment, Payment and Review are
   PROTECT-linked. [Salon / Accounts]
+- Adding name and phone from the profile when no Customer is linked yet:
+  create and link a Customer instead of answering 404
+  (`PATCH auth/me/customer/`). [Accounts]
+- Store the pending new email so `me` can show "Очікує підтвердження: …"
+  (email change is a stateless token today). [Accounts]
+- Return whether a booking has a review, and the review itself, in
+  `GET appointments/mine/` and in the guest booking detail, so "Ваш відгук"
+  can be shown and "Залишити відгук" hidden. [Reviews]
 - `todayIsoDate()` in booking step 3 uses the UTC date, not the salon's (in
   Batumi, UTC+4, it shows yesterday between 00:00 and 04:00).
 - Review dates (`ReviewsList`) have no `timeZone`, so they can shift a day.
@@ -1892,10 +1900,15 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   login POST.
 - **After login** the user goes to `/client` (role `client`) or `/admin`
   (role `admin`), unless a valid return path exists.
-- **Return path after an involuntary session loss** is kept in
-  `sessionStorage` (`salonhub:return-path`), not a `?next=` parameter, so a
-  crafted link cannot plant it. Only `/client` paths for the `client` role
-  are accepted after login, validated against `window.location.origin`.
+- **Return path after an involuntary session loss or a login from booking**
+  is kept in `sessionStorage` (`salonhub:return-path`), not a `?next=`
+  parameter, so a crafted link cannot plant it. Only `/client` and
+  `/booking` paths for the `client` role are accepted after login (`/booking`
+  decided 28.11.2026: the booking choices live in the URL, so they survive;
+  typed guest contacts are not kept, the account's contacts are used). The
+  path must be internal: it starts with a single "/" (never "//", a scheme
+  or an absolute URL, so it cannot become an open redirect), and is
+  validated against `window.location.origin`.
 - **`/client` route protection** in `client/layout.tsx`: with no account it
   redirects to `/login`. After a session loss it saves the return path; the
   user logs in again and returns to it. How the loss is shown (decided
@@ -1909,6 +1922,10 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   saving a path.
 - **`/login` notice** for exactly `notice=password_changed` ("Пароль змінено.
   Увійдіть з новим паролем.").
+- **`/login` on desktop** (decided 28.11.2026): the same route renders the
+  home page with the login window open; on the phone it is a page. This
+  covers the `/client` redirect, `notice=password_changed` and logout (where
+  logout goes stays an open item).
 - **Account pages:** `/register`, `/verify-email`, `/forgot-password`,
   `/reset-password` (an inline script moves `uid` and `token` from the hash
   into sessionStorage under the page's own key and removes the hash before
