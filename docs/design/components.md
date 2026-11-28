@@ -61,7 +61,7 @@ Desktop:
 
 ## Cards and banners
 - Card: card background, radius 18, padding 16, no border.
-- Review card (same on the home page and "Усі відгуки"): circle with initial in an accent tint; name 15 and stars on the right in one line; "процедура · майстриня · дата" 12 muted; text. On the home page the card is 280 wide, scrolls sideways, text clamped to 4 lines with "Читати далі". Salon reply block: radius 14, background 9% of ink on bg, shadow-card, padding 12, label "Відповідь салону" 12 muted, text 13.
+- Review card (same on the home page and "Усі відгуки"): circle with initial in an accent tint; name 15 and stars on the right in one line; "процедура · майстриня · дата" 12 muted; text. On the home page the card is 280 wide, scrolls sideways, text clamped to 4 lines with "Читати далі". Salon reply block, after v1 (designed; shown only when a reply exists): radius 14, background 9% of ink on bg, shadow-card, padding 12, label "Відповідь салону" 12 muted, text 13.
 - Chat error cards: glass as other chat cards, shadow-float, and the content seen through the glass slightly darkened (backdrop brightness .93); same on phone, desktop and dark theme.
 - Banner "Підтвердіть пошту" in "Мої записи": desktop 560 wide, centred under the title, padding 12 / 16.
 

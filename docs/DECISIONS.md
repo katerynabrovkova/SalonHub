@@ -154,14 +154,20 @@ When an item is done, delete its line here and update its topic section.
 
 - Photo file storage and the upload pipeline (operator upload through the
   import command). [Salon onboarding]
-- Gallery of works backend: photos with optional category and specialist
-  tags, added by the operator through the import command. [Salon look]
+- Gallery of works backend: each photo linked to a required service
+  (category from the service) and an optional specialist, an optional
+  second "before" photo, a "show on home page" flag (at most 6), added by
+  the operator through the import command. [Salon look]
 - Per-salon look settings fields for the pilot template (palette (one of
   five keys), logo, cover, category and specialist photos, light or dark
   background, heading font from a curated set, button shape (round | soft),
-  shown sections, home page headline). [Salon look]
+  shown sections, home page headline (at most 60 characters), headline
+  placement (A | B), empty works and reviews blocks (hidden | caption)).
+  [Salon look]
 - Salon profile API: `Salon.about` and the other salon-identity fields
-  (`name` is already exposed). [Salon]
+  (`name` is already exposed); enabled contact methods with their links,
+  map location, translated "how to find us" hint; translated specialist
+  role. [Salon, Salon look]
 - Salon import management command, including the look settings and the PNG
   logo. Its completeness check for enabled languages also covers assistant
   starters (no starter saved until it is filled in for every site language).
@@ -189,8 +195,8 @@ When an item is done, delete its line here and update its topic section.
 - Site navigation: nothing links to `/specialists` or `/services`. [Frontend]
 - Per-salon look settings applied on every page of the pilot template.
   [Salon look]
-- Gallery of works page: photo grid, large view on tap, tagged works shown on
-  specialist and category pages. [Salon look]
+- Gallery of works page: photo grid, large view on tap, filters by category
+  and specialist, linked works shown on specialist pages. [Salon look]
 - Navigation links ("← Профіль", "← Вхід") reworked into something minimal.
 - Booking step 3: "Далі →" has no upper bound; needs `max_advance_days` in the
   salon info endpoint (a contract change with its own test). Also revisit the
@@ -202,6 +208,10 @@ When an item is done, delete its line here and update its topic section.
 - Slot-taken window on step 4 (decided 16.11.2026): replace the current
   return to step 3 with `notice=slot_taken` (`ContactInfoForm.tsx` and its
   tests) with the window described in Booking flow. [Booking]
+- Endpoint for the nearest free time of a service across all specialists
+  who perform it, used in the expanded service row on the home page
+  (decided 14.11.2026). Until it exists the row shows only the booking
+  button. [Booking]
 - `/login` for an already authenticated user renders the form, which looks
   like a logout; consider redirecting (option E). [Auth: session]
 - Where logout goes (today plain `/login`). [Auth: session]
@@ -828,22 +838,42 @@ Decided 13.11.2026.
   15.11.2026), logo, photos
   (cover, categories, specialists), light or dark background, heading font
   from a small curated set, button shape (fully round (default) or softly
-  rounded; decided 23.11.2026, square dropped), and which site sections are
-  shown (reviews, gallery, team). The home page headline and the salon description are salon content,
+  rounded; decided 23.11.2026, square dropped), which site sections are
+  shown (reviews, gallery, team), the home page headline placement (A, the
+  first line in the glass card on the cover, default; or B, large heading
+  font on the cover above the card; decided 23.11.2026), and how empty works
+  and reviews blocks look (hidden, default, or a caption card; decided
+  23.11.2026). The home page headline (at most 60 characters, decided
+  23.11.2026) and the salon description are salon content,
   so they must be filled in every enabled language (see Localization). Not
   settings: text size (tuned for readability on phones), the booking button
-  text (platform text, translated by the platform) and the order of blocks
-  on the home page. For the pilot the operator sets these through the import
+  text (platform text, translated by the platform), the order of blocks
+  on the home page, and the "Сайт зроблено на SalonHub" footer, shown on
+  every salon site, which the salon cannot turn off (decided 22.11.2026).
+  For the pilot the operator sets these through the import
   command; owners do not edit them yet.
 - **Photos on the site:** category photos (replacing today's grey circle with
   a letter), specialist photos (replacing the grey placeholder) and the salon
   cover. Services have no photos: a list where only some services have a
   photo looks uneven, so the service list stays consistent without images.
+- **Contacts and specialists on the site** (decided 14.11.2026): the salon
+  enables contact methods (phone, messengers, Instagram, email), each with
+  its link; "Звʼязатися" shows only the enabled ones, and when only one is
+  enabled the button acts on it directly. The contacts block has a map
+  location and a "how to find us" hint, translated like other salon
+  content. Each specialist has a role (e.g. "стилістка, колористка"),
+  translated like the bio.
 - **Gallery of works, a new site section required before the pilot:** a grid
   of photos of finished work (nails, hair, brows), each opening large on
-  tap. Each photo can optionally be tagged with a category and a specialist;
-  a specialist's page shows the works tagged with that specialist, and a
-  category page shows the works of that category. Gallery photos go through
+  tap. Each photo is linked to one of the salon's services (required, chosen
+  from the list, not free text) and optionally to a specialist; its category
+  comes from the service (decided 14.11.2026). A photo can have a second
+  "before" photo, shown as a before/after slider, and a "show on home page"
+  flag (at most 6; when none is flagged, the 6 newest are shown; decided
+  14.11.2026). The works page filters by category and by specialist, and a
+  specialist's page shows the works linked to that specialist; the pilot
+  template has no separate category pages. "Записатися на цю послугу" in
+  the large view is hidden when the service is disabled. Gallery photos go through
   the same upload pipeline as all photos; for the pilot the operator adds
   them through the import command.
 - **The design system is built on variables** (colour, font, light/dark,
@@ -1637,8 +1667,10 @@ functions touch the ORM and need tenant context.
   review.
 - **Read:** public `GET reviews/`, grouped by specialist (count desc, then
   lower specialist id), newest first inside a group, no customer data at
-  all. No pagination in v1. The `/reviews` page itself shows a flat
-  chronological feed with specialist and service names.
+  all. No pagination in v1. The `/reviews` page itself shows a flat feed
+  with specialist and service names; its specialist filter, sorting
+  (найновіші, найвища оцінка, найнижча оцінка) and "Показати ще" are done in
+  the frontend over this endpoint (decided 15.11.2026).
 
 ---
 

@@ -12,7 +12,7 @@ How to use:
 Files (added one by one):
 - foundations.md: colours, themes, palettes, fonts, type scale, spacing, radii, glass, overlays
 - components.md: buttons, fields, windows and sheets, capsule messages, status chips, cards, loading skeletons
-- home.md (planned): salon home page and the "All ..." pages
+- home.md: salon home page and the "All ..." pages
 - booking.md (planned): booking flow, payment, guest booking page
 - account.md (planned): login, registration, "Мої записи", profile
 - system.md (planned): error states, service pages (404, pause, demo, salon not found, server down, offline), emails
