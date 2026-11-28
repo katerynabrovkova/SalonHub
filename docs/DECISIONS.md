@@ -153,10 +153,12 @@ When an item is done, delete its line here and update its topic section.
   display]
 - Rename `middleware.ts` to the Next 16 proxy convention (the language prefix
   rework rewrites it anyway). [Frontend]
-- Bug: a `CONFIRMED` appointment can still be cancelled after its start time
-  (`cancel_appointment` in `booking/services.py`) until the completion sweep
-  marks it `COMPLETED`. Block cancellation after start, in the backend and
-  the frontend. [Booking]
+- Bug (fix decided 28.11.2026, not yet implemented): a `CONFIRMED`
+  appointment can still be cancelled from its start until `end_datetime`
+  plus up to 15 minutes (`cancel_appointment` in `booking/services.py` has no
+  time check; the completion sweep keys on `end_datetime` and runs every 15
+  minutes). Fix as decided in "Cancellation" and the two frontend pages.
+  [Booking, Frontend]
 
 ### Stage 19 (salon content backend)
 
@@ -521,6 +523,18 @@ Re-check each item after the Stage 20 widget redesign.
 - A user with a valid session but no `csrftoken` cookie is not renewed and
   ends up at `/login` (known limitation).
 - Cancel link in the email-change notice to the old address.
+- The client dashboard and the guest manage page confirm a cancel with
+  `window.confirm`, not the designed "Скасувати бронювання?" window
+  (`docs/design/account.md`, `booking.md`). [Frontend]
+- Dashboard cancel 409 shows "Це бронювання вже не можна скасувати." and does
+  not refresh the details; `docs/design/account.md` wants a refresh to the
+  real state and the capsule "Цей запис уже не можна скасувати". [Client
+  dashboard]
+- No staff path to `NO_SHOW`: it is staff-marked by decision, but nothing
+  sets it. [Business rules]
+- A future staff cancel after start: whether it should be allowed (the
+  cancel rule blocks every caller) and whether it refunds (a staff cancel is
+  always refund-eligible today). [Booking]
 - "Змінити пароль" button in the email-change notice to the old address (the
   profile's change-password page, through login if needed). [Accounts]
 - Shared appointment-email builder refactor.
@@ -1209,6 +1223,17 @@ functions touch the ORM and need tenant context.
 - Only `PENDING_PAYMENT`/`CONFIRMED → CANCELLED`; anything else 409
   `InvalidStateTransitionError`. `cancelled_by` records customer, guest via
   token, staff or system.
+- **No cancelling once the appointment has started** (decided 28.11.2026,
+  fix pending, see register): `cancel_appointment` rejects the cancel when
+  `now >= start_datetime` (the exact start counts as started). The check is
+  inside its `select_for_update` block, after the status check, so it
+  applies to every caller (guest, customer, and any future staff or
+  assistant caller). The rejection is a 409 with its own code
+  `appointment_already_started` (its own `DomainError`), not
+  `invalid_state_transition`.
+- `refund_deadline` (`amounts.refund_deadline_or_none`) is null once the
+  appointment has started, as "Account dashboard data" states (decided
+  28.11.2026).
 - **The refund decision is made inside the cancel transaction** (see
   "Payments": `refund_due`); the provider call happens after commit.
 - Account cancel and pay endpoints resolve ownership through the caller's
@@ -2169,6 +2194,9 @@ generated OpenAPI client). Pins: see "Dependency pins".
   line. "Передоплата", not "Депозит".
 - Cancel with a confirm dialog worded from `refund_deadline`; "Оплатити" on
   pending cards calls the account pay endpoint (not `/booking/pay`).
+- **No cancel button once `start_datetime` has passed** (decided 28.11.2026,
+  same rule on the guest manage page); a click that races the start gets the
+  existing 409 handling.
 - "+ Нове бронювання" (a pill fixed bottom-right, to `/services`) only when
   the list has at least one appointment; the list has bottom padding so
   nothing hides under it.
@@ -2197,7 +2225,9 @@ Decided 10.11.2026.
   the confirmation window) and a glass capsule "Не вдалося скасувати запис"
   shows for a few seconds (decided 15.11.2026 and 17.11.2026).
 - **States:** cancelled (with the deposit outcome); completed ("Дякуємо за
-  візит"); no-show or past (a short message, no actions); invalid or expired
+  візит"); no-show or past (a short message, no actions; a confirmed booking
+  past its start shows "Цей запис уже минув." with no cancel button, decided
+  28.11.2026); invalid or expired
   link (the same message as `/booking/pay` and a link to the salon home
   page; the public salon info endpoint is not widened for this).
 - **"Залишити відгук" after a visit** (decided 15.11.2026; guests may
