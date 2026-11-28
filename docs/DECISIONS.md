@@ -18,7 +18,10 @@ How this file is organised:
   A topic section mentions an open item only when the rule cannot be read
   without it.
 - **Presentation constants** (pixels, colours, animation timings, exact UI
-  copy beyond the few texts recorded here) live in code and tests.
+  copy beyond the few texts recorded here) are not kept here. Until the
+  frontend implements them they are documented in `docs/design/`; once
+  implemented, code and tests are the source of truth and `docs/design/` is
+  updated to match the code.
 
 The full history up to 10.11.2026 is kept outside the repo.
 
@@ -153,10 +156,10 @@ When an item is done, delete its line here and update its topic section.
   import command). [Salon onboarding]
 - Gallery of works backend: photos with optional category and specialist
   tags, added by the operator through the import command. [Salon look]
-- Per-salon look settings fields for the pilot template (main colour, logo,
-  cover, category and specialist photos, light or dark background, heading
-  font from a curated set, button shape, shown sections, home page
-  headline). [Salon look]
+- Per-salon look settings fields for the pilot template (palette (one of
+  five keys), logo, cover, category and specialist photos, light or dark
+  background, heading font from a curated set, button shape (round | soft),
+  shown sections, home page headline). [Salon look]
 - Salon profile API: `Salon.about` and the other salon-identity fields
   (`name` is already exposed). [Salon]
 - Salon import management command, including the look settings and the PNG
@@ -810,11 +813,15 @@ Decided 13.11.2026.
   reasonable limits, never a fully unique design (price and scope decided
   later). It is a one-off service, not a feature tier (see "One plan, no
   feature tiers").
-- **Pilot: one template,** customized per salon with settings: main colour,
-  logo, photos (cover, categories, specialists), light or dark background,
-  heading font from a small curated set, button shape (square, slightly
-  rounded or round), and which site sections are shown (reviews, gallery,
-  team). The home page headline and the salon description are salon content,
+- **Pilot: one template,** customized per salon with settings: a palette,
+  one of five fixed palettes, each with a light and a dark variant (Бордо і
+  крем (default), Мокко і пудра, Шоколад і ваніль, Олива і льон, Вино і
+  слонова кістка; the salon does not pick a free colour; decided
+  15.11.2026), logo, photos
+  (cover, categories, specialists), light or dark background, heading font
+  from a small curated set, button shape (fully round (default) or softly
+  rounded; decided 23.11.2026, square dropped), and which site sections are
+  shown (reviews, gallery, team). The home page headline and the salon description are salon content,
   so they must be filled in every enabled language (see Localization). Not
   settings: text size (tuned for readability on phones), the booking button
   text (platform text, translated by the platform) and the order of blocks
