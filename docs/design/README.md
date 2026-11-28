@@ -11,7 +11,7 @@ How to use:
 
 Files (added one by one):
 - foundations.md: colours, themes, palettes, fonts, type scale, spacing, radii, glass, overlays
-- components.md (planned): buttons, fields, windows and sheets, capsule messages, status chips, cards, loading skeletons
+- components.md: buttons, fields, windows and sheets, capsule messages, status chips, cards, loading skeletons
 - home.md (planned): salon home page and the "All ..." pages
 - booking.md (planned): booking flow, payment, guest booking page
 - account.md (planned): login, registration, "Мої записи", profile

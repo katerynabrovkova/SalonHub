@@ -199,6 +199,9 @@ When an item is done, delete its line here and update its topic section.
   deposit comes from the backend, same code as booking creation, never
   computed in the frontend. Built with the Stage 22 0% flow in mind.
   [Booking UI]
+- Slot-taken window on step 4 (decided 16.11.2026): replace the current
+  return to step 3 with `notice=slot_taken` (`ContactInfoForm.tsx` and its
+  tests) with the window described in Booking flow. [Booking]
 - `/login` for an already authenticated user renders the form, which looks
   like a logout; consider redirecting (option E). [Auth: session]
 - Where logout goes (today plain `/login`). [Auth: session]
@@ -213,6 +216,11 @@ When an item is done, delete its line here and update its topic section.
 - Guest manage page: a banner "create an account with this email to see all
   your bookings in one place" (verifying that email links the old guest
   bookings automatically). [Frontend: guest manage page]
+- Self-service account deletion from the profile (decided 15.11.2026):
+  confirm with password; if there are future bookings, the customer must
+  cancel them first ('Спершу скасуйте записи'); personal data is anonymised,
+  not deleted, because Customer, Appointment, Payment and Review are
+  PROTECT-linked. [Salon / Accounts]
 - `todayIsoDate()` in booking step 3 uses the UTC date, not the salon's (in
   Batumi, UTC+4, it shows yesterday between 00:00 and 04:00).
 - Review dates (`ReviewsList`) have no `timeZone`, so they can shift a day.
@@ -1841,8 +1849,13 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   crafted link cannot plant it. Only `/client` paths for the `client` role
   are accepted after login, validated against `window.location.origin`.
 - **`/client` route protection** in `client/layout.tsx`: with no account it
-  redirects to `/login`. After a session loss it saves the return path. It
-  does not redirect when the logout was started by its own page (the caller
+  redirects to `/login`. After a session loss it saves the return path; the
+  user logs in again and returns to it. How the loss is shown (decided
+  17.11.2026): on the phone, the redirect to `/login`, where a glass capsule
+  "Сесія закінчилася. Увійдіть знову" stays until the user starts typing; on
+  desktop, where login is a window over the site, not a separate page, a
+  small window "Увійдіть знову" opens over the current page and its
+  "Увійти" opens the login window. It does not redirect when the logout was started by its own page (the caller
   navigates, e.g. to `/login?notice=password_changed`), but a fresh mount
   after a deliberate logout (Back, a typed URL) still redirects without
   saving a path.
@@ -1992,8 +2005,8 @@ generated OpenAPI client). Pins: see "Dependency pins".
   that specialist's services as a flat list. Select-then-confirm.
 - **Step 3:** one availability call per 14-day window; days with no slots are
   disabled with no reason given; "← Назад"/"Далі →" are server-navigated
-  links. A taken slot returns here with `notice=slot_taken` (only that exact
-  value shows the message). Error codes map to honest messages:
+  links. Opened from the slot-taken window (see "Slot taken" below), it
+  shows the taken time crossed out. Error codes map to honest messages:
   `SPECIALIST_DOES_NOT_OFFER_SERVICE` ("Цей майстер не виконує обрану
   послугу." + link to step 2), a service error ("Ця послуга зараз
   недоступна."), anything else ("Не вдалося завантажити доступні години."
@@ -2011,6 +2024,12 @@ generated OpenAPI client). Pins: see "Dependency pins".
   the token does not enter the URL on that path; if storing fails, it goes to
   `/booking/pay#appointment_id=<id>&token=<token>` instead, so the guest can
   still pay (decided 11.11.2026; see "Guest token").
+- **Slot taken** (decided 16.11.2026): the backend still answers 409
+  `SLOT_NO_LONGER_AVAILABLE`. The customer stays on step 4 with everything
+  entered, and a centred window without a cross, "<time> уже зайняли", offers
+  the three nearest free times on the same day as buttons; a tap sets the
+  new time and stays on step 4. The link "Інший день або час" below them
+  opens step 3 with the taken time crossed out.
 - **Both forms send `source: "assistant"`** when the tab holds a stored
   assistant session id; otherwise no `source`. The session id itself is
   never sent to the booking API.
