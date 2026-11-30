@@ -54,11 +54,12 @@ current stage.
 17. AI assistant frontend widget ✓ (10.11.2026)
 18. Languages and design foundation: design system on variables (colours,
     fonts, button shape, light/dark); translation mechanism for the four
-    languages, language prefix in the address, switcher and browser
-    detection; all existing UI text and account emails moved into
-    translation files; price and currency formatting per language; backend:
-    per-salon enabled languages, main language, main-language fallback,
-    translatable `Service.description`.
+    languages (next-intl), language prefix in the address, redirects,
+    switcher and browser detection; only texts Stage 20 will not rewrite
+    (emails, shared formatting helpers) moved into translation files; price,
+    date and plural formatting per language; backend: `ka` and `ru`,
+    per-salon enabled languages and main language, the completeness check,
+    main-language fallback, translatable `Service.description`.
 19. Salon content backend: safe photo upload pipeline and file storage;
     category and specialist photos, cover, logo, gallery of works with
     optional category/specialist tags; per-salon look settings fields; salon
@@ -67,7 +68,9 @@ current stage.
 20. Salon site in the new design: salon home page and navigation; redesign
     of services, specialists, reviews, gallery, booking, customer cabinet and
     assistant widget; per-salon look settings applied everywhere; page-level
-    items deferred to the design pass.
+    items deferred to the design pass; every page on translation files, a
+    test against Cyrillic outside them, and as the last step of the stage,
+    once the texts are final, AI-drafted `en`, `ka`, `ru` translations.
 21. Owner dashboard, pilot minimum: staff login and dashboard shell, per-user
     dashboard language, appointments list, in-app notifications, time blocks
     with note, customer CSV export.
@@ -107,8 +110,9 @@ gallery, `/booking`, `/client`, the assistant widget) with the per-salon look
 settings; the owner dashboard (Stage 21) and the one-page marketing site
 (Stage 22) are built on the same design system. The page-level scope of
 Stage 20 is decided when it starts, using the salon-site visual references.
-Until Stage 18, pages use plain Tailwind; new UI copy is written in
-Ukrainian.
+Until Stage 18, pages use plain Tailwind; until their Stage 20 redesign,
+existing pages keep their Ukrainian copy in the code (decided 30.11.2026, see
+Localization).
 
 **Later features** (after the product is complete, not in a numbered stage):
 
@@ -133,24 +137,44 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages as decided: translation files for all platform texts (today
-  there is no mechanism and all interface text is hardcoded Ukrainian),
-  `ka` and `ru` in `SUPPORTED_LANGUAGES` with their per-language
-  constraints, the address prefix and switcher, per-salon enabled and main
-  languages, the main-language fallback, translatable `Service.description`
-  (a model change, approval first). [Localization, Frontend: site language]
-- Account emails (verification, password reset, email change, password
-  changed) are hardcoded Ukrainian, and the salon name in them uses
-  `resolve_translation(salon.name, "uk")`; they should follow the customer's
-  language. [Notifications]
+- Languages backend (decided 30.11.2026): `ka` and `ru` in
+  `SUPPORTED_LANGUAGES` and in every per-language constraint; per-salon
+  enabled and main languages (existing salons: main `uk`, enabled `[uk]`);
+  a not-enabled requested language answered as the main language; the
+  completeness check in one shared place; the main-language fallback
+  replacing the English one, with the tests that assert the English fallback
+  rewritten to the new rule (agreed change). [Localization]
+- Translatable `Service.description`, existing text moved to
+  `{"uk": text}`: approval needed before the model change. [Localization]
+- Languages frontend (decided 30.11.2026): next-intl after a compatibility
+  check with the project's Next 16 version and the proxy convention; the
+  address prefix, redirects, switcher and remembered choice; dates, plurals
+  and prices formatted in the page language; emails and shared formatting
+  helpers in translation files (today there is no mechanism and all
+  interface text is hardcoded Ukrainian). [Localization, Frontend: site
+  language]
+- Where the account holder's stored language lives (`Account` or the linked
+  `Customer.preferred_language`): decided in the Stage 18 technical recon.
+  [Identity, Localization]
+- Account holders' emails (decided 30.11.2026): all of them, booking emails
+  and reminders included, use the stored account language at send time; an
+  account booking stops writing the language. The account emails
+  (verification, password reset, email change, password changed) are
+  hardcoded Ukrainian today, with the salon name from
+  `resolve_translation(salon.name, "uk")`. [Identity, Notifications]
+- `core/i18n.py` docstrings still describe the English fallback and cite the
+  Stage 11.5 headings: rewrite them with the fallback code change, not
+  before. [Localization]
+- `docs/ARCHITECTURE.md:47-49, 466-467, 615-617 and 630` describe the
+  English fallback and no per-salon language field: update them together
+  with the language code changes. [Localization]
 - Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
   and "Записатися знову" buttons, the cabinet line removed, and the
   specialist label per the salon's specialist wording (decided 28.11.2026).
   [Notifications]
-- `formatPrice`: ISO codes for USD/EUR but "₴" for UAH, always ",00" for whole
-  amounts; decide symbols and whole-amount format per language. The
-  assistant must write currency the same way (today "109 UAH"). [Money
-  display]
+- `formatPrice` gives ISO codes for USD/EUR but "₴" for UAH and always ",00"
+  for whole amounts; booking emails and the assistant write "109 UAH". All
+  three move to the price format decided on 30.11.2026. [Localization]
 - Rename `middleware.ts` to the Next 16 proxy convention (the language prefix
   rework rewrites it anyway). [Frontend]
 
@@ -195,6 +219,10 @@ When an item is done, delete its line here and update its topic section.
 
 ### Stage 20 (salon site in the new design)
 
+- Every Stage 20 page written on translation files from the start; at the
+  end of the stage a test fails if Cyrillic appears in frontend source
+  outside translation files; then the `en`, `ka`, `ru` translations are
+  AI-drafted from the final texts (decided 30.11.2026). [Localization]
 - Salon home page (today "Сторінка салону в розробці."). [Frontend]
 - Site navigation: nothing links to `/specialists` or `/services`. [Frontend]
 - Per-salon look settings applied on every page of the pilot template.
@@ -676,16 +704,25 @@ Re-check each item after the Stage 20 widget redesign.
   unlinked Customer's name, phone and language are overwritten by the latest
   guest booking. The values sent in such a guest form for a linked Customer
   are not stored anywhere.
-- **`Customer.preferred_language` is the site language at booking time**
-  (decided 11.11.2026), so emails follow the
-  language the customer used on the site. The server must store it because
-  emails are sent later (payment webhook, reminder sweep), when the customer
-  is not on the site. An account booking always writes it to the Account's
-  Customer; a guest booking writes it only to a Customer with no linked
-  Account (rule above). A booking that sends no language leaves the stored
-  value unchanged. Existing empty values are not migrated: the backend
-  cannot know their language, and the only rows today are test data; they
-  get a language on their next booking.
+- **Email language is stored on the server** (decided 11.11.2026, account
+  holders changed 30.11.2026), because emails are sent later (payment
+  webhook, reminder sweep), when the person is not on the site.
+  - **Account holder:** one stored language, used for all their emails at
+    send time, booking emails and reminders included. At registration it is
+    the registration page's language (by default the phone's language). It
+    changes only by the person's own choice: switching the language on the
+    site while logged in, or logging in after switching. A booking is not a
+    language choice: an account booking never writes it. Where it is stored
+    (`Account` or the linked `Customer.preferred_language`) is decided in the
+    Stage 18 technical recon (see register).
+  - **Guest (a Customer with no Account):** `Customer.preferred_language` is
+    the site language at booking time, overwritten by the latest guest
+    booking; a guest booking never writes it to a Customer with a linked
+    Account (rule above). A guest who later registers with the same email
+    gets the registration page's language as the account language.
+  - A guest booking that sends no language leaves the stored value
+    unchanged. Existing empty values are not migrated: the backend cannot
+    know their language, and the only rows today are test data.
 - **Emails are lowercased and stripped** on register, login, password reset
   and resend-verification. "Address taken" checks are case-insensitive,
   because guest `Customer.email` is still stored as typed (see register).
@@ -1113,11 +1150,12 @@ functions touch the ORM and need tenant context.
 - **`Appointment.source`:** `direct` (default) or `assistant`, accepted from
   both booking endpoints, any other value 400. Client-supplied and for
   analytics only: it must never affect money, discounts or access.
-- **`language`** (decided 11.11.2026): optional
-  on both booking endpoints. Allowed values are `SUPPORTED_LANGUAGES`,
-  anything else 400. When missing, the stored `Customer.preferred_language`
-  is left unchanged: a booking is never blocked over it. Which Customer it
-  may overwrite: see Identity.
+- **`language`** (decided 11.11.2026, guest endpoint only since
+  30.11.2026): optional on the guest booking endpoint. Allowed values are
+  `SUPPORTED_LANGUAGES`, anything else 400. When missing, the stored
+  `Customer.preferred_language` is left unchanged: a booking is never
+  blocked over it. Which Customer it may overwrite: see Identity. An account
+  booking never writes a language (see Identity).
 - **In a demo salon the booking endpoints create nothing** (see "Demo
   salon").
 
@@ -1139,8 +1177,8 @@ functions touch the ORM and need tenant context.
 - **Customer email always comes from `request.user.email`,** never the body.
   `customer_name` and `customer_phone` are required only when no Customer is
   linked yet; with a linked Customer they are ignored and never overwrite it.
-  `language`, when sent, is always written to the Account's Customer, linked
-  or not.
+  It never writes the language: the account holder's stored language
+  changes only by their own choice (see Identity).
 - **Inside the transaction the Account row is locked
   (`select_for_update`)**, so two simultaneous first bookings converge on one
   Customer. With no linked Customer: get-or-create by `(salon, account.email)`
@@ -1447,9 +1485,9 @@ functions touch the ORM and need tenant context.
   <link>` is a button, and `<Майстриня|Майстер>` follows the salon's
   specialist wording (see "Salon look").
 - **Texts of `BOOKING_CONFIRMED` and `APPOINTMENT_REMINDER`** (decided
-  10.11.2026). Amounts use the currency code for now, whole amounts without
-  ".00" ("24 UAH"), others with cents ("24.50 UAH"), the same rule as the
-  assistant's replies; the day of the month has no leading zero, the hour
+  10.11.2026). Amounts follow the price format in Localization (decided
+  30.11.2026; today they use the currency code, "24 UAH", "24.50 UAH", see
+  register), the same rule as the assistant's replies; the day of the month has no leading zero, the hour
   has one ("6 листопада 2026, 09:00"); the weekday of the Ukrainian
   refund-deadline sentence is in the genitive ("до 14:00 п'ятниці, 13
   листопада"); the greeting uses
@@ -1713,10 +1751,12 @@ functions touch the ORM and need tenant context.
   <salon footer>
   (no last line)
   ```
-- **Language:** the recipient Customer's `preferred_language` (the site
-  language at booking time, see Identity) through `resolve_language_code`
-  (the salon's main language as fallback, see Localization); salon-directed
-  alerts use the salon's main language.
+- **Language** (account holders changed 30.11.2026): for an account holder,
+  the stored account language; for a guest, `Customer.preferred_language`
+  (the site language at booking time); both read at send time (see
+  Identity), through `resolve_language_code`. A language the salon has not
+  enabled, or no stored language, gives the salon's main language (see
+  Localization); salon-directed alerts use the salon's main language.
   `_MESSAGES` is `{trigger: {lang: (subject, body)}}`.
 - **Account emails** (verification, password reset, email change, password
   changed) are Celery tasks in `accounts/tasks.py` that receive only plain
@@ -1724,8 +1764,8 @@ functions touch the ORM and need tenant context.
   bypass the journal (see register). Links are built with
   `build_salon_frontend_url`, which gives the salon's subdomain. Their texts
   are hardcoded Ukrainian and the salon name in them is resolved with
-  `resolve_translation(salon.name, "uk")`, not the customer's language (see
-  register, design pass).
+  `resolve_translation(salon.name, "uk")`, not the account holder's language
+  (see register, Stage 18).
 
 ---
 
@@ -1766,14 +1806,25 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   Ukrainian `uk`,** for all platform texts (UI, emails, assistant widget
   texts); nothing may assume a fixed number.
 - **Each salon chooses which of the four its site shows (at least one) and
-  one main language.** A language can be enabled for a salon only when all of
-  the salon's texts in it are filled: salon name, `about`, home page
-  headline, category and service names, service descriptions, specialist
-  names and bios, assistant starters. The import command rejects a file
-  with missing translations for enabled languages.
-- **The fallback is the salon's main language everywhere** (read API and
-  emails), only as a safety net against bugs, never as a way of working.
-  There is no global `en` fallback.
+  one main language,** both stored on `Salon`. Existing salons are migrated
+  to main language `uk`, enabled `[uk]` only (30.11.2026): a language is
+  never enabled without the completeness check.
+- **Completeness rule** (30.11.2026): every translatable field that has text
+  in the main language must have text in every enabled language (salon name,
+  `about`, home page headline, category and service names, service
+  descriptions, specialist names and bios, assistant starters). Checked when
+  a language is enabled and on every save afterwards, in one shared place
+  used by the import command (Stage 19), Django admin and the future owner
+  dashboard. The import rejects a file that breaks it.
+- **Request language** (30.11.2026): a requested language the salon has not
+  enabled is answered as if the main language was requested. The backend
+  enforces this, not only the frontend.
+- **Fallback per field** (30.11.2026): the requested language → the salon's
+  main language (logging a warning) → `""`. A safety net against bugs only;
+  with the completeness rule it should not happen in normal operation. No
+  global `en` fallback and no "first filled language". The same rule applies
+  to emails and the assistant. The existing tests that assert the English
+  fallback are rewritten to this rule as an agreed change.
 - **Storage:** each translatable field is a `JSONField` dict
   `{lang: string}`, so a new language needs no new columns; it still needs a
   migration that adds its per-language constraints (name uniqueness in
@@ -1782,8 +1833,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
 - **Translatable:** `ServiceCategory.name`, `Service.name`, `Salon.name`,
   `Salon.about` (max 2000 per language, DB `CheckConstraint`; an absent key
   passes), `Salon.assistant_starters` (a list of dicts), `Specialist.name`,
-  `Specialist.bio`, `Service.description` (decided; the model change needs
-  approval before any code), notification templates. **Not translatable:**
+  `Specialist.bio`, `Service.description` (decided; existing text moves to
+  `{"uk": text}`; approval needed before the model change), notification
+  templates. **Not translatable:**
   `Review.text`, `TimeOff.reason`, `Appointment.cancellation_reason`, salon
   `address`.
 - **`FAQItem` is one language, English:** only the assistant reads it, models
@@ -1791,9 +1843,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   customer's language. Revisited when salon owners edit FAQ in the
   dashboard (see register).
 - **Read API:** `?lang=` returns the resolved plain string, never the dict.
-  Fallback chain: requested → the salon's main language → first non-empty in
-  the supported-language order → `""`. A missing or unsupported `lang`
-  silently falls back (it is a frontend display parameter, not user data). Nested and non-generic
+  A missing, unsupported or not-enabled `lang` is silently treated as the
+  main language (it is a frontend display parameter, not user data); each
+  field then follows the fallback rule above. Nested and non-generic
   serializers resolve too; a hand-built serializer must get
   `context={"request": request}`.
 - **Write API:** a separate serializer that takes the full dict; unknown
@@ -1803,19 +1855,37 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   `resolve_display_name` (adds a `"<Model> #<pk>"` fallback, used by
   `__str__` so admin links never render empty), `resolve_language_code`,
   `SUPPORTED_LANGUAGES` as the one source of the language list.
-  `resolve_translation` raises on a non-dict value by design: fixtures must
-  use dict-shaped names.
+  `resolve_translation` never raises for a dict (a missing, empty or
+  non-string value counts as not filled); a non-dict value is not handled
+  and fails with `AttributeError`, so fixtures must use dict-shaped names.
 - **Ordering:** translatable models order by `ordering, id` or
   `created_at, id`, never by a JSON name.
-- **Email language:** `Customer.preferred_language` (no `choices`, `""` =
-  unset), independent of `?lang=`; set from the site language at booking
-  time (see Identity).
+- **Email language** (account holders changed 30.11.2026): one stored
+  language per account holder, used for all their emails at send time; for
+  a guest, `Customer.preferred_language` (no `choices`, `""` = unset), set
+  from the site language at booking time. Independent of `?lang=`. If the
+  salon has not enabled the stored language, the email goes in the main
+  language. Who may change it and where it is stored: see Identity.
 - **Staff dashboard language:** each staff member chooses their own from the
   four languages, independent of the salon site's languages.
-- **Platform text translations are AI-drafted;** Ukrainian, Russian and
-  English are checked by the operator, Georgian is reviewed by a native
-  speaker before the first pilot salon. Whether legal texts (privacy policy)
-  need a professional translator is decided closer to launch.
+- **Platform texts in translation files** (30.11.2026): Stage 18 builds the
+  mechanism (library, prefix, redirects, switcher logic, formatting,
+  plurals) and moves only texts Stage 20 will not rewrite (emails, shared
+  formatting helpers). Stage 20 pages are written on translation files from
+  the start; at the end of Stage 20 a test fails if Cyrillic appears in
+  frontend source outside translation files.
+- **Platform text translations are AI-drafted** into `en`, `ka` and `ru`
+  as the last step of Stage 20, once the texts are final; Ukrainian, Russian and English
+  are checked by the operator, Georgian is reviewed by a native speaker in
+  Stage 22, before the first pilot salon. Whether legal texts (privacy
+  policy) need a professional translator is decided closer to launch.
+- **Price format** (30.11.2026): the short currency symbol (₾, ₴, $, €);
+  whole amounts without decimals; separators and the symbol's position
+  follow the page language. The assistant and emails write prices the same
+  way.
+- **Date and time format** (30.11.2026): 24-hour time in every language,
+  always the salon's local time; month and weekday names follow the page
+  language.
 - The language in the page address: see "Frontend > Site language".
 
 ---
@@ -2020,8 +2090,8 @@ generated OpenAPI client). Pins: see "Dependency pins".
 
 - **One module is the single source of the site language** (decided
   11.11.2026): `lib/i18n/siteLanguage.ts`, whose `getSiteLanguage()` today
-  returns `"uk"`. The two booking request helpers (`createGuestBooking`,
-  `createAccountBooking`) add it as `language`, so every booking sends it.
+  returns `"uk"`. The guest booking helper (`createGuestBooking`) adds it as
+  `language`; an account booking writes no language (see Identity).
   `<html lang>` and the assistant API's `?lang=` read it from that module,
   never their own `"uk"` literal. Once language prefixes exist, the module
   reads the language from the page address instead of a constant.
@@ -2031,7 +2101,9 @@ generated OpenAPI client). Pins: see "Dependency pins".
   in the salon's main language (no 404). An address without a prefix
   redirects to the visitor's browser language if the salon has it enabled,
   otherwise to the salon's main language. A manual choice in the switcher is
-  remembered and used for later visits. Old addresses without a prefix
+  remembered and used for later visits; while logged in (or on logging in
+  after switching) it also becomes the account holder's email language (see
+  Identity). Old addresses without a prefix
   (including links in emails already sent) keep working through the
   redirect. **Requirement when building the redirects:** check in a real
   browser that the manage, pay and reset-password pages still read and
@@ -2045,8 +2117,12 @@ generated OpenAPI client). Pins: see "Dependency pins".
   exceptions are coded. `getSalonInfoPage` takes no `lang` argument and
   always sends the site language, replacing its earlier "bare URL unless a
   `lang` is given" contract.
-- **The `"uk-UA"` formatting locales and `Intl.PluralRules("uk")` in
-  `lib/i18n/reviewCount.ts` stay as they are** until the design pass.
+- **Library: next-intl** (decided 30.11.2026), adopted after a compatibility
+  check with the project's Next 16 version and the proxy convention.
+- **Dates, plurals and prices are formatted in the page language** (decided
+  30.11.2026, formats in Localization): the hardcoded `"uk-UA"` locales and
+  `Intl.PluralRules("uk")` in `lib/i18n/reviewCount.ts` are replaced in
+  Stage 18.
 
 ### Routing and hosts
 
@@ -2088,7 +2164,8 @@ generated OpenAPI client). Pins: see "Dependency pins".
   (assigning it in a test stays allowed), the same kind of guard as the
   `useRouter` rule.
 - Frontend never computes money: it formats backend amounts with
-  `formatPrice(price, currency)` (`Intl.NumberFormat`, locale `uk-UA`).
+  `formatPrice(price, currency)` (`Intl.NumberFormat`) in the price format
+  set in Localization (today with the fixed locale `uk-UA`, see register).
 
 ### Navigation
 
@@ -2164,8 +2241,8 @@ generated OpenAPI client). Pins: see "Dependency pins".
 - **Both forms send `source: "assistant"`** when the tab holds a stored
   assistant session id; otherwise no `source`. The session id itself is
   never sent to the booking API.
-- **Both forms send `language`** from the site-language module (see Site
-  language).
+- **The guest form sends `language`** from the site-language module (see
+  Site language); the account booking writes no language (see Identity).
 - **`/booking/pay`** (client component): the id comes from the hash, the
   token from the hash when the inline script could not move it, otherwise
   from sessionStorage for that id (see "Guest token"); branches on
@@ -2378,8 +2455,9 @@ money is a string with the salon currency.
 - Never greet (the widget greets); a bare "Привіт" gets a short line like
   "Чим можу допомогти?".
 - Speak as the salon ("у нашому салоні"), never about "data" or internals;
-  no Markdown; whole amounts without ".00", currency code after the amount
-  for now.
+  no Markdown; prices in the price format set in Localization (today whole
+  amounts without ".00" and the currency code after the amount, see
+  register).
 - A "no" starts with "На жаль" and comes with a concrete next step.
 - Requested day and time are soft by default: with no free slots, offer the
   nearest other days and times at once, explaining the reason the way the
@@ -2542,8 +2620,8 @@ design pass. Mockups: Design canvas, row "Stage 17: віджет асистен�
   `/specialists/<id>`, `/reviews`, `/booking` (all steps). Not on
   `/booking/pay`, `/appointments/<id>/manage`, auth pages, `/client/**`,
   `/admin`. A new page has no widget until added.
-- **Mounted in the root layout** by a server loader (salon info fetched with
-  `lang=uk`). The loader renders nothing on a missing slug, a failed fetch or
+- **Mounted in the root layout** by a server loader (salon info fetched in
+  the site language: `getSalonInfoPage` through `internalApiUrl`). The loader renders nothing on a missing slug, a failed fetch or
   `assistant_enabled=false`, so it can never break other pages. The widget
   itself renders only after hydration (it was visible but dead on slow
   connections).
