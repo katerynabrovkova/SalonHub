@@ -138,10 +138,8 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages backend (decided 30.11.2026): `ka` and `ru` in
-  `SUPPORTED_LANGUAGES` and in every per-language constraint (including
-  `salon_enabled_languages_supported`);
-  a not-enabled requested language answered as the main language; the
+- Languages backend (decided 30.11.2026): a not-enabled requested language
+  answered as the main language; the
   completeness check in one shared place; the main-language fallback
   replacing the English one, with the tests that assert the English fallback
   rewritten to the new rule (agreed change). [Localization]
@@ -164,7 +162,10 @@ When an item is done, delete its line here and update its topic section.
   `resolve_translation(salon.name, "uk")`. [Identity, Notifications]
 - Email texts (decided 30.11.2026): all of them, account emails included,
   as per-language Python dicts with `ka` and `ru`, plus a test that fails
-  if any language is missing a key. [Notifications, Localization]
+  if any language is missing a key; the `ka` and `ru` formatting tables in
+  `core/formatting.py`. Then remove the temporary English guard for a
+  language without texts or tables (step 7, not before). [Notifications,
+  Localization]
 - Languages sub-step order (decided 30.11.2026), each its own RED/GREEN
   cycle; steps 2 and 5 need approval before the model change: 1 salon
   language fields and migration; 2 `ka`/`ru` with the new constraints; 3
@@ -1862,10 +1863,20 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   to emails and the assistant. The existing tests that assert the English
   fallback are rewritten to this rule as an agreed change.
 - **Storage:** each translatable field is a `JSONField` dict
-  `{lang: string}`, so a new language needs no new columns; it still needs a
-  migration that adds its per-language constraints (name uniqueness in
-  `catalog`, the `Salon.about` length check in `tenants`). Rejected: a column
-  per language, a translation table.
+  `{lang: string}`, so a new language needs no new columns. The per-language
+  constraints (name uniqueness in `catalog`, the `Salon.about` length check
+  and `salon_enabled_languages_supported` in `tenants`) are built from
+  `SUPPORTED_LANGUAGES` (30.11.2026), so adding a language changes the
+  models and needs a migration; a test running `makemigrations --check`
+  fails until it exists. Rejected: a column per language, a translation
+  table.
+- **Temporary English guard for emails and dates** (30.11.2026, until Stage
+  18 step 7): `ka` and `ru` are supported languages but have no email texts
+  or formatting tables yet, so an email or date in a language without them
+  is rendered entirely in English (names included) instead of failing the
+  send. Step 7 adds the `ka` and `ru` texts and tables, its missing-key test
+  then guarantees every supported language is complete, and step 7 removes
+  the guard. Step 3 must not remove it early.
 - **Translatable:** `ServiceCategory.name`, `Service.name`, `Salon.name`,
   `Salon.about` (max 2000 per language, DB `CheckConstraint`; an absent key
   passes), `Salon.assistant_starters` (a list of dicts), `Specialist.name`,

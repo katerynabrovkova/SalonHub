@@ -11,7 +11,7 @@ docs/DECISIONS.md § "Write-side language key validation").
 
 # English first: it is the global fallback (docs/DECISIONS.md § "Languages
 # and fallback"). Nothing here assumes exactly two entries.
-SUPPORTED_LANGUAGES: list[str] = ["en", "uk"]
+SUPPORTED_LANGUAGES: list[str] = ["en", "uk", "ka", "ru"]
 
 
 def resolve_translation(value: dict[str, str], requested_lang: str | None) -> str:

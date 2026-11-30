@@ -29,7 +29,7 @@ from booking.guest_tokens import derive_guest_token, issue_guest_token
 from booking.models import Appointment
 from catalog.models import Service, ServiceCategory
 from core.tenancy import tenant_context
-from notifications.models import Notification, NotificationTrigger
+from notifications.models import BookingLinkMode, Notification, NotificationTrigger
 from notifications.services import _build_message
 from payments.models import Payment, PaymentStatus
 from specialists.models import Specialist
@@ -598,3 +598,57 @@ def test_without_a_succeeded_payment_the_money_lines_and_deadline_are_omitted(
         f"{PHONE} · {ADDRESS}",
         f"If you did not book at {SALON_EN}, please let the salon know at the number above.",
     )
+
+
+# --- A language with no email texts yet ----------------------------------------
+
+
+@pytest.mark.parametrize("lang", ["ka", "ru"])
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        NotificationTrigger.BOOKING_CREATED,
+        NotificationTrigger.BOOKING_CONFIRMED,
+        NotificationTrigger.REVIEW_REQUEST,
+    ],
+)
+def test_email_for_a_language_without_texts_is_sent_in_english(
+    salon, specialist, service, trigger, lang
+):
+    """TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
+    (content)): a supported language with no email texts yet renders the
+    whole email in English, the names included, instead of failing the send.
+    The salon, service and specialist have names in `lang`, so a build that
+    picked the English texts but resolved the names in `lang` fails too.
+    Covers the three builders: the status email (BOOKING_CREATED), the
+    booking email (BOOKING_CONFIRMED) and the static texts (REVIEW_REQUEST).
+    Step 7 adds the ka and ru texts and rewrites this test."""
+    salon.name = {"en": SALON_EN, "uk": SALON_UK, lang: f"{lang} salon"}
+    salon.save(update_fields=["name"])
+    with tenant_context(salon.id):
+        service.name = {**service.name, lang: f"{lang} manicure"}
+        service.save(update_fields=["name"])
+        specialist.name = {**specialist.name, lang: f"{lang} Jane"}
+        specialist.save(update_fields=["name"])
+    customer = _customer(salon, name="Olena", lang=lang)
+    appointment = _booking(salon, customer, specialist, service)
+
+    def build(language: str) -> tuple[str, str]:
+        with tenant_context(salon.id):
+            customer.preferred_language = language
+            customer.save(update_fields=["preferred_language"])
+            notification = Notification.objects.create(
+                salon=salon,
+                customer=customer,
+                appointment=appointment,
+                trigger_type=trigger,
+                channel="email",
+                dedup_key=f"{trigger}:{appointment.id}:{language}",
+                booking_link_mode=BookingLinkMode.GUEST,
+            )
+            return _build_message(notification, now=timezone.now())
+
+    in_lang = build(lang)
+    in_english = build("en")
+
+    assert in_lang == in_english

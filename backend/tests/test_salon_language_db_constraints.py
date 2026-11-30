@@ -68,3 +68,11 @@ def test_salon_main_language_not_enabled_rejected():
             _create_salon(main_language="uk", enabled_languages=["en"])
 
     assert "salon_main_language_enabled" in str(exc_info.value)
+
+
+def test_salon_georgian_and_russian_can_be_enabled_and_main():
+    salon = _create_salon(main_language="ka", enabled_languages=["ka", "ru"])
+    salon.refresh_from_db()
+
+    assert salon.main_language == "ka"
+    assert salon.enabled_languages == ["ka", "ru"]

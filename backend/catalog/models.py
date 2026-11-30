@@ -2,7 +2,7 @@ from django.db import models
 from django.db.models import Func, TextField, Value
 from django.db.models.fields.json import KeyTextTransform
 
-from core.i18n import resolve_display_name
+from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
 
 
@@ -18,6 +18,24 @@ class NullIf(Func):
 
     function = "NULLIF"
     arity = 2
+
+
+def _name_uniq_per_language(prefix: str) -> list[models.UniqueConstraint]:
+    """
+    One ``(salon, name ->> '<lang>')`` unique constraint per language in
+    SUPPORTED_LANGUAGES, named ``<prefix>_salon_name_<lang>_uniq``
+    (docs/DECISIONS.md § Localization (content), "Storage"). Built from the
+    list, so adding a language changes the models and needs a migration
+    (tests/test_per_language_db_constraints.py::test_no_missing_migrations).
+    """
+    return [
+        models.UniqueConstraint(
+            "salon",
+            NullIf(KeyTextTransform(lang, "name"), Value(""), output_field=TextField()),
+            name=f"{prefix}_salon_name_{lang}_uniq",
+        )
+        for lang in SUPPORTED_LANGUAGES
+    ]
 
 
 class ServiceCategory(TenantScopedModel, TimeStamped):
@@ -38,17 +56,8 @@ class ServiceCategory(TenantScopedModel, TimeStamped):
             # not against one canonical language (docs/DECISIONS.md
             # § Stage 11.5 "Uniqueness on (salon, name) translatable fields").
             # One constraint per supported language; a new language means a
-            # new pair of these in a migration.
-            models.UniqueConstraint(
-                "salon",
-                NullIf(KeyTextTransform("en", "name"), Value(""), output_field=TextField()),
-                name="servicecategory_salon_name_en_uniq",
-            ),
-            models.UniqueConstraint(
-                "salon",
-                NullIf(KeyTextTransform("uk", "name"), Value(""), output_field=TextField()),
-                name="servicecategory_salon_name_uk_uniq",
-            ),
+            # new one in a migration.
+            *_name_uniq_per_language("servicecategory"),
         ]
         # `name` is a JSON dict now, not a scalar — it can't be a meaningful
         # ORDER BY key. `id` is the deterministic tiebreak (was `name`).
@@ -78,16 +87,7 @@ class Service(TenantScopedModel, TimeStamped):
         abstract = False
         constraints = [
             *TenantScopedModel.Meta.constraints,
-            models.UniqueConstraint(
-                "salon",
-                NullIf(KeyTextTransform("en", "name"), Value(""), output_field=TextField()),
-                name="service_salon_name_en_uniq",
-            ),
-            models.UniqueConstraint(
-                "salon",
-                NullIf(KeyTextTransform("uk", "name"), Value(""), output_field=TextField()),
-                name="service_salon_name_uk_uniq",
-            ),
+            *_name_uniq_per_language("service"),
         ]
         ordering = ["ordering", "id"]
 

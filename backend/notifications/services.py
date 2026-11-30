@@ -123,6 +123,15 @@ def _build_message(notification: Notification, *, now: dt.datetime) -> tuple[str
     """
     preferred = _recipient_language(notification)
     lang_code = resolve_language_code(preferred)
+    # TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
+    # (content)): `ka` and `ru` are supported but have no email texts yet, so
+    # a language without texts renders the whole email in English, the names
+    # included (preferred=None resolves them like `en`), instead of failing
+    # the send with KeyError. Step 7 adds the texts and removes this guard;
+    # step 3 keeps it.
+    if lang_code not in _BOOKING_EMAIL_TEXTS:
+        lang_code = "en"
+        preferred = None
 
     if notification.trigger_type in _APPOINTMENT_TRIGGERS:
         appointment = notification.appointment

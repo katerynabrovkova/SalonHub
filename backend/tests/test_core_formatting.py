@@ -24,7 +24,14 @@ Fixed literal UTC datetimes throughout, never timezone.now().
 import datetime as dt
 import locale
 
-from core.formatting import format_datetime_for_salon
+import pytest
+
+from core.formatting import (
+    format_datetime_for_salon,
+    format_deadline_for_salon,
+    format_duration,
+    format_full_datetime_for_salon,
+)
 
 # 2026-09-26 is a Saturday. Kyiv is still on EEST (+03:00) in September —
 # DST doesn't end until the last Sunday of October.
@@ -82,3 +89,20 @@ def test_none_and_unsupported_lang_fall_back_to_english():
     assert format_datetime_for_salon(WHEN, "Europe/Kyiv", lang=None) == english
     assert format_datetime_for_salon(WHEN, "Europe/Kyiv", lang="fr") == english
     assert english == "Sat, 26 Sep 2026, 14:00"
+
+
+# TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
+# (content)): a supported language with no formatting tables yet renders in
+# English. Step 7 adds the ka and ru tables and rewrites this test.
+@pytest.mark.parametrize("lang", ["ka", "ru"])
+def test_languages_without_tables_render_english(lang):
+    assert format_datetime_for_salon(WHEN, "Europe/Kyiv", lang=lang) == format_datetime_for_salon(
+        WHEN, "Europe/Kyiv", lang="en"
+    )
+    assert format_full_datetime_for_salon(
+        WHEN, "Europe/Kyiv", lang=lang
+    ) == format_full_datetime_for_salon(WHEN, "Europe/Kyiv", lang="en")
+    assert format_deadline_for_salon(WHEN, "Europe/Kyiv", lang=lang) == format_deadline_for_salon(
+        WHEN, "Europe/Kyiv", lang="en"
+    )
+    assert format_duration(90, lang=lang) == format_duration(90, lang="en")

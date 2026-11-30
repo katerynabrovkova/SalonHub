@@ -5,13 +5,16 @@ codebase — every other salon.timezone conversion (scheduling/views.py,
 booking/services.py) only ever produces machine formats (isoformat(),
 .date()). English by default; Ukrainian tables added in Stage 11.5,
 selected via the ``lang`` argument.
+
+TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
+(content)): `ka` and `ru` are supported languages but have no tables yet, so
+any language without a table renders in English (``_table_lang``). Step 7
+adds their tables and removes this guard.
 """
 
 import datetime as dt
 from decimal import Decimal
 from zoneinfo import ZoneInfo
-
-from core.i18n import SUPPORTED_LANGUAGES
 
 # Full names for the booking emails (docs/DECISIONS.md "Notifications":
 # BOOKING_CONFIRMED and APPOINTMENT_REMINDER use the full weekday and the
@@ -109,11 +112,10 @@ def format_datetime_for_salon(
     month, full year, comma, 24-hour HH:MM.
 
     ``lang`` selects the weekday/month table: "uk" renders Ukrainian
-    abbreviations ("Сб, 26 вер. 2026, 14:00"); None, "en", or any code not
-    in SUPPORTED_LANGUAGES all render English — the same no-request /
-    fallback convention as core.i18n.resolve_translation. The component
-    order is identical across languages (docs/DECISIONS.md § "Date
-    formatting in localized emails").
+    abbreviations ("Сб, 26 вер. 2026, 14:00"); None, "en", or any code with
+    no table (an unsupported one, or `ka`/`ru` until Stage 18 step 7) all
+    render English. The component order is identical across languages
+    (docs/DECISIONS.md § "Date formatting in localized emails").
 
     Deliberately does not use strftime's %a/%b: those pull weekday/month
     names from the server's system locale, so the same code would silently
@@ -122,7 +124,7 @@ def format_datetime_for_salon(
     the converted datetime's .weekday()/.month, so the result is
     locale-proof by construction.
     """
-    table_lang = lang if lang in SUPPORTED_LANGUAGES else "en"
+    table_lang = _table_lang(lang)
     local = when.astimezone(ZoneInfo(salon_timezone))
     weekday = _WEEKDAY_ABBREVIATIONS[table_lang][local.weekday()]
     month = _MONTH_ABBREVIATIONS[table_lang][local.month - 1]
@@ -130,7 +132,11 @@ def format_datetime_for_salon(
 
 
 def _table_lang(lang: str | None) -> str:
-    return lang if lang in SUPPORTED_LANGUAGES else "en"
+    # Keyed by the tables, not by SUPPORTED_LANGUAGES: a supported language
+    # with no table yet renders in English instead of raising KeyError.
+    # TEMPORARY until Stage 18 step 7 adds the ka and ru tables (module
+    # docstring). Every table has the same keys.
+    return lang if lang is not None and lang in _MONTHS_FULL else "en"
 
 
 def format_time_for_salon(when: dt.datetime, salon_timezone: str) -> str:
@@ -147,8 +153,8 @@ def format_full_datetime_for_salon(
     14:00" in the salon's time zone: full weekday, the day without a leading
     zero, the full month (genitive in Ukrainian), the year, the 24-hour time
     with a leading zero (docs/DECISIONS.md "Notifications", decided
-    10.11.2026). Same fixed tables and language fallback as
-    format_datetime_for_salon, never strftime.
+    10.11.2026). Same fixed tables and English fallback for a language
+    without a table as format_datetime_for_salon, never strftime.
     """
     table_lang = _table_lang(lang)
     local = when.astimezone(ZoneInfo(salon_timezone))

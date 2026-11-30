@@ -613,7 +613,7 @@ client); the full traceback is still logged server-side.
 ## Content localization
 
 Salon-authored, client-facing text is translatable. Supported languages
-are `en` and `uk` for now, with `en` as the single global fallback. Each salon stores
+are `ka`, `en`, `ru` and `uk`, with `en` as the single global fallback. Each salon stores
 its enabled languages (at least one) and a main language among them. Each translatable
 field is a `JSONField` storing a
 `{lang_code: string}` dict rather than per-language columns or a translation table, so

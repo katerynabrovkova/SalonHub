@@ -20,17 +20,16 @@ ASSISTANT_STARTER_MAX_LENGTH = 60
 # "Sub-step 2 details"): get_faq sends the whole active list to the model.
 FAQ_ITEMS_MAX_ACTIVE = 50
 
+
 # Enumerated per-language length checks for the translatable `about` dict
 # (docs/DECISIONS.md § Stage 11.5 sub-step 1). A dict of arbitrary keys can't
 # be length-checked as a whole at the DB level, so each supported language
 # key is checked individually as `length(about ->> '<lang>') <= N`
 # (KeyTextTransform is the `->>` text extraction). A missing key makes
 # `about ->> '<lang>'` SQL NULL, so `LENGTH(NULL) <= N` is NULL — not false —
-# and an untranslated language passes the constraint. Adding a language means
-# adding its check here in a migration.
-_ABOUT_LENGTH_LANGUAGES = ("en", "uk")
-
-
+# and an untranslated language passes the constraint. Built from
+# SUPPORTED_LANGUAGES, so adding a language changes this check and needs a
+# migration (tests/test_per_language_db_constraints.py).
 def _about_length_condition() -> models.Q:
     return models.Q(
         *(
@@ -38,7 +37,7 @@ def _about_length_condition() -> models.Q:
                 Length(KeyTextTransform(lang, "about")),
                 models.Value(SALON_ABOUT_MAX_LENGTH),
             )
-            for lang in _ABOUT_LENGTH_LANGUAGES
+            for lang in SUPPORTED_LANGUAGES
         )
     )
 

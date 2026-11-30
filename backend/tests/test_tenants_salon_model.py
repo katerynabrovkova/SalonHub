@@ -150,3 +150,9 @@ def test_full_clean_rejects_main_language_that_is_not_enabled():
         salon.full_clean()
 
     assert set(exc_info.value.message_dict) == {"main_language"}
+
+
+def test_full_clean_accepts_georgian_and_russian():
+    salon = _language_salon(main_language="ka", enabled_languages=["ka", "ru", "en", "uk"])
+
+    salon.full_clean()

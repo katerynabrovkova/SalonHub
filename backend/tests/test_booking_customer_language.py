@@ -348,6 +348,31 @@ def test_guest_booking_with_uk_gets_a_ukrainian_booking_created_email(
     assert message.body.splitlines()[1] == "Ваш запис створено:"
 
 
+@pytest.mark.parametrize("lang", ["ka", "ru"])
+def test_guest_booking_with_ka_or_ru_stores_it_and_sends_the_email(
+    client, bookable, salon, specialist, service, django_capture_on_commit_callbacks, lang
+):
+    """`ka` and `ru` are accepted and stored. Until Stage 18 step 7 they have
+    no email texts, so the booking email goes out in English (TEMPORARY,
+    docs/DECISIONS.md § Localization (content)) instead of failing."""
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            _guest_url(salon), _guest_payload(specialist, service, language=lang), format="json"
+        )
+
+    assert response.status_code == 201
+    with tenant_context(salon.id):
+        customer = Customer.objects.get(email=GUEST_EMAIL)
+    assert customer.preferred_language == lang
+    assert len(mail.outbox) == 1
+    message = mail.outbox[0]
+    assert message.to == [GUEST_EMAIL]
+    assert message.subject == (
+        "Your booking at Bella Demo Salon is created, the deposit is still to be paid"
+    )
+    assert message.body.splitlines()[1] == "Your booking is created:"
+
+
 # --- Two salons ----------------------------------------------------------------
 
 
