@@ -71,6 +71,8 @@ def salon(db):
         slug="bella-demo",
         currency="UAH",
         contact_email="owner@bella-demo.example",
+        main_language="en",
+        enabled_languages=["en"],
     )
 
 
@@ -81,6 +83,8 @@ def other_salon(db):
         slug="other-salon",
         currency="UAH",
         contact_email="owner@other-salon.example",
+        main_language="en",
+        enabled_languages=["en"],
     )
 
 

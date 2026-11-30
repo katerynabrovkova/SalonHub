@@ -1,3 +1,4 @@
+from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.fields.json import KeyTextTransform
@@ -40,6 +41,28 @@ def _about_length_condition() -> models.Q:
             for lang in _ABOUT_LENGTH_LANGUAGES
         )
     )
+
+
+def default_enabled_languages() -> list[str]:
+    """Model default for Salon.enabled_languages, also referenced by migration
+    0009: existing and new salons start with Ukrainian only
+    (docs/DECISIONS.md § Localization (content)). Keep this function; the
+    migration imports it by path."""
+    return ["uk"]
+
+
+def _enabled_languages_error(value: list[str]) -> str | None:
+    """Return the first problem with an `enabled_languages` value, or None.
+    Empty, unsupported codes and duplicates; the first two are also DB
+    constraints, duplicates are checked only here."""
+    if not value:
+        return "At least one language must be enabled."
+    for lang in value:
+        if lang not in SUPPORTED_LANGUAGES:
+            return f"Unsupported language code: {lang!r}"
+    if len(set(value)) != len(value):
+        return "Each language can be enabled only once."
+    return None
 
 
 def _assistant_starters_error(value: object) -> str | None:
@@ -137,6 +160,16 @@ class Salon(TimeStamped):
     address = models.CharField(max_length=255, blank=True, default="")
     instagram_url = models.URLField(blank=True, default="")
 
+    # Site languages (docs/DECISIONS.md § Localization (content)): which of
+    # the platform languages the salon's site shows, and its main language.
+    # No `choices`, so adding a language doesn't alter these fields; codes are
+    # checked against SUPPORTED_LANGUAGES in clean() and by the
+    # salon_enabled_languages_supported constraint below.
+    main_language = models.CharField(max_length=8, default="uk")
+    enabled_languages = ArrayField(
+        models.CharField(max_length=8), default=default_enabled_languages
+    )
+
     class Meta:
         # `name` is a JSON dict now, not a scalar — it can't be a meaningful
         # ORDER BY key (was `["name"]`).
@@ -154,6 +187,21 @@ class Salon(TimeStamped):
                 condition=_about_length_condition(),
                 name="salon_about_max_length_2000_per_language",
             ),
+            # Language rules at the DB level; duplicates are checked only in
+            # clean(). The supported list is a per-language constraint: adding
+            # a language changes it in a migration.
+            models.CheckConstraint(
+                condition=models.Q(enabled_languages__len__gte=1),
+                name="salon_enabled_languages_not_empty",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(enabled_languages__contained_by=list(SUPPORTED_LANGUAGES)),
+                name="salon_enabled_languages_supported",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(enabled_languages__contains=[models.F("main_language")]),
+                name="salon_main_language_enabled",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -168,9 +216,19 @@ class Salon(TimeStamped):
         # Run by full_clean() (the admin form); the only writer of
         # assistant_starters is the operator, so there is no DB check.
         super().clean()
-        error = _assistant_starters_error(self.assistant_starters)
-        if error is not None:
-            raise ValidationError({"assistant_starters": error})
+        errors: dict[str, str] = {}
+        starters_error = _assistant_starters_error(self.assistant_starters)
+        if starters_error is not None:
+            errors["assistant_starters"] = starters_error
+        # The main language is checked only against a valid enabled list, so
+        # one bad list doesn't also report the main language.
+        languages_error = _enabled_languages_error(self.enabled_languages)
+        if languages_error is not None:
+            errors["enabled_languages"] = languages_error
+        elif self.main_language not in self.enabled_languages:
+            errors["main_language"] = "The main language must be one of the enabled languages."
+        if errors:
+            raise ValidationError(errors)
 
 
 class FAQItem(TenantScopedModel, TimeStamped):

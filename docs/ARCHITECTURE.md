@@ -613,8 +613,9 @@ client); the full traceback is still logged server-side.
 ## Content localization
 
 Salon-authored, client-facing text is translatable. Supported languages
-are `en` and `uk` for now, with `en` as the single global fallback; there is no
-per-salon default-language field. Each translatable field is a `JSONField` storing a
+are `en` and `uk` for now, with `en` as the single global fallback. Each salon stores
+its enabled languages (at least one) and a main language among them. Each translatable
+field is a `JSONField` storing a
 `{lang_code: string}` dict rather than per-language columns or a translation table, so
 adding a language needs no new columns (only a migration for its per-language
 constraints). Translatable fields: `ServiceCategory.name`,

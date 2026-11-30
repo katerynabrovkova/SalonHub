@@ -84,3 +84,69 @@ def test_full_clean_rejects_invalid_instagram_url(salon):
         salon.full_clean()
 
     assert "instagram_url" in exc_info.value.message_dict
+
+
+# --- Stage 18 sub-step 1: main and enabled languages -------------------------
+# docs/DECISIONS.md § Localization (content). Each invalid case builds its own
+# unsaved salon with explicit language values and asserts that the error is
+# keyed to exactly one field, so a case can't pass on an unrelated error.
+
+
+def _language_salon(*, main_language: str, enabled_languages: list[str]) -> Salon:
+    return Salon(
+        name={"en": "Language Salon"},
+        slug="language-salon",
+        currency="UAH",
+        contact_email="owner@language-salon.example",
+        main_language=main_language,
+        enabled_languages=enabled_languages,
+    )
+
+
+def test_new_salon_defaults_to_main_uk_and_enabled_uk():
+    salon = Salon.objects.create(
+        name={"en": "Fresh Salon"},
+        slug="fresh-salon",
+        currency="UAH",
+        contact_email="owner@fresh-salon.example",
+    )
+    salon.refresh_from_db()
+
+    assert salon.main_language == "uk"
+    assert salon.enabled_languages == ["uk"]
+
+
+def test_full_clean_rejects_empty_enabled_languages():
+    salon = _language_salon(main_language="en", enabled_languages=[])
+
+    with pytest.raises(ValidationError) as exc_info:
+        salon.full_clean()
+
+    assert set(exc_info.value.message_dict) == {"enabled_languages"}
+
+
+def test_full_clean_rejects_unsupported_enabled_language():
+    salon = _language_salon(main_language="en", enabled_languages=["en", "de"])
+
+    with pytest.raises(ValidationError) as exc_info:
+        salon.full_clean()
+
+    assert set(exc_info.value.message_dict) == {"enabled_languages"}
+
+
+def test_full_clean_rejects_duplicate_enabled_languages():
+    salon = _language_salon(main_language="en", enabled_languages=["en", "en"])
+
+    with pytest.raises(ValidationError) as exc_info:
+        salon.full_clean()
+
+    assert set(exc_info.value.message_dict) == {"enabled_languages"}
+
+
+def test_full_clean_rejects_main_language_that_is_not_enabled():
+    salon = _language_salon(main_language="uk", enabled_languages=["en"])
+
+    with pytest.raises(ValidationError) as exc_info:
+        salon.full_clean()
+
+    assert set(exc_info.value.message_dict) == {"main_language"}

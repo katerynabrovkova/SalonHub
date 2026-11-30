@@ -15,8 +15,10 @@ class SalonInfoSerializer(serializers.ModelSerializer):
     Public per-salon info read, used by SalonInfoDetailView (tenants/views.py).
     Read-only: the endpoint is GET-only (a RetrieveAPIView with no write
     method), so every field is read-only — there is no write path to guard.
-    Deliberately narrow: `name` and `currency` plus the assistant widget
-    fields (`assistant_enabled`, `assistant_starters`). Every other Salon
+    Deliberately narrow: `name` and `currency`, the assistant widget fields
+    (`assistant_enabled`, `assistant_starters`) and the site languages
+    (`main_language`, `enabled_languages`, raw codes the frontend proxy reads
+    to pick the page language, never resolved by ``?lang=``). Every other Salon
     field stays backend-internal, including the customer-facing contacts
     (`phone`, `address`, `instagram_url`), which the assistant reads through
     its own tool until a frontend consumer exists.
@@ -32,7 +34,14 @@ class SalonInfoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Salon
-        fields = ["name", "currency", "assistant_enabled", "assistant_starters"]
+        fields = [
+            "name",
+            "currency",
+            "assistant_enabled",
+            "assistant_starters",
+            "main_language",
+            "enabled_languages",
+        ]
         read_only_fields = fields
 
     def _resolved(self, value: dict[str, str]) -> str:

@@ -139,8 +139,8 @@ When an item is done, delete its line here and update its topic section.
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
 - Languages backend (decided 30.11.2026): `ka` and `ru` in
-  `SUPPORTED_LANGUAGES` and in every per-language constraint; per-salon
-  enabled and main languages (existing salons: main `uk`, enabled `[uk]`);
+  `SUPPORTED_LANGUAGES` and in every per-language constraint (including
+  `salon_enabled_languages_supported`);
   a not-enabled requested language answered as the main language; the
   completeness check in one shared place; the main-language fallback
   replacing the English one, with the tests that assert the English fallback
@@ -179,9 +179,9 @@ When an item is done, delete its line here and update its topic section.
 - `core/i18n.py` docstrings still describe the English fallback and cite the
   Stage 11.5 headings: rewrite them with the fallback code change, not
   before. [Localization]
-- `docs/ARCHITECTURE.md:47-49, 466-467, 615-617 and 630` describe the
-  English fallback and no per-salon language field: update them together
-  with the language code changes. [Localization]
+- `docs/ARCHITECTURE.md:47-49, 466-467, 615-616 and 631` describe the
+  English fallback: update them together with the fallback code change.
+  [Localization]
 - Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
   and "Записатися знову" buttons, the cabinet line removed, and the
   specialist label per the salon's specialist wording (decided 28.11.2026).
@@ -214,6 +214,9 @@ When an item is done, delete its line here and update its topic section.
   logo. Its completeness check for enabled languages also covers assistant
   starters (no starter saved until it is filled in for every site language).
   [Salon onboarding, Salon look, Localization]
+- The salon import requires the main and enabled languages explicitly in the
+  data file and never relies on the model default (decided 30.11.2026).
+  [Salon onboarding, Localization]
 - The import refuses a change of working hours or days off that would leave
   existing bookings outside working time, and reports which bookings are
   affected (decided 13.11.2026; the full resolution flow comes after the
@@ -1827,6 +1830,21 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   one main language,** both stored on `Salon`. Existing salons are migrated
   to main language `uk`, enabled `[uk]` only (30.11.2026): a language is
   never enabled without the completeness check.
+- **Storage of the salon's languages** (30.11.2026): `main_language` is a
+  `CharField(max_length=8)` and `enabled_languages` an `ArrayField` of
+  `CharField(max_length=8)`; model defaults `uk` and `[uk]`. Neither has
+  `choices`, so adding a language never alters the fields (same as
+  `Customer.preferred_language`); `Salon.clean()` checks the codes against
+  `SUPPORTED_LANGUAGES`. Three DB `CheckConstraint`s hold on every write
+  path: `salon_enabled_languages_not_empty`,
+  `salon_enabled_languages_supported` (an enumerated list, so adding a
+  language changes it in a migration) and `salon_main_language_enabled`.
+  Duplicates are checked only in `clean()`: a CHECK can't express them
+  without a custom SQL function, and the operator is the only writer.
+  Rejected: a `JSONField` list (no clean CHECK for "main is in the list").
+  Both fields are in the public salon-info read (`GET salons/<slug>/`) as
+  raw codes, never resolved by `?lang=`: that is the request the frontend
+  proxy makes per page view.
 - **Completeness rule** (30.11.2026): every translatable field that has text
   in the main language must have text in every enabled language (salon name,
   `about`, home page headline, category and service names, service

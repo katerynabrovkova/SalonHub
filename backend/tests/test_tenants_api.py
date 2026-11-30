@@ -32,6 +32,8 @@ def test_get_salon_info_returns_currency(client, salon):
         "currency": "UAH",
         "assistant_enabled": False,
         "assistant_starters": [],
+        "main_language": "en",
+        "enabled_languages": ["en"],
     }
 
 
@@ -82,6 +84,8 @@ def test_get_salon_info_only_exposes_allowlisted_fields(client, salon):
         "currency",
         "assistant_enabled",
         "assistant_starters",
+        "main_language",
+        "enabled_languages",
     }
 
 
@@ -152,6 +156,8 @@ def test_get_salon_info_returns_each_salons_own_assistant_settings(client, salon
         "currency": "UAH",
         "assistant_enabled": True,
         "assistant_starters": ["Book a manicure"],
+        "main_language": "en",
+        "enabled_languages": ["en"],
     }
     assert other_response.status_code == 200
     assert other_response.json() == {
@@ -159,6 +165,8 @@ def test_get_salon_info_returns_each_salons_own_assistant_settings(client, salon
         "currency": "UAH",
         "assistant_enabled": False,
         "assistant_starters": ["Book a pedicure"],
+        "main_language": "en",
+        "enabled_languages": ["en"],
     }
 
 
@@ -193,3 +201,34 @@ def test_get_salon_info_uk_only_name_is_returned_without_lang(client, salon):
 
     assert response.status_code == 200
     assert response.json().get("name") == "Белла"
+
+
+# --- languages: raw codes, each salon's own, never resolved by ?lang= -------
+
+
+def test_get_salon_info_returns_each_salons_own_languages(client):
+    uk_main_salon = Salon.objects.create(
+        name={"uk": "Белла"},
+        slug="uk-main-salon",
+        currency="UAH",
+        contact_email="owner@uk-main-salon.example",
+        main_language="uk",
+        enabled_languages=["uk", "en"],
+    )
+    en_only_salon = Salon.objects.create(
+        name={"en": "Bella"},
+        slug="en-only-salon",
+        currency="UAH",
+        contact_email="owner@en-only-salon.example",
+        main_language="en",
+        enabled_languages=["en"],
+    )
+
+    for params in ({}, {"lang": "en"}):
+        uk_body = client.get(_salon_detail_url(uk_main_salon), params).json()
+        en_body = client.get(_salon_detail_url(en_only_salon), params).json()
+
+        assert uk_body["main_language"] == "uk"
+        assert uk_body["enabled_languages"] == ["uk", "en"]
+        assert en_body["main_language"] == "en"
+        assert en_body["enabled_languages"] == ["en"]
