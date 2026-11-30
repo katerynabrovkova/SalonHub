@@ -55,11 +55,12 @@ current stage.
 18. Languages and design foundation: design system on variables (colours,
     fonts, button shape, light/dark); translation mechanism for the four
     languages (next-intl), language prefix in the address, redirects,
-    switcher and browser detection; only texts Stage 20 will not rewrite
-    (emails, shared formatting helpers) moved into translation files; price,
-    date and plural formatting per language; backend: `ka` and `ru`,
-    per-salon enabled languages and main language, the completeness check,
-    main-language fallback, translatable `Service.description`.
+    switcher and browser detection; the frontend's shared formatting helpers
+    moved into translation files; price, date and plural formatting per
+    language; backend: `ka` and `ru`, per-salon enabled languages and main
+    language, the completeness check, main-language fallback, translatable
+    `Service.description`, the account holder's language, all email texts
+    as per-language Python dicts.
 19. Salon content backend: safe photo upload pipeline and file storage;
     category and specialist photos, cover, logo, gallery of works with
     optional category/specialist tags; per-salon look settings fields; salon
@@ -146,22 +147,35 @@ When an item is done, delete its line here and update its topic section.
   rewritten to the new rule (agreed change). [Localization]
 - Translatable `Service.description`, existing text moved to
   `{"uk": text}`: approval needed before the model change. [Localization]
-- Languages frontend (decided 30.11.2026): next-intl after a compatibility
-  check with the project's Next 16 version and the proxy convention; the
-  address prefix, redirects, switcher and remembered choice; dates, plurals
-  and prices formatted in the page language; emails and shared formatting
-  helpers in translation files (today there is no mechanism and all
-  interface text is hardcoded Ukrainian). [Localization, Frontend: site
-  language]
-- Where the account holder's stored language lives (`Account` or the linked
-  `Customer.preferred_language`): decided in the Stage 18 technical recon.
-  [Identity, Localization]
+- Languages frontend (decided 30.11.2026): next-intl 4.16.2 (exact pin);
+  the address prefix, redirects, switcher and remembered choice; the
+  salon's languages fetched by the proxy; dates, plurals and prices
+  formatted in the page language; the shared formatting helpers in
+  translation files (today there is no mechanism and all interface text is
+  hardcoded Ukrainian). [Localization, Frontend: site language]
+- Account holder's language: a new field on `Account`, backfilled from the
+  linked `Customer.preferred_language` (decided 30.11.2026). [Identity,
+  Localization]
 - Account holders' emails (decided 30.11.2026): all of them, booking emails
   and reminders included, use the stored account language at send time; an
   account booking stops writing the language. The account emails
   (verification, password reset, email change, password changed) are
   hardcoded Ukrainian today, with the salon name from
   `resolve_translation(salon.name, "uk")`. [Identity, Notifications]
+- Email texts (decided 30.11.2026): all of them, account emails included,
+  as per-language Python dicts with `ka` and `ru`, plus a test that fails
+  if any language is missing a key. [Notifications, Localization]
+- Languages sub-step order (decided 30.11.2026), each its own RED/GREEN
+  cycle; steps 2 and 5 need approval before the model change: 1 salon
+  language fields and migration; 2 `ka`/`ru` with the new constraints; 3
+  the main-language fallback and request-language rule (may split into 3a
+  helpers, API and admin, 3b notifications and assistant); 4 the
+  completeness check; 5 `Service.description` to JSON; 6 the account
+  holder's language; 7 backend email texts; 8 next-intl foundation
+  (`proxy.ts`, `[locale]`, redirects, a spike on `x-salon-slug` and
+  `useNavigatingRouter`, the browser check of the hash-token pages); 9
+  switcher and remembered choice; 10 frontend formatting (prices, dates,
+  plurals, the assistant's price wording). [Localization]
 - `core/i18n.py` docstrings still describe the English fallback and cite the
   Stage 11.5 headings: rewrite them with the fallback code change, not
   before. [Localization]
@@ -413,6 +427,8 @@ When an item is done, delete its line here and update its topic section.
 - Log `assistant_busy` so the ASGI trigger can be seen. [Assistant]
 - Error monitoring and alerting in production (server errors reported to us
   automatically). [Ops]
+- Measure whether the proxy's per-page-view lookup of the salon's languages
+  needs caching. [Frontend: site language]
 
 ### Stage 25 (pilot launch)
 
@@ -712,9 +728,11 @@ Re-check each item after the Stage 20 widget redesign.
     the registration page's language (by default the phone's language). It
     changes only by the person's own choice: switching the language on the
     site while logged in, or logging in after switching. A booking is not a
-    language choice: an account booking never writes it. Where it is stored
-    (`Account` or the linked `Customer.preferred_language`) is decided in the
-    Stage 18 technical recon (see register).
+    language choice: an account booking never writes it. Stored in a field
+    on `Account` (decided 30.11.2026); empty means the salon's main
+    language. Existing accounts are backfilled from the linked
+    `Customer.preferred_language` when set, otherwise left empty.
+    `Customer.preferred_language` is guest-only.
   - **Guest (a Customer with no Account):** `Customer.preferred_language` is
     the site language at booking time, overwritten by the latest guest
     booking; a guest booking never writes it to a Customer with a linked
@@ -1834,8 +1852,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   `Salon.about` (max 2000 per language, DB `CheckConstraint`; an absent key
   passes), `Salon.assistant_starters` (a list of dicts), `Specialist.name`,
   `Specialist.bio`, `Service.description` (decided; existing text moves to
-  `{"uk": text}`; approval needed before the model change), notification
-  templates. **Not translatable:**
+  `{"uk": text}`; approval needed before the model change; the API returns
+  `null` when there is no description in the resolved language, keeping the
+  frontend contract), notification templates. **Not translatable:**
   `Review.text`, `TimeOff.reason`, `Appointment.cancellation_reason`, salon
   `address`.
 - **`FAQItem` is one language, English:** only the assistant reads it, models
@@ -1865,15 +1884,24 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   a guest, `Customer.preferred_language` (no `choices`, `""` = unset), set
   from the site language at booking time. Independent of `?lang=`. If the
   salon has not enabled the stored language, the email goes in the main
-  language. Who may change it and where it is stored: see Identity.
+  language. Who may change it and where it is stored (`Account`): see
+  Identity.
 - **Staff dashboard language:** each staff member chooses their own from the
   four languages, independent of the salon site's languages.
 - **Platform texts in translation files** (30.11.2026): Stage 18 builds the
   mechanism (library, prefix, redirects, switcher logic, formatting,
-  plurals) and moves only texts Stage 20 will not rewrite (emails, shared
-  formatting helpers). Stage 20 pages are written on translation files from
+  plurals) and moves only the frontend's shared formatting helpers into
+  translation files. Stage 20 pages are written on translation files from
   the start; at the end of Stage 20 a test fails if Cyrillic appears in
   frontend source outside translation files.
+- **Email texts are per-language Python dicts** (30.11.2026), all of them,
+  account emails included, with `ka` and `ru` added and a test that fails if
+  any language is missing a key. Rejected: gettext `.po` files, JSON shared
+  with the frontend's translation files.
+- **Test fixtures** (30.11.2026): the shared `conftest` salon has main
+  language `en` and enabled `[en]`, so the existing English fixtures keep
+  resolving; language-specific tests create multi-language salons
+  explicitly. Real salons still migrate to `uk` / `[uk]`.
 - **Platform text translations are AI-drafted** into `en`, `ka` and `ru`
   as the last step of Stage 20, once the texts are final; Ukrainian, Russian and English
   are checked by the operator, Georgian is reviewed by a native speaker in
@@ -2119,6 +2147,12 @@ generated OpenAPI client). Pins: see "Dependency pins".
   `lang` is given" contract.
 - **Library: next-intl** (decided 30.11.2026), adopted after a compatibility
   check with the project's Next 16 version and the proxy convention.
+  Installed with an exact version pin (4.16.2); the `package-lock.json`
+  changes are reviewed before commit.
+- **The proxy gets the salon's enabled and main languages** (decided
+  30.11.2026) with a plain backend request per page view, no cache: correct
+  by construction, and pilot traffic is small (measuring the need for a
+  cache: see register).
 - **Dates, plurals and prices are formatted in the page language** (decided
   30.11.2026, formats in Localization): the hardcoded `"uk-UA"` locales and
   `Intl.PluralRules("uk")` in `lib/i18n/reviewCount.ts` are replaced in
