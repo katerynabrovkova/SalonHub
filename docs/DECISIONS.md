@@ -138,13 +138,8 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages backend (decided 30.11.2026): sub-step 3b moves notifications
-  and the assistant to the request-language rule and the main-language
-  fallback, rewrites the tests that assert the English fallback there
-  (agreed change), and deletes `legacy_resolve_translation` and
-  `legacy_resolve_language_code` from `core/i18n.py` (TEMPORARY since 3a,
-  used only by notifications, the assistant and the account emails); the
-  completeness check in one shared place (step 4). [Localization]
+- Languages backend (decided 30.11.2026): the completeness check in one
+  shared place (step 4). [Localization]
 - Translatable `Service.description`, existing text moved to
   `{"uk": text}`: approval needed before the model change. [Localization]
 - Languages frontend (decided 30.11.2026): next-intl 4.16.2 (exact pin);
@@ -160,8 +155,8 @@ When an item is done, delete its line here and update its topic section.
   and reminders included, use the stored account language at send time; an
   account booking stops writing the language. The account emails
   (verification, password reset, email change, password changed) are
-  hardcoded Ukrainian today, with the salon name from
-  `legacy_resolve_translation(salon.name, "uk")`. [Identity, Notifications]
+  hardcoded Ukrainian today, with the salon name resolved for `uk` with the
+  main-language fallback. [Identity, Notifications]
 - Email texts (decided 30.11.2026): all of them, account emails included,
   as per-language Python dicts with `ka` and `ru`, plus a test that fails
   if any language is missing a key; the `ka` and `ru` formatting tables in
@@ -179,8 +174,6 @@ When an item is done, delete its line here and update its topic section.
   `useNavigatingRouter`, the browser check of the hash-token pages); 9
   switcher and remembered choice; 10 frontend formatting (prices, dates,
   plurals, the assistant's price wording). [Localization]
-- `docs/ARCHITECTURE.md:466-467 and 633` describe the English fallback for
-  emails: update them together with the 3b code change. [Localization]
 - Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
   and "Записатися знову" buttons, the cabinet line removed, and the
   specialist label per the salon's specialist wording (decided 28.11.2026).
@@ -391,7 +384,11 @@ When an item is done, delete its line here and update its topic section.
   one specialist, "Ви працюєте в неділю?", "after 17". Includes the manual
   review of 10-15 real questions in each of the four languages (Georgian,
   Russian, English, Ukrainian) required before the assistant is enabled for
-  real customers. [Assistant]
+  real customers, and a live check of names in another language (decided
+  30.11.2026): a salon whose names are only in Georgian, asked in Ukrainian,
+  Russian and English, keeps each original service and category name with an
+  explanation in the reply language and writes specialist names in the
+  reply's alphabet. [Assistant]
 - One-page marketing site on the apex domain, content and contact channels
   as decided (no prices, sign-up or payment). [Marketing site]
 - At the end of the stage, before the marketing site and the demo are shown
@@ -399,6 +396,10 @@ When an item is done, delete its line here and update its topic section.
   [Localization]
 
 ### Stage 23 (productionization)
+
+- Turn off the DRF browsable API in production (JSON only). Found in Stage
+  18 sub-step 3a: it renders FK dropdowns through `__str__` for logged-in
+  staff on write forms. [Frontend: API client]
 
 - Security requirement (decided 13.11.2026): in production without a real
   payment provider, the payment endpoints and the payment webhook are off,
@@ -1876,8 +1877,11 @@ Language decisions dated 13.11.2026 unless marked otherwise.
 - **Temporary English guard for emails and dates** (30.11.2026, until Stage
   18 step 7): `ka` and `ru` are supported languages but have no email texts
   or formatting tables yet, so an email or date in a language without them
-  is rendered entirely in English (names included) instead of failing the
-  send. Step 7 adds the `ka` and `ru` texts and tables, its missing-key test
+  is rendered in English instead of failing the send: English texts and
+  dates, and names in English where the salon has them, otherwise the
+  main-language fallback like any field (with its warning; for a `ka`-main
+  salon with only Georgian names, English text with Georgian names). Step 7
+  adds the `ka` and `ru` texts and tables, its missing-key test
   then guarantees every supported language is complete, and step 7 removes
   the guard. Step 3 must not remove it early.
 - **Translatable:** `ServiceCategory.name`, `Service.name`, `Salon.name`,
@@ -1922,9 +1926,13 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   (changelists through Django's automatic `select_related()` of their
   non-null FKs, form dropdowns in `SalonScopedAdmin.formfield_for_foreignkey`)
   so it costs no query per row, proven by `tests/test_admin_query_counts.py`.
-  `legacy_resolve_translation` and `legacy_resolve_language_code` keep the
-  old English chain for notifications, the assistant and the account emails
-  until 3b deletes them (TEMPORARY, see register).
+  Code with no request uses `resolve_for_salon(salon, obj, field, lang)`
+  (sub-step 3b; `salon` is any object with `id`, `main_language` and
+  `enabled_languages`, the `SalonLanguages` Protocol): notifications take
+  the salon from `notification.salon`, joined by `send_notification`'s
+  `select_related("customer", "salon")`; the assistant and the account
+  emails use the Salon they already loaded. None of them costs an extra
+  query.
 - **Ordering:** translatable models order by `ordering, id` or
   `created_at, id`, never by a JSON name.
 - **Email language** (account holders changed 30.11.2026): one stored
@@ -2461,8 +2469,10 @@ money is a string with the salon currency.
   cancellation rule from `REFUND_ELIGIBILITY_CUTOFF`, contacts.
 - **`get_faq`:** active items in order.
 - **Names in the customer's language:** tools give service, category and
-  specialist names in the language the model passes (falling back to the site
-  language). The card and the booking form stay in the site language.
+  specialist names in the language the model passes when the salon has
+  enabled it and the name is filled; otherwise in the site language, then
+  the salon's main language (the fallback rule in Localization). The card
+  and the booking form stay in the site language.
 - **`check_availability`:** `service_id`; `specialist_id` (id or `any`);
   salon-local `date_from`/`date_to` (`YYYY-MM-DD`, at most 14 days); optional
   `weekdays` (lowercase English names); optional `time_from`/`time_to`
@@ -2563,6 +2573,13 @@ money is a string with the salon currency.
   mention no rating when there are no reviews.
 - Service descriptions are conveyed faithfully in the chat language, adding
   nothing; FAQ answers likewise.
+- Names in another language (30.11.2026): a service or category name that is
+  not in the reply language is written as the original name, followed right
+  after by an explanation in the reply language of what it is (any natural
+  form); the original stays so it matches the card and the booking form.
+  Specialist names are not translated but written in the alphabet of the
+  reply language. An instruction rule only: the tools still return names by
+  the `lang` / site / main rule.
 - Health questions: answer from salon data and the FAQ, no medical
   conclusions; suggest checking with the specialist. General beauty terms may be explained, saying when the salon
   does not offer that service. No promised results.

@@ -15,7 +15,7 @@ from typing import Any
 
 from django.db.models import Model
 
-from core.i18n import TranslationSource, resolve_language_code, resolve_translation
+from core.i18n import resolve_for_salon, resolve_language_code
 
 
 def resolve_for_request(
@@ -45,9 +45,4 @@ def resolve_for_request(
         main_language=salon.main_language,
         enabled_languages=salon.enabled_languages,
     )
-    return resolve_translation(
-        getattr(obj, field) if value is None else value,
-        lang,
-        main_language=salon.main_language,
-        source=TranslationSource(salon_id=salon.id, model=obj._meta.label, field=field),
-    )
+    return resolve_for_salon(salon, obj, field, lang, value)

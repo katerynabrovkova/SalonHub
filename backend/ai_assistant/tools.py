@@ -19,7 +19,8 @@ relaxing the customer's soft wishes.
 
 Stage 17.8: list_services, get_specialist_info and check_availability take
 `name_lang`, the customer's language the model may send as `lang`; service,
-category and specialist names use it, falling back to the site language.
+category and specialist names use it when the salon has enabled it, falling
+back to the site language, then the salon's main language (Stage 18).
 For specialist "any", check_availability also returns free_specialists.
 
 TOOLS maps each tool name to its ToolSpec (what the model sees) and its
@@ -36,8 +37,8 @@ from django.db.models import Prefetch
 
 from ai_assistant.providers.base import ToolSpec
 from booking import services as booking_services
-from catalog.models import Service
-from core.i18n import SUPPORTED_LANGUAGES, legacy_resolve_translation
+from catalog.models import Service, ServiceCategory
+from core.i18n import SUPPORTED_LANGUAGES, resolve_for_salon
 from core.tenancy import TenantContextMissingError, get_current_salon_id
 from payments.services import compute_deposit_breakdown
 from scheduling.services import (
@@ -122,18 +123,23 @@ def _parse_time(value: object) -> dt.time | None:
         return None
 
 
-def _name(value: dict[str, str], *, lang: str, name_lang: object) -> str:
+def _name(
+    salon: Salon, obj: Service | ServiceCategory | Specialist, *, lang: str, name_lang: object
+) -> str:
     """
-    A service, category or specialist name (Stage 17.8): in `name_lang`
-    (the customer's language, from the model) when it is a supported code
-    and the name is filled in it; otherwise legacy_resolve_translation's chain from
-    the site language `lang`. Bad model input falls back, never raises.
+    A service, category or specialist name (Stage 17.8, Stage 18 sub-step
+    3b): in `name_lang` (the customer's language, from the model) when the
+    salon has enabled it and the name is filled in it; otherwise in the site
+    language `lang` (already resolved by the view), falling back to the
+    salon's main language with a warning, then "" (docs/DECISIONS.md §
+    Localization (content); § AI assistant: backend, "Names in the
+    customer's language"). Bad model input falls back, never raises.
     """
-    if isinstance(name_lang, str) and name_lang in SUPPORTED_LANGUAGES:
-        translated = value.get(name_lang)
+    if isinstance(name_lang, str) and name_lang in salon.enabled_languages:
+        translated = obj.name.get(name_lang)
         if isinstance(translated, str) and translated != "":
             return translated
-    return legacy_resolve_translation(value, lang)
+    return resolve_for_salon(salon, obj, "name", lang)
 
 
 def list_services(*, lang: str, name_lang: object = None) -> dict[str, Any]:
@@ -147,8 +153,8 @@ def list_services(*, lang: str, name_lang: object = None) -> dict[str, Any]:
         items.append(
             {
                 "id": service.id,
-                "name": _name(service.name, lang=lang, name_lang=name_lang),
-                "category": _name(service.category.name, lang=lang, name_lang=name_lang),
+                "name": _name(salon, service, lang=lang, name_lang=name_lang),
+                "category": _name(salon, service.category, lang=lang, name_lang=name_lang),
                 "description": service.description or "",
                 "duration_minutes": service.duration_minutes,
                 "price": str(service.price),
@@ -177,7 +183,7 @@ def _weekly_hours(specialist: Specialist) -> dict[str, list[dict[str, str]]]:
 def get_specialist_info(
     *, lang: str, name_lang: object = None, specialist_id: int | str | None = None
 ) -> dict[str, Any]:
-    _current_salon()
+    salon = _current_salon()
     specialists = annotate_rating(
         Specialist.objects.filter(is_active=True).prefetch_related(
             Prefetch("services", queryset=Service.objects.filter(is_active=True)),
@@ -195,10 +201,10 @@ def get_specialist_info(
     items = [
         {
             "id": specialist.id,
-            "name": _name(specialist.name, lang=lang, name_lang=name_lang),
-            "bio": legacy_resolve_translation(specialist.bio, lang),
+            "name": _name(salon, specialist, lang=lang, name_lang=name_lang),
+            "bio": resolve_for_salon(salon, specialist, "bio", lang),
             "services": [
-                {"id": service.id, "name": _name(service.name, lang=lang, name_lang=name_lang)}
+                {"id": service.id, "name": _name(salon, service, lang=lang, name_lang=name_lang)}
                 for service in specialist.services.all()
             ],
             "average_rating": specialist.average_rating,  # type: ignore[attr-defined]
@@ -218,7 +224,7 @@ def get_salon_info(*, lang: str) -> dict[str, Any]:
     # tool always states booking's actual cutoff.
     cutoff = booking_services.REFUND_ELIGIBILITY_CUTOFF
     return {
-        "name": legacy_resolve_translation(salon.name, lang),
+        "name": resolve_for_salon(salon, salon, "name", lang),
         "timezone": salon.timezone,
         "currency": salon.currency,
         "deposit_percentage": str(salon.deposit_percentage),
@@ -327,7 +333,7 @@ def check_availability(
         if free_at is not None:
             result["free_specialists"] = {
                 start.isoformat(): [
-                    {"id": free.id, "name": _name(free.name, lang=lang, name_lang=name_lang)}
+                    {"id": free.id, "name": _name(salon, free, lang=lang, name_lang=name_lang)}
                     for free in sorted(free_at[start], key=lambda free: free.id)
                 ]
                 for start in listed

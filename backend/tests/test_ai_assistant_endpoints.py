@@ -463,12 +463,30 @@ def test_cors_post_exposes_the_session_header(monkeypatch, enabled_salon):
 
 
 def test_lang_query_parameter_reaches_the_orchestrator(monkeypatch, enabled_salon):
+    # `uk` enabled: a requested language the salon has not enabled is answered
+    # as the main language (docs/DECISIONS.md § Localization (content),
+    # "Request language").
+    enabled_salon.enabled_languages = ["en", "uk"]
+    enabled_salon.save(update_fields=["enabled_languages"])
     provider = _use_provider(monkeypatch, _reply())
 
     response = _post(enabled_salon.slug, {"message": "Привіт"}, lang="uk")
     _events(response)
 
     assert 'The site language is "uk".' in provider.calls[0]["system"]
+
+
+def test_a_not_enabled_lang_query_parameter_is_answered_as_the_main_language(
+    monkeypatch, enabled_salon
+):
+    """The salon (`en` main, `[en]` enabled) has not enabled `uk`: the
+    assistant runs with the main language as the site language."""
+    provider = _use_provider(monkeypatch, _reply())
+
+    response = _post(enabled_salon.slug, {"message": "Привіт"}, lang="uk")
+    _events(response)
+
+    assert 'The site language is "en".' in provider.calls[0]["system"]
 
 
 # --- Sub-step 10a: safety_identifier --------------------------------------

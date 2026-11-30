@@ -16,8 +16,10 @@ name fails each test on its own instead of the whole file at collection.
 """
 
 import logging
+from types import SimpleNamespace
 
 import core.i18n as i18n
+from catalog.models import Service
 
 SECRET_TEXT = "Стрижка-секрет"
 
@@ -146,3 +148,24 @@ def test_display_falls_back_when_empty_or_no_main_language(caplog):
         assert _display({"uk": "U"}, main=None) == "U"
 
     assert caplog.records == []
+
+
+# --- resolve_for_salon (code with no request: notifications, the assistant,
+# account emails) -------------------------------------------------------------
+
+
+def test_resolve_for_salon_uses_the_salons_main_language_and_the_objects_source(caplog):
+    salon = SimpleNamespace(id=42, main_language="ka", enabled_languages=["ka", "uk"])
+    service = Service(name={"ka": "მანიკური", "en": "Manicure"})
+
+    with caplog.at_level(logging.WARNING, logger="core.i18n"):
+        name = i18n.resolve_for_salon(salon, service, "name", "uk")
+
+    assert name == "მანიკური"
+    (record,) = caplog.records
+    message = record.getMessage()
+    assert "salon_id=42" in message
+    assert "model=catalog.Service" in message
+    assert "field=name" in message
+    assert "requested=uk" in message
+    assert "main=ka" in message

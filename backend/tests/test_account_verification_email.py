@@ -14,8 +14,9 @@ from django.core import mail
 from rest_framework.test import APIClient
 
 from accounts.models import Account
-from core.i18n import legacy_resolve_translation
+from core.i18n import resolve_for_salon
 from core.tenancy import tenant_context
+from tenants.models import Salon
 
 pytestmark = pytest.mark.django_db
 
@@ -59,7 +60,7 @@ def _make_account(salon, email: str = "resend-me@example.com") -> Account:
 
 
 def _salon_name(salon) -> str:
-    return legacy_resolve_translation(salon.name, "uk")
+    return resolve_for_salon(salon, salon, "name", "uk")
 
 
 def _token_from(body: str) -> str:
@@ -104,6 +105,59 @@ def test_registration_email_is_ukrainian_with_the_salon_name_and_the_link_in_the
     assert response.status_code == 202
     assert len(mail.outbox) == 1
     _assert_agreed_letter(mail.outbox[0], to="new-client@example.com", salon=salon)
+
+
+def test_registration_email_salon_name_falls_back_to_the_salons_main_language(client) -> None:
+    """The account emails are Ukrainian text until step 7, so the salon name
+    is resolved for `uk`; with no `uk` name it falls back to the salon's main
+    language, never to English (docs/DECISIONS.md § Localization (content),
+    "Fallback per field")."""
+    ka_salon = Salon.objects.create(
+        name={"ka": "ბელა", "en": "Bella"},
+        slug="ka-salon",
+        currency="GEL",
+        contact_email="owner@ka-salon.example",
+        main_language="ka",
+        enabled_languages=["ka"],
+    )
+
+    response = client.post(
+        _register_url(ka_salon.slug),
+        {"email": "new-client@example.com", "password": STRONG_PASSWORD},
+        format="json",
+    )
+
+    assert response.status_code == 202
+    assert len(mail.outbox) == 1
+    body = mail.outbox[0].body
+    assert body.rstrip().endswith("ბელა")
+    assert "Bella" not in body
+
+
+def test_registration_email_salon_name_is_the_uk_name_not_the_main_language_one(client) -> None:
+    """The salon name is resolved for `uk` (the language of the account email
+    texts until step 7), not for the main language: a salon with a `uk` name
+    and main language `en` shows the `uk` name."""
+    uk_named_salon = Salon.objects.create(
+        name={"uk": "Белла", "en": "Bella"},
+        slug="uk-named-salon",
+        currency="UAH",
+        contact_email="owner@uk-named-salon.example",
+        main_language="en",
+        enabled_languages=["en"],
+    )
+
+    response = client.post(
+        _register_url(uk_named_salon.slug),
+        {"email": "new-client@example.com", "password": STRONG_PASSWORD},
+        format="json",
+    )
+
+    assert response.status_code == 202
+    assert len(mail.outbox) == 1
+    body = mail.outbox[0].body
+    assert body.rstrip().endswith("Белла")
+    assert "Bella" not in body
 
 
 def test_registration_email_link_verifies_the_account(client, salon) -> None:

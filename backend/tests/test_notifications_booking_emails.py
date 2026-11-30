@@ -63,11 +63,14 @@ def _subdomain_frontend_url(settings):
 @pytest.fixture(autouse=True)
 def _salon_identity(salon, service, specialist):
     """Bilingual names, a phone and an address on the shared fixtures, and a
-    90-minute service so the duration has hours and minutes."""
+    90-minute service so the duration has hours and minutes. `uk` is enabled:
+    a stored language the salon has not enabled gets the main language
+    (docs/DECISIONS.md § Localization (content), "Email language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
     salon.phone = PHONE
     salon.address = ADDRESS
-    salon.save(update_fields=["name", "phone", "address"])
+    salon.enabled_languages = ["en", "uk"]
+    salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
     with tenant_context(salon.id):
         service.name = {"en": "Manicure", "uk": "Манікюр"}
         service.duration_minutes = 90
@@ -491,7 +494,8 @@ def test_email_for_salon_b_carries_only_salon_b_identity_and_currency(
     other_salon.phone = "+995 32 200 0000"
     other_salon.address = "Rustaveli Ave 1, Tbilisi"
     other_salon.currency = "EUR"
-    other_salon.save(update_fields=["name", "phone", "address", "currency"])
+    other_salon.enabled_languages = ["en", "uk"]
+    other_salon.save(update_fields=["name", "phone", "address", "currency", "enabled_languages"])
     with tenant_context(other_salon.id):
         category = ServiceCategory.objects.create(salon=other_salon, name={"en": "Hair"})
         b_service = Service.objects.create(
@@ -622,9 +626,13 @@ def test_email_for_a_language_without_texts_is_sent_in_english(
     picked the English texts but resolved the names in `lang` fails too.
     Covers the three builders: the status email (BOOKING_CREATED), the
     booking email (BOOKING_CONFIRMED) and the static texts (REVIEW_REQUEST).
-    Step 7 adds the ka and ru texts and rewrites this test."""
+    Step 7 adds the ka and ru texts and rewrites this test. `lang` is
+    enabled, so the email language really resolves to it and reaches the
+    guard (a language the salon has not enabled would resolve to the main
+    language before the guard)."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK, lang: f"{lang} salon"}
-    salon.save(update_fields=["name"])
+    salon.enabled_languages = ["en", "uk", lang]
+    salon.save(update_fields=["name", "enabled_languages"])
     with tenant_context(salon.id):
         service.name = {**service.name, lang: f"{lang} manicure"}
         service.save(update_fields=["name"])
@@ -637,10 +645,16 @@ def test_email_for_a_language_without_texts_is_sent_in_english(
         with tenant_context(salon.id):
             customer.preferred_language = language
             customer.save(update_fields=["preferred_language"])
+            # A fresh appointment (and so a fresh appointment.customer) per
+            # build: reusing one instance would let the second, English
+            # reference build read the customer cached by the first build,
+            # still in `lang`, and hide a name resolved from the stored
+            # preference instead of the email language.
+            fresh = Appointment.objects.get(pk=appointment.pk)
             notification = Notification.objects.create(
                 salon=salon,
                 customer=customer,
-                appointment=appointment,
+                appointment=fresh,
                 trigger_type=trigger,
                 channel="email",
                 dedup_key=f"{trigger}:{appointment.id}:{language}",

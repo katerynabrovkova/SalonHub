@@ -463,9 +463,10 @@ duplicate trigger (e.g. a webhook firing twice) cannot produce two emails for th
 event. Reusing the same pattern in two independent apps (`payments`, `notifications`)
 is intentional consistency, not coincidence.
 
-**Message language:** `_build_message` renders each notification in the
-recipient's language (`Customer.preferred_language`, `en` fallback) — the templates in
-`_MESSAGES` and the dynamic builders become per-language-keyed. Human-readable dates in
+**Message language:** `_build_message` renders each notification — texts, dates and
+names — in one language: the recipient's `Customer.preferred_language` if the salon has
+enabled it, otherwise the salon's main language; names fall back to the main language.
+The templates in `_MESSAGES` and the dynamic builders are per-language-keyed. Dates in
 those emails come from `core/formatting.py`, which carries hardcoded English **and**
 Ukrainian weekday/month tables (never the OS locale) and selects one by language; the
 component order is identical across languages. See § Content localization.
@@ -630,7 +631,9 @@ Not translatable — customer-authored or internal-only: `Review.text`, `TimeOff
 `(salon, name)` uniqueness on `ServiceCategory` / `Service` is checked per populated
 language key, not against one canonical language — a value shared under the same key
 within a salon is a conflict. The email language a customer receives is
-`Customer.preferred_language` (set at booking, `en` fallback). Date rendering for emails
+`Customer.preferred_language` (set at booking) if the salon has enabled it, otherwise the
+salon's main language; names in emails and in the assistant fall back to the main
+language like every field. Date rendering for emails
 lives in `core/formatting.py`, with English and Ukrainian weekday/month tables (never
 OS-locale dependent).
 

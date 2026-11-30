@@ -97,11 +97,14 @@ def _subdomain_frontend_url(settings):
 @pytest.fixture(autouse=True)
 def _salon_identity(salon, service, specialist):
     """Bilingual names, a phone and an address on the shared fixtures, and a
-    90-minute service so the duration has hours and minutes."""
+    90-minute service so the duration has hours and minutes. `uk` is enabled:
+    a stored language the salon has not enabled gets the main language
+    (docs/DECISIONS.md § Localization (content), "Email language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
     salon.phone = PHONE
     salon.address = ADDRESS
-    salon.save(update_fields=["name", "phone", "address"])
+    salon.enabled_languages = ["en", "uk"]
+    salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
     with tenant_context(salon.id):
         service.name = {"en": "Manicure", "uk": "Манікюр"}
         service.duration_minutes = 90
@@ -806,7 +809,10 @@ def _salon_b_booking(other_salon, *, status, payment_status, refund_due=False):
     other_salon.phone = "+995 32 200 0000"
     other_salon.address = "Rustaveli Ave 1, Tbilisi"
     other_salon.currency = "EUR"
-    other_salon.save(update_fields=["name", "phone", "address", "currency"])
+    # `uk` enabled: a stored language the salon has not enabled gets the main
+    # language (docs/DECISIONS.md § Localization (content), "Email language").
+    other_salon.enabled_languages = ["en", "uk"]
+    other_salon.save(update_fields=["name", "phone", "address", "currency", "enabled_languages"])
     with tenant_context(other_salon.id):
         category = ServiceCategory.objects.create(salon=other_salon, name={"en": "Hair"})
         b_service = Service.objects.create(

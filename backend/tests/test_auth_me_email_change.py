@@ -24,7 +24,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import Account, AccountRole, Customer
 from accounts.tokens import read_account_verification_token
-from core.i18n import legacy_resolve_translation
+from core.i18n import resolve_for_salon
 from core.tenancy import tenant_context
 from core.urls import build_salon_frontend_url
 
@@ -77,7 +77,7 @@ def _post(client, salon, new_email: str, password: str = PASSWORD):
 
 
 def _salon_name(salon) -> str:
-    return legacy_resolve_translation(salon.name, "uk")
+    return resolve_for_salon(salon, salon, "name", "uk")
 
 
 def _confirm_link_prefix(salon) -> str:

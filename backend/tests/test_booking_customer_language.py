@@ -334,6 +334,10 @@ def test_account_booking_with_unsupported_language_is_400_and_changes_nothing(
 def test_guest_booking_with_uk_gets_a_ukrainian_booking_created_email(
     client, bookable, salon, specialist, service, django_capture_on_commit_callbacks
 ):
+    # `uk` enabled: a stored language the salon has not enabled gets the main
+    # language (docs/DECISIONS.md § Localization (content), "Email language").
+    salon.enabled_languages = ["en", "uk"]
+    salon.save(update_fields=["enabled_languages"])
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(
             _guest_url(salon), _guest_payload(specialist, service, language="uk"), format="json"
@@ -354,7 +358,10 @@ def test_guest_booking_with_ka_or_ru_stores_it_and_sends_the_email(
 ):
     """`ka` and `ru` are accepted and stored. Until Stage 18 step 7 they have
     no email texts, so the booking email goes out in English (TEMPORARY,
-    docs/DECISIONS.md § Localization (content)) instead of failing."""
+    docs/DECISIONS.md § Localization (content)) instead of failing. `lang` is
+    enabled, so the email language resolves to it and reaches the guard."""
+    salon.enabled_languages = ["en", lang]
+    salon.save(update_fields=["enabled_languages"])
     with django_capture_on_commit_callbacks(execute=True):
         response = client.post(
             _guest_url(salon), _guest_payload(specialist, service, language=lang), format="json"

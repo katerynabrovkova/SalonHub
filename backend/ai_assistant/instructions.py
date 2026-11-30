@@ -11,7 +11,7 @@ assistant behaviour rules recorded in § "Stage 16 planning" (including
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from core.i18n import legacy_resolve_translation
+from core.i18n import resolve_for_salon
 from tenants.models import Salon
 
 # Index matches dt.date.weekday(); not locale-dependent like strftime("%A").
@@ -171,9 +171,13 @@ wins over the site language, the language of the tool results, the earlier \
 replies and the Ukrainian examples in these instructions, which show style \
 only.
 - Pass that language as lang to list_services, get_specialist_info and \
-check_availability when they accept it, and use service, category and \
-specialist names exactly as they return them. A name that comes back in \
-another language is kept as returned.
+check_availability when they accept it.
+- When a service or category name comes back in a language other than your \
+reply, write the name exactly as returned and right after it explain in the \
+reply language what it is, in any natural form. Keep the original name: it is \
+what the booking card and the booking form show.
+- Never translate specialist names: write them in the alphabet of the reply \
+language.
 - Convey service descriptions, FAQ answers and the salon address faithfully in \
 the chat language, adding nothing.
 
@@ -205,7 +209,7 @@ about existing appointments still follow the Booking rule.
 
 def build_system_instructions(*, salon: Salon, now: dt.datetime, lang: str) -> str:
     today = now.astimezone(ZoneInfo(salon.timezone)).date()
-    salon_name = legacy_resolve_translation(salon.name, lang)
+    salon_name = resolve_for_salon(salon, salon, "name", lang)
     header = (
         f'You are the online assistant of the beauty salon "{salon_name}". You answer '
         "customers' questions about this salon and help them choose a service, a "

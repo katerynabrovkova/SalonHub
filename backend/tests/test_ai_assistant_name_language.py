@@ -2,21 +2,30 @@
 Stage 17.8 — names follow the customer's language. The model may pass an
 optional `lang` to list_services, get_specialist_info and check_availability;
 the orchestrator hands it to the tool as `name_lang`. Service, category and
-specialist names use it when it is a supported language and the name is
-filled in it, otherwise the site language, then any filled language.
-Descriptions, bios, FAQ and the proposal card stay as they are.
+specialist names use it when the salon has enabled it and the name is filled
+in it, otherwise the site language, then the salon's main language (Stage 18
+sub-step 3b). Descriptions, bios, FAQ and the proposal card stay as they are.
 """
 
 import datetime as dt
+import logging
 from typing import Any
 
 import pytest
 
 from ai_assistant import tools as tools_module
+from ai_assistant.instructions import build_system_instructions
 from ai_assistant.orchestrator import run_turn
+from ai_assistant.proposals import handle_propose_booking
 from ai_assistant.providers.base import Finish, TextDelta, ToolCall
 from ai_assistant.providers.mock import MockAssistantProvider
-from ai_assistant.tools import TOOLS, check_availability, get_specialist_info, list_services
+from ai_assistant.tools import (
+    TOOLS,
+    check_availability,
+    get_salon_info,
+    get_specialist_info,
+    list_services,
+)
 from catalog.models import Service, ServiceCategory
 from core.i18n import SUPPORTED_LANGUAGES
 from core.tenancy import tenant_context
@@ -100,13 +109,16 @@ def test_name_missing_in_name_lang_falls_back_to_the_site_language(salon, nails)
     assert _by_id(result)[brows.id]["category"] == "Брови"
 
 
-def test_name_missing_in_both_languages_uses_any_filled_language(salon, nails):
+def test_name_missing_in_the_requested_and_main_languages_is_empty(salon, nails):
+    # Site language `en` is the main language too: no "first filled
+    # language" step (docs/DECISIONS.md § Localization (content), "Fallback
+    # per field").
     only_uk = _service(salon, nails, {"uk": "Лише українською"})
 
     with tenant_context(salon.id):
         result = list_services(lang="en", name_lang="en")
 
-    assert _by_id(result)[only_uk.id]["name"] == "Лише українською"
+    assert _by_id(result)[only_uk.id]["name"] == ""
 
 
 def test_get_specialist_info_names_follow_name_lang_and_bio_stays(salon, nails):
@@ -256,3 +268,99 @@ def test_without_the_models_lang_names_stay_in_the_site_language(salon, nails):
 
     [message] = [m for m in provider.calls[1]["messages"] if m.role == "tool"]
     assert "Манікюр" in message.content
+
+
+# --- Stage 18 sub-step 3b: the salon's enabled and main languages -------------
+# docs/DECISIONS.md § Localization (content) ("Request language", "Fallback
+# per field") and § AI assistant: backend, "Names in the customer's language".
+
+
+def _ka_main(salon) -> None:
+    """Main language `ka`, `uk` also enabled; the salon named in `ka` and `en`
+    only, so the old English chain and the main-language rule differ."""
+    salon.name = {"ka": "ბელა", "en": "Bella"}
+    salon.main_language = "ka"
+    salon.enabled_languages = ["ka", "uk"]
+    salon.save(update_fields=["name", "main_language", "enabled_languages"])
+
+
+def test_a_supported_name_lang_the_salon_has_not_enabled_falls_back_to_the_site_language(
+    salon, nails
+):
+    # The fixture salon is `en` / `[en]`: `uk` is supported but not enabled.
+    manicure = _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
+
+    with tenant_context(salon.id):
+        result = list_services(lang="en", name_lang="uk")
+
+    assert _by_id(result)[manicure.id]["name"] == "Manicure"
+    assert _by_id(result)[manicure.id]["category"] == "Nails"
+
+
+def test_a_tool_name_missing_in_the_site_language_falls_back_to_main_with_a_warning(
+    salon, nails, caplog
+):
+    salon.enabled_languages = ["en", "uk"]
+    salon.save(update_fields=["enabled_languages"])
+    manicure = _service(salon, nails, {"en": "Manicure"})
+
+    with tenant_context(salon.id), caplog.at_level(logging.WARNING, logger="core.i18n"):
+        result = list_services(lang="uk")
+
+    assert _by_id(result)[manicure.id]["name"] == "Manicure"
+    messages = [r.getMessage() for r in caplog.records if r.name == "core.i18n"]
+    assert any(
+        f"salon_id={salon.id}" in m
+        and "model=catalog.Service" in m
+        and "field=name" in m
+        and "requested=uk" in m
+        and "main=en" in m
+        for m in messages
+    ), messages
+
+
+def test_card_names_fall_back_to_the_salons_main_language(salon, nails):
+    _ka_main(salon)
+    service = _service(salon, nails, {"ka": "მანიკური", "en": "Manicure"})
+    jane = _specialist(salon, {"ka": "ჯეინი", "en": "Jane"}, services=[service])
+
+    with tenant_context(salon.id):
+        _result, card = handle_propose_booking(
+            lang="uk",
+            now=NOW,
+            arguments={"service_id": service.id, "specialist_id": jane.id},
+        )
+
+    assert card is not None
+    assert card["service"]["name"] == "მანიკური"
+    assert card["specialist"]["name"] == "ჯეინი"
+
+
+def test_instructions_salon_name_falls_back_to_the_salons_main_language(salon):
+    _ka_main(salon)
+
+    system = build_system_instructions(salon=salon, now=NOW, lang="uk")
+
+    assert 'beauty salon "ბელა"' in system
+
+
+def test_get_salon_info_name_falls_back_to_the_salons_main_language(salon):
+    _ka_main(salon)
+
+    with tenant_context(salon.id):
+        result = get_salon_info(lang="uk")
+
+    assert result["name"] == "ბელა"
+
+
+def test_instructions_carry_the_rule_for_names_in_another_language(salon):
+    """docs/DECISIONS.md § AI assistant: backend, "Behaviour rules": a service
+    or category name in another language keeps the original and gets an
+    explanation; specialist names are written in the reply's alphabet."""
+    system = build_system_instructions(salon=salon, now=NOW, lang="en")
+
+    assert (
+        "write the name exactly as returned and right after it explain in the reply "
+        "language what it is" in system
+    )
+    assert "Never translate specialist names: write them in the alphabet of the reply" in system

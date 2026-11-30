@@ -14,6 +14,10 @@ of the languages that exist (also the write-side key allowlist).
   The operator languages (OPERATOR_DISPLAY_LANGUAGES), then the object's
   salon's main language, then a "<Model> #<pk>" fallback. Never logs.
 
+- resolve_for_salon: resolve_translation for one field of a model object
+  with a salon's main language, for code with no request (notifications,
+  the assistant, account emails).
+
 API serializers do not call these directly: they go through
 core.serializers.resolve_for_request, which takes the salon from the request.
 
@@ -25,11 +29,13 @@ AttributeError), so fixtures must use dict-shaped values.
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Protocol
+
+from django.db.models import Model
 
 logger = logging.getLogger(__name__)
 
-# Order matters only to the legacy chain below; nothing here assumes a fixed
-# number of languages.
+# Nothing here assumes a fixed number of languages or depends on their order.
 SUPPORTED_LANGUAGES: list[str] = ["en", "uk", "ka", "ru"]
 
 # Django admin is the operator's own tool, so its display of translatable
@@ -120,34 +126,34 @@ def resolve_display_name(
     return fallback
 
 
-def legacy_resolve_translation(value: dict[str, str], requested_lang: str | None) -> str:
-    """
-    TEMPORARY until Stage 18 sub-step 3b (docs/DECISIONS.md § Localization
-    (content)): the pre-3a English chain, kept unchanged for the callers 3b
-    moves to the main-language rule (notifications, the assistant, the
-    account emails). Requested language, then English, then the first
-    filled language in SUPPORTED_LANGUAGES order, then "". 3b deletes it.
-    """
-    candidates: list[str] = []
-    if requested_lang is not None and requested_lang in SUPPORTED_LANGUAGES:
-        candidates.append(requested_lang)
-    if "en" not in candidates:
-        candidates.append("en")
-    candidates.extend(lang for lang in SUPPORTED_LANGUAGES if lang not in candidates)
+class SalonLanguages(Protocol):
+    """What resolve_for_salon needs from a salon. A Protocol, not
+    tenants.models.Salon: tenants.models imports this module."""
 
-    for lang in candidates:
-        resolved = value.get(lang)
-        if isinstance(resolved, str) and resolved != "":
-            return resolved
-
-    return ""
+    id: int
+    main_language: str
+    enabled_languages: list[str]
 
 
-def legacy_resolve_language_code(requested_lang: str | None) -> str:
+def resolve_for_salon(
+    salon: SalonLanguages,
+    obj: Model,
+    field: str,
+    lang: str,
+    value: dict[str, str] | None = None,
+) -> str:
     """
-    TEMPORARY until Stage 18 sub-step 3b, like legacy_resolve_translation:
-    a supported requested code unchanged, anything else English.
+    ``obj.<field>`` (or ``value``, for one item of a list field) resolved for
+    ``lang`` with ``salon``'s main-language fallback: resolve_translation with
+    the warning naming the salon, ``obj``'s model and ``field``. For code with
+    no request (notifications, the assistant, account emails) and, through
+    core.serializers.resolve_for_request, for API reads. ``lang`` is used as
+    given: a caller resolving a requested language applies
+    resolve_language_code first.
     """
-    if requested_lang is not None and requested_lang in SUPPORTED_LANGUAGES:
-        return requested_lang
-    return "en"
+    return resolve_translation(
+        getattr(obj, field) if value is None else value,
+        lang,
+        main_language=salon.main_language,
+        source=TranslationSource(salon_id=salon.id, model=obj._meta.label, field=field),
+    )

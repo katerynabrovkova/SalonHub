@@ -122,8 +122,10 @@ def test_resolve_recipient_returns_salon_contact_email_when_customer_is_null(sal
 
 
 @pytest.mark.parametrize("trigger", _IMPLEMENTED_TRIGGERS)
-def test_build_message_returns_nonempty_subject_and_body(trigger):
-    subject, body = _build_message(Notification(trigger_type=trigger), now=NOW)
+def test_build_message_returns_nonempty_subject_and_body(salon, trigger):
+    # With the salon: the email language is the salon's main language when
+    # there is no customer (docs/DECISIONS.md § Localization (content)).
+    subject, body = _build_message(Notification(salon=salon, trigger_type=trigger), now=NOW)
     assert subject
     assert body
 
@@ -133,11 +135,11 @@ def test_build_message_returns_nonempty_subject_and_body(trigger):
     [NotificationTrigger.EMAIL_VERIFICATION, NotificationTrigger.PAYMENT_SUCCEEDED],
     ids=["email_verification", "payment_succeeded"],
 )
-def test_build_message_raises_for_an_unimplemented_trigger(trigger):
+def test_build_message_raises_for_an_unimplemented_trigger(salon, trigger):
     """PAYMENT_SUCCEEDED is no longer sent (docs/DECISIONS.md "Notifications")
     and has no text: its enum value stays only for existing rows."""
     with pytest.raises(ValueError, match="trigger_type"):
-        _build_message(Notification(trigger_type=trigger), now=NOW)
+        _build_message(Notification(salon=salon, trigger_type=trigger), now=NOW)
 
 
 def _guest_appointment(salon, customer, specialist, service):
@@ -365,6 +367,10 @@ def test_build_message_raises_for_booking_created_without_an_appointment(salon, 
 
 
 def _uk_customer(salon):
+    # `uk` enabled: a stored language the salon has not enabled gets the main
+    # language (docs/DECISIONS.md § Localization (content), "Email language").
+    salon.enabled_languages = ["en", "uk"]
+    salon.save(update_fields=["enabled_languages"])
     with tenant_context(salon.id):
         return Customer.objects.create(
             salon=salon,
@@ -465,11 +471,20 @@ def test_build_message_for_booking_expired_renders_in_customer_preferred_languag
     ]
 
 
-def test_build_message_for_booking_expired_renders_in_english_by_default(
+def _uk_main(salon) -> None:
+    salon.name = {"uk": "Белла Демо"}
+    salon.main_language = "uk"
+    salon.enabled_languages = ["uk"]
+    salon.save(update_fields=["name", "main_language", "enabled_languages"])
+
+
+def test_build_message_for_booking_expired_renders_in_the_main_language_by_default(
     salon, customer, specialist, service
 ):
     """A notification with no recipient Customer has no language preference,
-    so it falls back to English."""
+    so it is built in the salon's main language (docs/DECISIONS.md §
+    Localization (content), "Email language"; was English before Stage 18)."""
+    _uk_main(salon)
     appointment = _expired_appointment(salon, customer, specialist, service)
     notification = _make_notification(
         salon, customer=None, appointment=appointment, trigger=NotificationTrigger.BOOKING_EXPIRED
@@ -478,11 +493,10 @@ def test_build_message_for_booking_expired_renders_in_english_by_default(
     with tenant_context(salon.id):
         subject, body = _build_message(notification, now=NOW)
 
-    assert subject == "Your booking at Bella Demo Salon was not confirmed"
+    assert subject == "Запис у Белла Демо не підтверджено"
     assert body.splitlines()[:2] == [
-        "Hello, Alice!",
-        "The time to pay has run out, so the booking was not confirmed and this time has "
-        "been released:",
+        "Вітаємо, Alice!",
+        "Час на оплату минув, тому запис не підтверджено і цей час звільнено:",
     ]
 
 
@@ -517,7 +531,8 @@ def test_build_message_for_booking_created_renders_in_customer_preferred_languag
     assert "Коли: субота, 26 вересня 2026, 14:00" in lines
 
 
-def test_build_message_customer_less_notification_builds_in_english(salon):
+def test_build_message_customer_less_notification_builds_in_the_main_language(salon):
+    _uk_main(salon)
     notification = _make_notification(
         salon, customer=None, trigger=NotificationTrigger.REVIEW_REQUEST
     )
@@ -525,8 +540,8 @@ def test_build_message_customer_less_notification_builds_in_english(salon):
     with tenant_context(salon.id):
         subject, body = _build_message(notification, now=NOW)
 
-    assert subject == "How was your visit?"
-    assert body == "We would love your feedback on your recent visit."
+    assert subject == "Як пройшов ваш візит?"
+    assert body == "Будемо вдячні за ваш відгук про нещодавній візит."
 
 
 # --- send_notification -------------------------------------------------

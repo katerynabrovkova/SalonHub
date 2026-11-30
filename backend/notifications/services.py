@@ -31,7 +31,7 @@ from core.formatting import (
     format_full_datetime_for_salon,
     format_time_for_salon,
 )
-from core.i18n import legacy_resolve_language_code, legacy_resolve_translation
+from core.i18n import resolve_for_salon, resolve_language_code
 from core.tenancy import tenant_context
 from core.urls import build_salon_frontend_url
 from notifications.channels.base import NotificationChannel
@@ -88,22 +88,33 @@ _MESSAGES: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
-def _recipient_language(notification: Notification) -> str | None:
+def _email_language(notification: Notification) -> str:
     """
-    The recipient's language *preference* for rendering this notification
-    (docs/DECISIONS.md § "Notification message builder: language
-    resolution"): ``Customer.preferred_language`` when a customer is set,
-    else None. A customer-less (salon-directed) notification, or a customer
-    with an empty preference, falls back to English downstream — via
-    ``legacy_resolve_language_code`` for the message template and
-    ``legacy_resolve_translation`` for ``salon.name``.
+    The one language this notification is built in: its texts, dates and
+    names (docs/DECISIONS.md § Localization (content), "Email language"):
+    the recipient's stored ``Customer.preferred_language`` when the salon has
+    enabled it, otherwise the salon's main language (also for a
+    customer-less notification or an empty preference).
+
+    TEMPORARY until Stage 18 step 7 (§ Localization (content), "Temporary
+    English guard for emails and dates"): a resolved language with no email
+    texts yet (`ka`, `ru`) becomes English, instead of failing the send with
+    KeyError. The names are then resolved for English too, falling back to
+    the main language like any field. Step 7 adds the texts and removes it.
 
     ``notification.customer`` is the canonical recipient FK (already used
     by ``_resolve_recipient``), not ``notification.appointment.customer``.
     """
-    if notification.customer is not None:
-        return notification.customer.preferred_language or None
-    return None
+    salon = notification.salon
+    stored = notification.customer.preferred_language if notification.customer else ""
+    lang_code = resolve_language_code(
+        stored or None,
+        main_language=salon.main_language,
+        enabled_languages=salon.enabled_languages,
+    )
+    if lang_code not in _BOOKING_EMAIL_TEXTS:
+        lang_code = "en"
+    return lang_code
 
 
 def _build_message(notification: Notification, *, now: dt.datetime) -> tuple[str, str]:
@@ -121,17 +132,7 @@ def _build_message(notification: Notification, *, now: dt.datetime) -> tuple[str
     PAYMENT_SUCCEEDED, which is no longer sent) raises rather than sending a
     blank email: a missing message is a bug, not a valid empty send.
     """
-    preferred = _recipient_language(notification)
-    lang_code = legacy_resolve_language_code(preferred)
-    # TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
-    # (content)): `ka` and `ru` are supported but have no email texts yet, so
-    # a language without texts renders the whole email in English, the names
-    # included (preferred=None resolves them like `en`), instead of failing
-    # the send with KeyError. Step 7 adds the texts and removes this guard;
-    # step 3 keeps it.
-    if lang_code not in _BOOKING_EMAIL_TEXTS:
-        lang_code = "en"
-        preferred = None
+    lang_code = _email_language(notification)
 
     if notification.trigger_type in _APPOINTMENT_TRIGGERS:
         appointment = notification.appointment
@@ -153,12 +154,9 @@ def _build_message(notification: Notification, *, now: dt.datetime) -> tuple[str
                     appointment,
                     reminder=notification.trigger_type == NotificationTrigger.APPOINTMENT_REMINDER,
                     lang_code=lang_code,
-                    preferred=preferred,
                     now=now,
                 )
-            return _build_status_email(
-                notification, appointment, lang_code=lang_code, preferred=preferred
-            )
+            return _build_status_email(notification, appointment, lang_code=lang_code)
 
     try:
         return _MESSAGES[str(notification.trigger_type)][lang_code]
@@ -360,19 +358,20 @@ def _detail_lines(
     texts: dict[str, str],
     *,
     lang_code: str,
-    preferred: str | None,
     specialist: bool = True,
 ) -> list[str]:
-    """The service, specialist and full-date lines every booking email shares."""
+    """The service, specialist and full-date lines every booking email shares;
+    the names in the email's own language, with the main-language fallback."""
+    salon = appointment.salon
     lines = [
         texts["service"].format(
-            value=legacy_resolve_translation(appointment.service.name, preferred)
+            value=resolve_for_salon(salon, appointment.service, "name", lang_code)
         )
     ]
     if specialist:
         lines.append(
             texts["specialist"].format(
-                value=legacy_resolve_translation(appointment.specialist.name, preferred)
+                value=resolve_for_salon(salon, appointment.specialist, "name", lang_code)
             )
         )
     lines.append(
@@ -415,7 +414,6 @@ def _build_status_email(
     appointment: Appointment,
     *,
     lang_code: str,
-    preferred: str | None,
 ) -> tuple[str, str]:
     """
     BOOKING_CREATED, BOOKING_CANCELLED, BOOKING_EXPIRED, PAYMENT_FAILED and
@@ -428,7 +426,7 @@ def _build_status_email(
     """
     texts = _BOOKING_EMAIL_TEXTS[lang_code]
     salon = appointment.salon
-    salon_name = legacy_resolve_translation(salon.name, preferred)
+    salon_name = resolve_for_salon(salon, salon, "name", lang_code)
     tz = salon.timezone
     money_currency = amounts.currency(appointment)
     trigger = notification.trigger_type
@@ -460,7 +458,7 @@ def _build_status_email(
             )
         subject_key = "created_subject"
         lines.append(texts["created_intro"])
-        lines.extend(_detail_lines(appointment, texts, lang_code=lang_code, preferred=preferred))
+        lines.extend(_detail_lines(appointment, texts, lang_code=lang_code))
         lines.append(_duration_line(appointment, texts, lang_code=lang_code))
         deposit = amounts.deposit_amount(appointment)
         if deposit is not None:
@@ -477,7 +475,7 @@ def _build_status_email(
         subject_key = "cancelled_subject"
         last_prefix = "cancelled_last"
         lines.append(texts["cancelled_intro"])
-        lines.extend(_detail_lines(appointment, texts, lang_code=lang_code, preferred=preferred))
+        lines.extend(_detail_lines(appointment, texts, lang_code=lang_code))
         payment = amounts.payment_of(appointment)
         deposit = amounts.deposit_amount(appointment)
         if payment is not None and deposit is not None:
@@ -493,11 +491,7 @@ def _build_status_email(
         subject_key = "expired_subject"
         last_prefix = None
         lines.append(texts["expired_intro"])
-        lines.extend(
-            _detail_lines(
-                appointment, texts, lang_code=lang_code, preferred=preferred, specialist=False
-            )
-        )
+        lines.extend(_detail_lines(appointment, texts, lang_code=lang_code, specialist=False))
         lines.append(texts["book_again"])
         lines.append(build_salon_frontend_url(salon.slug, "/services"))
 
@@ -505,11 +499,7 @@ def _build_status_email(
         subject_key = "failed_subject"
         last_prefix = None
         lines.append(texts["failed_intro"])
-        lines.extend(
-            _detail_lines(
-                appointment, texts, lang_code=lang_code, preferred=preferred, specialist=False
-            )
-        )
+        lines.extend(_detail_lines(appointment, texts, lang_code=lang_code, specialist=False))
         deposit = amounts.deposit_amount(appointment)
         if deposit is not None:
             lines.append(texts["deposit_due"].format(value=format_amount(deposit, money_currency)))
@@ -537,11 +527,7 @@ def _build_status_email(
         subject_key = "late_subject"
         last_prefix = None
         lines.append(texts["late_intro"])
-        lines.extend(
-            _detail_lines(
-                appointment, texts, lang_code=lang_code, preferred=preferred, specialist=False
-            )
-        )
+        lines.extend(_detail_lines(appointment, texts, lang_code=lang_code, specialist=False))
         lines.append(
             texts["refund_amount"].format(value=format_amount(payment.amount, payment.currency))
         )
@@ -561,7 +547,6 @@ def _build_booking_email(
     *,
     reminder: bool,
     lang_code: str,
-    preferred: str | None,
     now: dt.datetime,
 ) -> tuple[str, str]:
     """
@@ -577,7 +562,7 @@ def _build_booking_email(
     """
     texts = _BOOKING_EMAIL_TEXTS[lang_code]
     salon = appointment.salon
-    salon_name = legacy_resolve_translation(salon.name, preferred)
+    salon_name = resolve_for_salon(salon, salon, "name", lang_code)
     tz = salon.timezone
     money_currency = amounts.currency(appointment)
     paid = amounts.has_succeeded_payment(appointment)
@@ -587,7 +572,7 @@ def _build_booking_email(
     lines = [
         texts["greeting"].format(name=appointment.customer.name),
         texts["reminder_intro" if reminder else "confirmed_intro"],
-        *_detail_lines(appointment, texts, lang_code=lang_code, preferred=preferred),
+        *_detail_lines(appointment, texts, lang_code=lang_code),
     ]
     if not reminder:
         lines.append(_duration_line(appointment, texts, lang_code=lang_code))
@@ -672,9 +657,11 @@ def send_notification(
         # as a LEFT OUTER JOIN, and Postgres refuses FOR UPDATE over the
         # nullable side of an outer join. Locking only the notification row is
         # also all we want — the recipient's row is read, never mutated here.
+        # `salon` is joined for the email language (_email_language reads its
+        # main and enabled languages), so building costs no extra query.
         notification = (
             Notification.objects.select_for_update(of=("self",))
-            .select_related("customer")
+            .select_related("customer", "salon")
             .get(salon=salon, pk=notification_id)
         )
         if notification.status != NotificationStatus.PENDING:
