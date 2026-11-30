@@ -15,7 +15,7 @@ from rest_framework import serializers
 from booking.models import AppointmentStatus
 from catalog.models import Service
 from core.exceptions import DuplicateReviewError, ReviewRequiresCompletedAppointmentError
-from core.i18n import resolve_translation
+from core.serializers import resolve_for_request
 from reviews.models import REVIEW_TEXT_MAX_LENGTH, Review
 from specialists.models import Specialist
 
@@ -36,9 +36,7 @@ class ReviewServiceSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: Service) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class ReviewPublicSerializer(serializers.ModelSerializer):
@@ -83,9 +81,7 @@ class ReviewSpecialistSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: Specialist) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class ReviewCreateSerializer(serializers.ModelSerializer):

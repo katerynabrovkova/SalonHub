@@ -37,7 +37,7 @@ from django.db.models import Prefetch
 from ai_assistant.providers.base import ToolSpec
 from booking import services as booking_services
 from catalog.models import Service
-from core.i18n import SUPPORTED_LANGUAGES, resolve_translation
+from core.i18n import SUPPORTED_LANGUAGES, legacy_resolve_translation
 from core.tenancy import TenantContextMissingError, get_current_salon_id
 from payments.services import compute_deposit_breakdown
 from scheduling.services import (
@@ -126,14 +126,14 @@ def _name(value: dict[str, str], *, lang: str, name_lang: object) -> str:
     """
     A service, category or specialist name (Stage 17.8): in `name_lang`
     (the customer's language, from the model) when it is a supported code
-    and the name is filled in it; otherwise resolve_translation's chain from
+    and the name is filled in it; otherwise legacy_resolve_translation's chain from
     the site language `lang`. Bad model input falls back, never raises.
     """
     if isinstance(name_lang, str) and name_lang in SUPPORTED_LANGUAGES:
         translated = value.get(name_lang)
         if isinstance(translated, str) and translated != "":
             return translated
-    return resolve_translation(value, lang)
+    return legacy_resolve_translation(value, lang)
 
 
 def list_services(*, lang: str, name_lang: object = None) -> dict[str, Any]:
@@ -196,7 +196,7 @@ def get_specialist_info(
         {
             "id": specialist.id,
             "name": _name(specialist.name, lang=lang, name_lang=name_lang),
-            "bio": resolve_translation(specialist.bio, lang),
+            "bio": legacy_resolve_translation(specialist.bio, lang),
             "services": [
                 {"id": service.id, "name": _name(service.name, lang=lang, name_lang=name_lang)}
                 for service in specialist.services.all()
@@ -218,7 +218,7 @@ def get_salon_info(*, lang: str) -> dict[str, Any]:
     # tool always states booking's actual cutoff.
     cutoff = booking_services.REFUND_ELIGIBILITY_CUTOFF
     return {
-        "name": resolve_translation(salon.name, lang),
+        "name": legacy_resolve_translation(salon.name, lang),
         "timezone": salon.timezone,
         "currency": salon.currency,
         "deposit_percentage": str(salon.deposit_percentage),

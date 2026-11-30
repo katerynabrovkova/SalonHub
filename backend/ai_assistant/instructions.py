@@ -11,7 +11,7 @@ assistant behaviour rules recorded in § "Stage 16 planning" (including
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from core.i18n import resolve_translation
+from core.i18n import legacy_resolve_translation
 from tenants.models import Salon
 
 # Index matches dt.date.weekday(); not locale-dependent like strftime("%A").
@@ -205,7 +205,7 @@ about existing appointments still follow the Booking rule.
 
 def build_system_instructions(*, salon: Salon, now: dt.datetime, lang: str) -> str:
     today = now.astimezone(ZoneInfo(salon.timezone)).date()
-    salon_name = resolve_translation(salon.name, lang)
+    salon_name = legacy_resolve_translation(salon.name, lang)
     header = (
         f'You are the online assistant of the beauty salon "{salon_name}". You answer '
         "customers' questions about this salon and help them choose a service, a "

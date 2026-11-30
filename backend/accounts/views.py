@@ -98,7 +98,7 @@ from core.exceptions import (
     InvalidOrExpiredTokenError,
     InvalidPasswordError,
 )
-from core.i18n import resolve_translation
+from core.i18n import legacy_resolve_translation
 from core.tenancy import get_current_salon_id
 from core.urls import build_salon_frontend_url
 from tenants.models import Salon
@@ -179,7 +179,7 @@ class RegisterView(PublicEndpointMixin, APIView):
                 password=serializer.validated_data["password"],
             )
             token = generate_account_verification_token(account)
-            salon_name = resolve_translation(salon.name, "uk")
+            salon_name = legacy_resolve_translation(salon.name, "uk")
             send_verification_email.delay(account.email, token, salon.slug, salon_name)
 
         return Response(status=status.HTTP_202_ACCEPTED)
@@ -267,7 +267,7 @@ class PasswordResetRequestView(PublicEndpointMixin, APIView):
         if account is not None:
             uid = urlsafe_base64_encode(force_bytes(account.pk))
             token = default_token_generator.make_token(account)
-            salon_name = resolve_translation(salon.name, "uk")
+            salon_name = legacy_resolve_translation(salon.name, "uk")
             send_password_reset_email.delay(account.email, uid, token, salon.slug, salon_name)
 
         return Response(status=status.HTTP_202_ACCEPTED)
@@ -372,7 +372,7 @@ class ResendVerificationView(PublicEndpointMixin, APIView):
         account = Account.objects.filter(email=serializer.validated_data["email"]).first()
         if account is not None and account.email_verified_at is None:
             token = generate_account_verification_token(account)
-            salon_name = resolve_translation(salon.name, "uk")
+            salon_name = legacy_resolve_translation(salon.name, "uk")
             send_verification_email.delay(account.email, token, salon.slug, salon_name)
 
         return Response(status=status.HTTP_202_ACCEPTED)
@@ -541,7 +541,7 @@ class MeEmailChangeView(APIView):
         new_email = serializer.validated_data["new_email"]
 
         salon = get_object_or_404(Salon, pk=get_current_salon_id())
-        salon_name = resolve_translation(salon.name, "uk")
+        salon_name = legacy_resolve_translation(salon.name, "uk")
 
         if is_email_taken(account=account, email=new_email):
             send_email_change_unavailable_email.delay(new_email, salon_name)
@@ -582,7 +582,7 @@ class MePasswordChangeView(APIView):
 
         salon = get_object_or_404(Salon, pk=get_current_salon_id())
         salon_slug = salon.slug
-        salon_name = resolve_translation(salon.name, "uk")
+        salon_name = legacy_resolve_translation(salon.name, "uk")
 
         with transaction.atomic():
             locked = Account.objects.select_for_update().get(pk=account.pk)

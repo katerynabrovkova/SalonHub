@@ -31,7 +31,7 @@ from core.formatting import (
     format_full_datetime_for_salon,
     format_time_for_salon,
 )
-from core.i18n import resolve_language_code, resolve_translation
+from core.i18n import legacy_resolve_language_code, legacy_resolve_translation
 from core.tenancy import tenant_context
 from core.urls import build_salon_frontend_url
 from notifications.channels.base import NotificationChannel
@@ -95,8 +95,8 @@ def _recipient_language(notification: Notification) -> str | None:
     resolution"): ``Customer.preferred_language`` when a customer is set,
     else None. A customer-less (salon-directed) notification, or a customer
     with an empty preference, falls back to English downstream — via
-    ``resolve_language_code`` for the message template and
-    ``resolve_translation`` for ``salon.name``.
+    ``legacy_resolve_language_code`` for the message template and
+    ``legacy_resolve_translation`` for ``salon.name``.
 
     ``notification.customer`` is the canonical recipient FK (already used
     by ``_resolve_recipient``), not ``notification.appointment.customer``.
@@ -122,7 +122,7 @@ def _build_message(notification: Notification, *, now: dt.datetime) -> tuple[str
     blank email: a missing message is a bug, not a valid empty send.
     """
     preferred = _recipient_language(notification)
-    lang_code = resolve_language_code(preferred)
+    lang_code = legacy_resolve_language_code(preferred)
     # TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
     # (content)): `ka` and `ru` are supported but have no email texts yet, so
     # a language without texts renders the whole email in English, the names
@@ -365,12 +365,14 @@ def _detail_lines(
 ) -> list[str]:
     """The service, specialist and full-date lines every booking email shares."""
     lines = [
-        texts["service"].format(value=resolve_translation(appointment.service.name, preferred))
+        texts["service"].format(
+            value=legacy_resolve_translation(appointment.service.name, preferred)
+        )
     ]
     if specialist:
         lines.append(
             texts["specialist"].format(
-                value=resolve_translation(appointment.specialist.name, preferred)
+                value=legacy_resolve_translation(appointment.specialist.name, preferred)
             )
         )
     lines.append(
@@ -426,7 +428,7 @@ def _build_status_email(
     """
     texts = _BOOKING_EMAIL_TEXTS[lang_code]
     salon = appointment.salon
-    salon_name = resolve_translation(salon.name, preferred)
+    salon_name = legacy_resolve_translation(salon.name, preferred)
     tz = salon.timezone
     money_currency = amounts.currency(appointment)
     trigger = notification.trigger_type
@@ -575,7 +577,7 @@ def _build_booking_email(
     """
     texts = _BOOKING_EMAIL_TEXTS[lang_code]
     salon = appointment.salon
-    salon_name = resolve_translation(salon.name, preferred)
+    salon_name = legacy_resolve_translation(salon.name, preferred)
     tz = salon.timezone
     money_currency = amounts.currency(appointment)
     paid = amounts.has_succeeded_payment(appointment)

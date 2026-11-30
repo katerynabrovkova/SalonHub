@@ -74,3 +74,14 @@ class TenantScopedModel(models.Model):
                 name="%(app_label)s_%(class)s_id_salon_uniq",
             ),
         ]
+
+    def salon_main_language(self) -> str | None:
+        """
+        The main language of this row's own salon, the last step of the admin
+        display order (core.i18n.resolve_display_name, called from __str__ and
+        the admin name columns). None while no salon is set (an unsaved row).
+        Reads `self.salon`: the admin pages join it (changelists automatically,
+        form dropdowns in core.admin.SalonScopedAdmin), so it costs no query
+        per row there.
+        """
+        return self.salon.main_language if self.salon_id is not None else None

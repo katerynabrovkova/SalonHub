@@ -6,7 +6,7 @@ details").
 
 from rest_framework import serializers
 
-from core.i18n import resolve_translation
+from core.serializers import resolve_for_request
 from tenants.models import Salon
 
 
@@ -24,9 +24,10 @@ class SalonInfoSerializer(serializers.ModelSerializer):
     its own tool until a frontend consumer exists.
 
     `name` and each `{lang_code: string}` item of `assistant_starters`
-    resolve to a plain string for the request's ``?lang=``
-    (docs/DECISIONS.md § Stage 11.5 "API language contract"); `name` can
-    resolve to "", a starter that resolves to "" is omitted.
+    resolve to a plain string for the request's ``?lang=`` through
+    `core.serializers.resolve_for_request` (docs/DECISIONS.md § Localization
+    (content), "Read API"); `name` can resolve to "", a starter that resolves
+    to "" is omitted.
     """
 
     name = serializers.SerializerMethodField()
@@ -44,14 +45,12 @@ class SalonInfoSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def _resolved(self, value: dict[str, str]) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(value, requested_lang)
-
     def get_name(self, obj: Salon) -> str:
-        return self._resolved(obj.name)
+        return resolve_for_request(self.context, obj, "name")
 
     def get_assistant_starters(self, obj: Salon) -> list[str]:
-        resolved = (self._resolved(item) for item in obj.assistant_starters)
+        resolved = (
+            resolve_for_request(self.context, obj, "assistant_starters", item)
+            for item in obj.assistant_starters
+        )
         return [text for text in resolved if text != ""]

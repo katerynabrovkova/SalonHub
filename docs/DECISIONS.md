@@ -138,11 +138,13 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages backend (decided 30.11.2026): a not-enabled requested language
-  answered as the main language; the
-  completeness check in one shared place; the main-language fallback
-  replacing the English one, with the tests that assert the English fallback
-  rewritten to the new rule (agreed change). [Localization]
+- Languages backend (decided 30.11.2026): sub-step 3b moves notifications
+  and the assistant to the request-language rule and the main-language
+  fallback, rewrites the tests that assert the English fallback there
+  (agreed change), and deletes `legacy_resolve_translation` and
+  `legacy_resolve_language_code` from `core/i18n.py` (TEMPORARY since 3a,
+  used only by notifications, the assistant and the account emails); the
+  completeness check in one shared place (step 4). [Localization]
 - Translatable `Service.description`, existing text moved to
   `{"uk": text}`: approval needed before the model change. [Localization]
 - Languages frontend (decided 30.11.2026): next-intl 4.16.2 (exact pin);
@@ -159,7 +161,7 @@ When an item is done, delete its line here and update its topic section.
   account booking stops writing the language. The account emails
   (verification, password reset, email change, password changed) are
   hardcoded Ukrainian today, with the salon name from
-  `resolve_translation(salon.name, "uk")`. [Identity, Notifications]
+  `legacy_resolve_translation(salon.name, "uk")`. [Identity, Notifications]
 - Email texts (decided 30.11.2026): all of them, account emails included,
   as per-language Python dicts with `ka` and `ru`, plus a test that fails
   if any language is missing a key; the `ka` and `ru` formatting tables in
@@ -177,12 +179,8 @@ When an item is done, delete its line here and update its topic section.
   `useNavigatingRouter`, the browser check of the hash-token pages); 9
   switcher and remembered choice; 10 frontend formatting (prices, dates,
   plurals, the assistant's price wording). [Localization]
-- `core/i18n.py` docstrings still describe the English fallback and cite the
-  Stage 11.5 headings: rewrite them with the fallback code change, not
-  before. [Localization]
-- `docs/ARCHITECTURE.md:47-49, 466-467, 615-616 and 631` describe the
-  English fallback: update them together with the fallback code change.
-  [Localization]
+- `docs/ARCHITECTURE.md:466-467 and 633` describe the English fallback for
+  emails: update them together with the 3b code change. [Localization]
 - Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
   and "Записатися знову" buttons, the cabinet line removed, and the
   specialist label per the salon's specialist wording (decided 28.11.2026).
@@ -1861,7 +1859,12 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   with the completeness rule it should not happen in normal operation. No
   global `en` fallback and no "first filled language". The same rule applies
   to emails and the assistant. The existing tests that assert the English
-  fallback are rewritten to this rule as an agreed change.
+  fallback are rewritten to this rule as an agreed change. The warning is
+  logged only when the main language actually supplied the text (the
+  requested language was empty and the main one had text): never when the
+  field is empty in both, never when the requested language is the main
+  one. It names the salon id, model, field and both language codes, never
+  the text itself.
 - **Storage:** each translatable field is a `JSONField` dict
   `{lang: string}`, so a new language needs no new columns. The per-language
   constraints (name uniqueness in `catalog`, the `Salon.about` length check
@@ -1895,17 +1898,33 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   main language (it is a frontend display parameter, not user data); each
   field then follows the fallback rule above. Nested and non-generic
   serializers resolve too; a hand-built serializer must get
-  `context={"request": request}`.
+  `context={"request": request}`, and one built without it raises
+  `RuntimeError` instead of guessing a language.
 - **Write API:** a separate serializer that takes the full dict; unknown
   language keys are rejected with 400, never silently dropped (a silent drop
   would look like a successful save).
-- **Helpers in `core/i18n.py`:** `resolve_translation`,
-  `resolve_display_name` (adds a `"<Model> #<pk>"` fallback, used by
-  `__str__` so admin links never render empty), `resolve_language_code`,
-  `SUPPORTED_LANGUAGES` as the one source of the language list.
-  `resolve_translation` never raises for a dict (a missing, empty or
-  non-string value counts as not filled); a non-dict value is not handled
-  and fails with `AttributeError`, so fixtures must use dict-shaped names.
+- **Helpers in `core/i18n.py`** (rewritten 30.11.2026, sub-step 3a):
+  `resolve_language_code(requested, main_language, enabled_languages)` (the
+  request-language rule), `resolve_translation(value, lang, main_language,
+  source)` (the fallback per field; `source` is a `TranslationSource` of
+  salon id, model and field, for the warning), `resolve_display_name(value,
+  fallback, salon_main_language)` (the Django admin display order; the
+  salon's main language is read only when uk, ru and en are all empty), and
+  `SUPPORTED_LANGUAGES` as the one source of the language list. A missing,
+  empty or non-string value counts as not filled; a non-dict value is not
+  handled and fails with `AttributeError`, so fixtures must use dict-shaped
+  names. API read serializers never call these directly: every one goes
+  through `core.serializers.resolve_for_request(context, obj, field)`, which
+  takes the salon from `request.salon`. `TenantResolutionMiddleware` sets
+  `request.salon` to the Salon it already loaded, so resolving costs no
+  extra query. `__str__` and the admin name columns read the salon through
+  `TenantScopedModel.salon_main_language()`; admin pages join `salon`
+  (changelists through Django's automatic `select_related()` of their
+  non-null FKs, form dropdowns in `SalonScopedAdmin.formfield_for_foreignkey`)
+  so it costs no query per row, proven by `tests/test_admin_query_counts.py`.
+  `legacy_resolve_translation` and `legacy_resolve_language_code` keep the
+  old English chain for notifications, the assistant and the account emails
+  until 3b deletes them (TEMPORARY, see register).
 - **Ordering:** translatable models order by `ordering, id` or
   `created_at, id`, never by a JSON name.
 - **Email language** (account holders changed 30.11.2026): one stored
@@ -1917,6 +1936,12 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   Identity.
 - **Staff dashboard language:** each staff member chooses their own from the
   four languages, independent of the salon site's languages.
+- **Django admin display** (30.11.2026): admin is the operator's own tool, so
+  translatable names there (list columns, dropdowns, `__str__`) follow the
+  operator's languages: `uk`, then `ru`, then `en`, then the object's
+  salon's main language, then `"<Model> #<pk>"`. The order is defined once,
+  as `OPERATOR_DISPLAY_LANGUAGES` in `core/i18n.py`. Display only: it never
+  logs a warning and does not affect the API, emails or the assistant.
 - **Platform texts in translation files** (30.11.2026): Stage 18 builds the
   mechanism (library, prefix, redirects, switcher logic, formatting,
   plurals) and moves only the frontend's shared formatting helpers into

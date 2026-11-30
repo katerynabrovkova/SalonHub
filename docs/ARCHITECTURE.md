@@ -45,8 +45,8 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   (default `True`) gates tenant resolution — an inactive or unknown slug resolves the
   same way, `404` (`docs/DECISIONS.md` § "Multi-tenancy"). `name` and `about`
   (salon-profile free text, blank/optional) are translatable
-  `JSONField`s — `{lang_code: string}` dicts, `en` fallback — per § Content
-  localization.
+  `JSONField`s — `{lang_code: string}` dicts, falling back to the salon's main
+  language — per § Content localization.
 - **User** — Django auth identity, platform-wide (not salon-scoped). It
   authenticates only via the session-based Django `/admin/` (platform operators) — it
   is not the customer or salon-staff login. `email_verified_at` (nullable) has no
@@ -612,9 +612,11 @@ client); the full traceback is still logged server-side.
 
 ## Content localization
 
-Salon-authored, client-facing text is translatable. Supported languages
-are `ka`, `en`, `ru` and `uk`, with `en` as the single global fallback. Each salon stores
-its enabled languages (at least one) and a main language among them. Each translatable
+Salon-authored, client-facing text is translatable. Supported languages are `ka`, `en`,
+`ru` and `uk`; each salon stores its enabled languages (at least one) and a main language
+among them. A read in a language the salon has not enabled is answered in the main
+language, and an empty field falls back to the main language, then `""`. Django admin
+shows names in the operator's languages (`uk`, `ru`, `en`), then the main one. Each translatable
 field is a `JSONField` storing a
 `{lang_code: string}` dict rather than per-language columns or a translation table, so
 adding a language needs no new columns (only a migration for its per-language

@@ -113,7 +113,11 @@ class SalonScopedAdmin(admin.ModelAdmin):
             and issubclass(related_model, TenantScopedModel)
             and "queryset" not in kwargs
         ):
-            kwargs["queryset"] = related_model.unscoped_objects.get_queryset()  # type: ignore[attr-defined]
+            # select_related("salon"): each option is rendered with __str__,
+            # whose last display step reads the option's own salon's main
+            # language (docs/DECISIONS.md § Localization (content), "Django
+            # admin display"); joined here, it costs no query per option.
+            kwargs["queryset"] = related_model.unscoped_objects.select_related("salon")  # type: ignore[attr-defined]
             # Setting kwargs["queryset"] above isn't sufficient on its own:
             # Django's ForeignKey.formfield() unconditionally evaluates
             # `related_model._default_manager.using(...)` while building

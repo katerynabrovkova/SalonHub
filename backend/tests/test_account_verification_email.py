@@ -14,7 +14,7 @@ from django.core import mail
 from rest_framework.test import APIClient
 
 from accounts.models import Account
-from core.i18n import resolve_translation
+from core.i18n import legacy_resolve_translation
 from core.tenancy import tenant_context
 
 pytestmark = pytest.mark.django_db
@@ -59,7 +59,7 @@ def _make_account(salon, email: str = "resend-me@example.com") -> Account:
 
 
 def _salon_name(salon) -> str:
-    return resolve_translation(salon.name, "uk")
+    return legacy_resolve_translation(salon.name, "uk")
 
 
 def _token_from(body: str) -> str:

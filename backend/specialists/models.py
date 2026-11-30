@@ -7,8 +7,8 @@ from core.models import TenantScopedModel, TimeStamped
 
 class Specialist(TenantScopedModel, TimeStamped):
     # Translatable: {lang_code: string}. Empty dict is the "no translations
-    # yet" state (docs/DECISIONS.md § Stage 11.5). Resolution + English
-    # fallback is a serializer concern (sub-step 2), not done here.
+    # yet" state. Resolution for the API is a serializer concern
+    # (core.serializers.resolve_for_request), not done here.
     name = models.JSONField(default=dict)
     bio = models.JSONField(default=dict, blank=True)
     # Employment status only: True = currently employed, False = no longer
@@ -30,7 +30,11 @@ class Specialist(TenantScopedModel, TimeStamped):
         ordering = ["created_at", "id"]
 
     def __str__(self) -> str:
-        return resolve_display_name(self.name, f"Specialist #{self.pk}")
+        # Operator display order (docs/DECISIONS.md § Localization (content),
+        # "Django admin display").
+        return resolve_display_name(
+            self.name, f"Specialist #{self.pk}", salon_main_language=self.salon_main_language
+        )
 
 
 class SpecialistService(TenantScopedModel, TimeStamped):

@@ -16,7 +16,7 @@ from catalog.models import Service
 from core.tenancy import tenant_context
 from reviews.models import Review
 from specialists.models import Specialist
-from tests.conftest import make_appointment
+from tests.conftest import enable_uk, make_appointment
 
 pytestmark = pytest.mark.django_db
 
@@ -323,6 +323,7 @@ def _make_specialist(salon, *, name, bio=None):
 
 
 def test_specialist_name_and_bio_resolve_to_requested_language(client, salon):
+    enable_uk(salon)
     sp = _make_specialist(
         salon,
         name={"en": "Jane", "uk": "Джейн"},
@@ -339,7 +340,7 @@ def test_specialist_name_and_bio_resolve_to_requested_language(client, salon):
     assert en.data["bio"] == "Nail artist"
 
 
-def test_specialist_name_falls_back_to_english_without_lang_param(client, salon):
+def test_specialist_name_falls_back_to_main_language_without_lang_param(client, salon):
     sp = _make_specialist(salon, name={"en": "Jane", "uk": "Джейн"})
 
     response = client.get(_specialist_detail_url(salon, sp))
@@ -348,6 +349,7 @@ def test_specialist_name_falls_back_to_english_without_lang_param(client, salon)
 
 
 def test_specialist_list_resolves_name_per_lang(client, salon):
+    enable_uk(salon)
     _make_specialist(salon, name={"en": "Jane", "uk": "Джейн"})
 
     response = client.get(_specialist_list_url(salon) + "?lang=uk")
@@ -631,6 +633,7 @@ def test_specialist_detail_includes_services_detail(client, salon, service_categ
 
 
 def test_services_detail_resolves_name_per_lang(client, salon, service_category, specialist):
+    enable_uk(salon)
     with tenant_context(salon.id):
         service_a = Service.objects.create(
             salon=salon,

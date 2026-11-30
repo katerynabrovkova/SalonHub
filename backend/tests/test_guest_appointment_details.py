@@ -31,7 +31,7 @@ from catalog.models import Service, ServiceCategory
 from core.tenancy import tenant_context
 from payments.models import Payment, PaymentStatus
 from specialists.models import Specialist
-from tests.conftest import make_appointment
+from tests.conftest import enable_uk, make_appointment
 
 pytestmark = pytest.mark.django_db
 
@@ -180,12 +180,15 @@ def test_detail_returns_exactly_the_old_fields_plus_the_new_ones(
 # --- 2. Names per ?lang= ----------------------------------------------------------
 
 
-def test_specialist_and_service_names_resolve_per_lang_with_english_fallback(
+def test_specialist_and_service_names_resolve_per_lang_with_main_language_fallback(
     monkeypatch, client, salon, customer, specialist, service
 ):
-    """The specialist has a Ukrainian name, the service only an English one,
-    so one request proves both the requested language and the fallback."""
+    """The specialist has a Ukrainian name, the service only one in the main
+    language (English), so one request proves both the requested language
+    and the main-language fallback. `uk` is enabled: a language the salon
+    has not enabled is answered as the main language."""
     _freeze_now(monkeypatch)
+    enable_uk(salon)
     with tenant_context(salon.id):
         Specialist.objects.filter(pk=specialist.pk).update(name={"en": "Jane", "uk": "Яна"})
     appointment = _appointment(salon, customer, specialist, service)

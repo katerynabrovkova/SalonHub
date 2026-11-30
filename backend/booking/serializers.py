@@ -11,7 +11,8 @@ from booking.models import (
     AppointmentSource,
 )
 from catalog.models import Service
-from core.i18n import SUPPORTED_LANGUAGES, resolve_translation
+from core.i18n import SUPPORTED_LANGUAGES
+from core.serializers import resolve_for_request
 from scheduling.serializers import _OffsetRequiredDateTimeField
 from specialists.models import Specialist
 
@@ -74,9 +75,7 @@ class AppointmentSpecialistSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: Specialist) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class AppointmentServiceSerializer(serializers.ModelSerializer):
@@ -91,9 +90,7 @@ class AppointmentServiceSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: Service) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class _AppointmentCustomerViewBase(serializers.ModelSerializer):

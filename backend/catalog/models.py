@@ -40,9 +40,9 @@ def _name_uniq_per_language(prefix: str) -> list[models.UniqueConstraint]:
 
 class ServiceCategory(TenantScopedModel, TimeStamped):
     # Translatable: {lang_code: string}, e.g. {"en": "Nails", "uk": "Нігті"}.
-    # Empty dict is the "no translations yet" state (docs/DECISIONS.md
-    # § Stage 11.5). Resolution + English fallback is a serializer concern
-    # (sub-step 2), not done here.
+    # Empty dict is the "no translations yet" state. Resolution for the API is
+    # a serializer concern (core.serializers.resolve_for_request), not done
+    # here.
     name = models.JSONField(default=dict)
     ordering = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
@@ -64,7 +64,11 @@ class ServiceCategory(TenantScopedModel, TimeStamped):
         ordering = ["ordering", "id"]
 
     def __str__(self) -> str:
-        return resolve_display_name(self.name, f"ServiceCategory #{self.pk}")
+        # Operator display order (docs/DECISIONS.md § Localization (content),
+        # "Django admin display").
+        return resolve_display_name(
+            self.name, f"ServiceCategory #{self.pk}", salon_main_language=self.salon_main_language
+        )
 
 
 class Service(TenantScopedModel, TimeStamped):
@@ -92,4 +96,6 @@ class Service(TenantScopedModel, TimeStamped):
         ordering = ["ordering", "id"]
 
     def __str__(self) -> str:
-        return resolve_display_name(self.name, f"Service #{self.pk}")
+        return resolve_display_name(
+            self.name, f"Service #{self.pk}", salon_main_language=self.salon_main_language
+        )

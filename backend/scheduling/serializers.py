@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from catalog.models import Service
-from core.i18n import resolve_translation
+from core.serializers import resolve_for_request
 from specialists.models import Specialist
 
 
@@ -105,10 +105,9 @@ class SpecialistAtTimeSerializer(serializers.ModelSerializer):
 
     `name`/`bio` are translatable JSONFields (Stage 11.5): resolved to a
     plain string for the request's ``?lang=`` via
-    `core.i18n.resolve_translation`, mirroring
-    `specialists.serializers.SpecialistReadSerializer._resolved`. The view
-    must build this serializer with ``context={"request": request}`` for the
-    ``?lang=`` lookup to work.
+    `core.serializers.resolve_for_request`, like every API read. The view
+    must build this serializer with ``context={"request": request}``;
+    without it, resolve_for_request raises RuntimeError.
     """
 
     name = serializers.SerializerMethodField()
@@ -118,13 +117,8 @@ class SpecialistAtTimeSerializer(serializers.ModelSerializer):
         model = Specialist
         fields = ["photo", "name", "bio"]
 
-    def _resolved(self, value: dict[str, str]) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(value, requested_lang)
-
     def get_name(self, obj: Specialist) -> str:
-        return self._resolved(obj.name)
+        return resolve_for_request(self.context, obj, "name")
 
     def get_bio(self, obj: Specialist) -> str:
-        return self._resolved(obj.bio)
+        return resolve_for_request(self.context, obj, "bio")

@@ -69,7 +69,7 @@ from ai_assistant.throttles import (
     AssistantSessionThrottle,
 )
 from core.exceptions import AssistantBusyError, AssistantDailyLimitError
-from core.i18n import resolve_language_code
+from core.i18n import legacy_resolve_language_code
 from core.tenancy import get_current_salon_id, tenant_context
 from tenants.models import Salon
 
@@ -198,7 +198,7 @@ class AssistantMessageCreateView(PublicEndpointMixin, APIView):
             salon_id=salon.id,
             session_id=session_id,
             user_text=serializer.validated_data["message"],
-            lang=resolve_language_code(request.query_params.get("lang")),
+            lang=legacy_resolve_language_code(request.query_params.get("lang")),
             provider=get_assistant_provider(),
             # The same IP the salon + IP throttle keys on (DRF's get_ident()).
             safety_identifier=compute_safety_identifier(

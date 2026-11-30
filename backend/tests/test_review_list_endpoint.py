@@ -41,7 +41,7 @@ from catalog.models import Service, ServiceCategory
 from core.tenancy import tenant_context
 from reviews.models import Review
 from specialists.models import Specialist
-from tests.conftest import make_appointment
+from tests.conftest import enable_uk, make_appointment
 
 pytestmark = pytest.mark.django_db
 
@@ -307,6 +307,7 @@ def _bilingual_specialist(salon):
 
 
 def test_specialist_name_resolves_to_requested_language(client, salon, customer, service):
+    enable_uk(salon)
     sp = _bilingual_specialist(salon)
     _make_review(salon=salon, specialist=sp, customer=customer, service=service)
 
@@ -316,7 +317,7 @@ def test_specialist_name_resolves_to_requested_language(client, salon, customer,
     assert response.data[0]["specialist"]["name"] == "Джейн"
 
 
-def test_specialist_name_falls_back_to_english_when_lang_absent_or_unsupported(
+def test_specialist_name_falls_back_to_main_language_when_lang_absent_or_unsupported(
     client, salon, customer, service
 ):
     sp = _bilingual_specialist(salon)
@@ -364,6 +365,7 @@ def test_review_includes_service_field(client, salon, specialist, customer, serv
 
 
 def test_service_name_respects_lang_param(client, salon, specialist, customer, service_category):
+    enable_uk(salon)
     svc = _bilingual_service(salon, service_category)
     _make_review(salon=salon, specialist=specialist, customer=customer, service=svc)
 

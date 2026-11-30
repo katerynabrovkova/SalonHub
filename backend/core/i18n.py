@@ -1,32 +1,132 @@
 """
-Read-side language resolution for translatable JSONField values
-(docs/DECISIONS.md § "API language contract" and § "Full fallback chain",
-Stage 11.5).
+Language resolution for translatable JSONField values (docs/DECISIONS.md §
+Localization (content)): one implementation of each rule, so no serializer,
+admin class or model re-derives it, and SUPPORTED_LANGUAGES as the one list
+of the languages that exist (also the write-side key allowlist).
 
-One reusable implementation of the fallback rule so no serializer
-re-derives it, and one list — SUPPORTED_LANGUAGES — as the single source of
-truth for which languages exist (reused by the write-side key allowlist,
-docs/DECISIONS.md § "Write-side language key validation").
+- resolve_language_code: the request-language rule. A requested language
+  the salon has enabled is used; anything else (not enabled, unsupported,
+  empty, missing) is answered as the salon's main language.
+- resolve_translation: the fallback per field for API reads. The resolved
+  language, then the salon's main language (logging a warning), then "".
+  No English step and no "first filled language".
+- resolve_display_name: Django admin and __str__, the operator's own view.
+  The operator languages (OPERATOR_DISPLAY_LANGUAGES), then the object's
+  salon's main language, then a "<Model> #<pk>" fallback. Never logs.
+
+API serializers do not call these directly: they go through
+core.serializers.resolve_for_request, which takes the salon from the request.
+
+A "filled" value is a non-empty string; a missing key, "" or a non-string
+value counts as not filled. A non-dict value is not handled (it fails with
+AttributeError), so fixtures must use dict-shaped values.
 """
 
-# English first: it is the global fallback (docs/DECISIONS.md § "Languages
-# and fallback"). Nothing here assumes exactly two entries.
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
+
+# Order matters only to the legacy chain below; nothing here assumes a fixed
+# number of languages.
 SUPPORTED_LANGUAGES: list[str] = ["en", "uk", "ka", "ru"]
 
+# Django admin is the operator's own tool, so its display of translatable
+# names follows the operator's languages, in this order, before the object's
+# salon's main language (docs/DECISIONS.md § Localization (content), "Django
+# admin display").
+OPERATOR_DISPLAY_LANGUAGES: tuple[str, ...] = ("uk", "ru", "en")
 
-def resolve_translation(value: dict[str, str], requested_lang: str | None) -> str:
+
+@dataclass(frozen=True)
+class TranslationSource:
+    """Where a resolved value comes from, for the fallback warning: never the
+    text itself."""
+
+    salon_id: int
+    model: str
+    field: str
+
+
+def _filled(value: dict[str, str], lang: str) -> str | None:
+    text = value.get(lang)
+    return text if isinstance(text, str) and text != "" else None
+
+
+def resolve_language_code(
+    requested: str | None, *, main_language: str, enabled_languages: Sequence[str]
+) -> str:
+    """The language to answer a request in: ``requested`` when the salon has
+    enabled it, else ``main_language``. Enabled codes are always supported
+    (the salon_enabled_languages_supported constraint)."""
+    if requested is not None and requested in enabled_languages:
+        return requested
+    return main_language
+
+
+def resolve_translation(
+    value: dict[str, str], lang: str, *, main_language: str, source: TranslationSource
+) -> str:
     """
-    Resolve a ``{lang_code: string}`` dict to a single display string.
+    ``value`` in ``lang``; else in ``main_language``; else "".
 
-    Order (docs/DECISIONS.md § "Full fallback chain"):
-      1. the requested language, if supported and populated;
-      2. else English, if populated;
-      3. else the first populated value among SUPPORTED_LANGUAGES, in order;
-      4. else "".
+    The main-language step is a safety net (with the completeness check it
+    should not happen in normal operation), so it logs a warning, but only
+    when it actually supplied the text: never when ``lang`` is the main
+    language, never when the main language is empty too. The warning names
+    the salon, model, field and both languages, never the text.
+    """
+    text = _filled(value, lang)
+    if text is not None:
+        return text
+    if lang == main_language:
+        return ""
+    text = _filled(value, main_language)
+    if text is None:
+        return ""
+    logger.warning(
+        "translation fell back to the main language: salon_id=%s model=%s field=%s "
+        "requested=%s main=%s",
+        source.salon_id,
+        source.model,
+        source.field,
+        lang,
+        main_language,
+    )
+    return text
 
-    ``requested_lang`` being None, "", or an unsupported code all mean "no
-    valid request" and fall through identically from step 2. No input shape
-    raises — a missing or empty key is simply "not populated".
+
+def resolve_display_name(
+    value: dict[str, str], fallback: str, *, salon_main_language: Callable[[], str | None]
+) -> str:
+    """
+    A translatable name for Django admin and __str__: the first filled of
+    OPERATOR_DISPLAY_LANGUAGES, then the salon's main language, then
+    ``fallback`` (e.g. ``"Specialist #7"``, so an admin link or dropdown entry
+    is never empty). ``salon_main_language`` is called only when every
+    operator language is empty, so __str__ reads ``obj.salon`` only then; it
+    returns None for an object with no salon yet. Display only: never logs.
+    """
+    for lang in OPERATOR_DISPLAY_LANGUAGES:
+        text = _filled(value, lang)
+        if text is not None:
+            return text
+    main_language = salon_main_language()
+    if main_language is not None:
+        text = _filled(value, main_language)
+        if text is not None:
+            return text
+    return fallback
+
+
+def legacy_resolve_translation(value: dict[str, str], requested_lang: str | None) -> str:
+    """
+    TEMPORARY until Stage 18 sub-step 3b (docs/DECISIONS.md § Localization
+    (content)): the pre-3a English chain, kept unchanged for the callers 3b
+    moves to the main-language rule (notifications, the assistant, the
+    account emails). Requested language, then English, then the first
+    filled language in SUPPORTED_LANGUAGES order, then "". 3b deletes it.
     """
     candidates: list[str] = []
     if requested_lang is not None and requested_lang in SUPPORTED_LANGUAGES:
@@ -37,44 +137,17 @@ def resolve_translation(value: dict[str, str], requested_lang: str | None) -> st
 
     for lang in candidates:
         resolved = value.get(lang)
-        # A missing or empty key is simply "not populated"; a non-string
-        # value in a malformed dict is ignored rather than raising.
         if isinstance(resolved, str) and resolved != "":
             return resolved
 
     return ""
 
 
-def resolve_language_code(requested_lang: str | None) -> str:
+def legacy_resolve_language_code(requested_lang: str | None) -> str:
     """
-    Resolve a plain language *preference* to a supported language *code*
-    (docs/DECISIONS.md § "Notification message builder: language
-    resolution").
-
-    Unlike ``resolve_translation``, which resolves a ``{lang: string}``
-    dict to a display string, this picks the code itself — needed to
-    select which ``(subject, body)`` tuple to use from a per-language
-    message-template mapping.
-
-    ``requested_lang`` being None, ``""``, or an unsupported code all mean
-    "no valid request" → English. No "first non-empty among remaining
-    languages" fallthrough: a caller selecting by code is expected to have
-    every supported language populated.
+    TEMPORARY until Stage 18 sub-step 3b, like legacy_resolve_translation:
+    a supported requested code unchanged, anything else English.
     """
     if requested_lang is not None and requested_lang in SUPPORTED_LANGUAGES:
         return requested_lang
     return "en"
-
-
-def resolve_display_name(value: dict[str, str], fallback: str) -> str:
-    """
-    Resolve a translatable name for a staff/admin context (no ``?lang=``
-    equivalent — docs/DECISIONS.md § "Admin display of translatable
-    fields") to a non-empty display string.
-
-    Same fallback chain as ``resolve_translation(value, None)``, but a
-    row whose every language key is empty or absent yields ``fallback``
-    (e.g. ``"Specialist #7"``) instead of ``""`` — an empty admin
-    changelist link / FK dropdown entry would make the row unfindable.
-    """
-    return resolve_translation(value, None) or fallback

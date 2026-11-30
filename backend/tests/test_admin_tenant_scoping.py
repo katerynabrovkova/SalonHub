@@ -7,6 +7,7 @@ than just reading correctly.
 
 import datetime as dt
 import json
+import logging
 
 import pytest
 from django.contrib import admin
@@ -39,11 +40,13 @@ def test_admin_changelist_reaches_across_tenants(client, superuser, salon, other
 
     assert response.status_code == 200
     # cross-tenant reach: both salons' rows render
-    assert b"Salon A Category" in response.content
+    assert "Категорія А".encode() in response.content
     assert b"Salon B Category" in response.content
-    # the `name` column resolves to a plain string (no `?lang=` -> English),
-    # not the raw {lang: value} dict — the unrequested language must not leak
-    assert "Категорія А".encode() not in response.content
+    # the `name` column resolves to a plain string in the operator's order
+    # (uk, ru, en, then the salon's main language: docs/DECISIONS.md §
+    # Localization (content), "Django admin display"), not the raw
+    # {lang: value} dict — the other language must not leak
+    assert b"Salon A Category" not in response.content
 
 
 def test_service_changelist_name_column_resolves_not_raw_dict(
@@ -63,8 +66,8 @@ def test_service_changelist_name_column_resolves_not_raw_dict(
     response = client.get("/admin/catalog/service/")
 
     assert response.status_code == 200
-    assert b"Manicure" in response.content
-    assert "Манікюр".encode() not in response.content
+    assert "Манікюр".encode() in response.content
+    assert b"Manicure" not in response.content
 
 
 def test_specialist_changelist_name_column_resolves_not_raw_dict(client, superuser, salon):
@@ -75,8 +78,8 @@ def test_specialist_changelist_name_column_resolves_not_raw_dict(client, superus
     response = client.get("/admin/specialists/specialist/")
 
     assert response.status_code == 200
-    assert b"Jane" in response.content
-    assert "Джейн".encode() not in response.content
+    assert "Джейн".encode() in response.content
+    assert b"Jane" not in response.content
 
 
 def test_salon_changelist_name_column_resolves_not_raw_dict(client, superuser, salon):
@@ -87,8 +90,8 @@ def test_salon_changelist_name_column_resolves_not_raw_dict(client, superuser, s
     response = client.get("/admin/tenants/salon/")
 
     assert response.status_code == 200
-    assert b"Bella Demo Salon" in response.content
-    assert "Белла Демо Салон".encode() not in response.content
+    assert "Белла Демо Салон".encode() in response.content
+    assert b"Bella Demo Salon" not in response.content
 
 
 def test_salon_str_resolves_populated_translatable_name(db):
@@ -291,3 +294,89 @@ def test_user_admin_pages_render_with_no_username_field_anywhere(client, superus
     assert change.status_code == 200
     assert b"username" not in changelist.content.lower()
     assert b"username" not in change.content.lower()
+
+
+# --- Stage 18 sub-step 3a: admin display in the operator's languages -----------
+# docs/DECISIONS.md § Localization (content), "Django admin display": uk, ru,
+# en, then the object's own salon's main language, then "<Model> #<pk>".
+# Display only, never a warning.
+
+ALL_FOUR = {"en": "E", "ru": "R", "uk": "U", "ka": "K"}
+
+
+def _ka_salon(slug: str = "ka-salon") -> Salon:
+    return Salon.objects.create(
+        name={"ka": "KA Salon"},
+        slug=slug,
+        currency="GEL",
+        contact_email=f"owner@{slug}.example",
+        main_language="ka",
+        enabled_languages=["ka"],
+    )
+
+
+def _object_named(kind: str, salon: Salon, name: dict[str, str]):
+    if kind == "salon":
+        salon.name = name
+        salon.save(update_fields=["name"])
+        return salon
+    with tenant_context(salon.id):
+        category = ServiceCategory.objects.create(
+            salon=salon, name=name if kind == "category" else {"ka": "Category"}
+        )
+        if kind == "category":
+            return category
+        if kind == "service":
+            return Service.objects.create(
+                salon=salon,
+                category=category,
+                name=name,
+                duration_minutes=30,
+                price="100.00",
+            )
+        return Specialist.objects.create(salon=salon, name=name)
+
+
+@pytest.mark.parametrize("kind", ["salon", "category", "service", "specialist"])
+def test_str_follows_the_operator_languages_before_the_main_language(kind):
+    obj = _object_named(kind, _ka_salon(), ALL_FOUR)
+
+    assert str(obj) == "U"
+
+
+def test_str_of_an_object_without_a_salon_uses_the_fallback():
+    # Unsaved, no salon: no main language to try, so a name only in a
+    # non-operator language gives the fallback, never raises.
+    assert str(Service(name={"ka": "K"})) == "Service #None"
+
+
+def test_changelist_rows_use_each_objects_own_salons_main_language(client, superuser, salon):
+    ka_salon = _ka_salon()
+    with tenant_context(salon.id):
+        Specialist.objects.create(salon=salon, name={"en": "Eng A", "ru": "Рус А"})
+    with tenant_context(ka_salon.id):
+        Specialist.objects.create(salon=ka_salon, name={"ka": "ქართ B"})
+
+    client.force_login(superuser)
+    response = client.get("/admin/specialists/specialist/")
+
+    assert response.status_code == 200
+    # ru before en for the first row; the second has no uk/ru/en, so its own
+    # salon's main language (ka) is used.
+    assert "Рус А".encode() in response.content
+    assert b"Eng A" not in response.content
+    assert "ქართ B".encode() in response.content
+
+
+def test_admin_display_never_logs_a_warning(client, superuser, caplog):
+    ka_salon = _ka_salon()
+    with tenant_context(ka_salon.id):
+        Specialist.objects.create(salon=ka_salon, name={"ka": "ქართ"})
+        Specialist.objects.create(salon=ka_salon, name={})
+
+    client.force_login(superuser)
+    with caplog.at_level(logging.WARNING, logger="core.i18n"):
+        response = client.get("/admin/specialists/specialist/")
+
+    assert response.status_code == 200
+    assert [r for r in caplog.records if r.name == "core.i18n"] == []

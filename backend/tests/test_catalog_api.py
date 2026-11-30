@@ -12,6 +12,7 @@ from catalog.serializers import ServiceCategoryMiniSerializer, ServiceCategoryWr
 from core.exceptions import exception_handler
 from core.tenancy import tenant_context
 from specialists.serializers import ServiceMiniSerializer
+from tests.conftest import enable_uk, serializer_context
 
 pytestmark = pytest.mark.django_db
 
@@ -237,6 +238,7 @@ def test_unique_violation_is_translated_to_a_structured_400_not_a_500():
 
 
 def test_category_name_resolves_to_requested_language(client, salon, admin_account):
+    enable_uk(salon)
     with tenant_context(salon.id):
         category = ServiceCategory.objects.create(
             salon=salon, name={"en": "Haircut", "uk": "Стрижка"}
@@ -250,7 +252,7 @@ def test_category_name_resolves_to_requested_language(client, salon, admin_accou
     assert en.data["name"] == "Haircut"
 
 
-def test_category_name_falls_back_to_english_without_lang_param(client, salon):
+def test_category_name_falls_back_to_main_language_without_lang_param(client, salon):
     with tenant_context(salon.id):
         category = ServiceCategory.objects.create(
             salon=salon, name={"en": "Haircut", "uk": "Стрижка"}
@@ -261,17 +263,20 @@ def test_category_name_falls_back_to_english_without_lang_param(client, salon):
     assert response.data["name"] == "Haircut"
 
 
-def test_category_name_falls_back_to_other_language_when_english_empty(client, salon):
+def test_category_name_has_no_other_language_fallback(client, salon):
     with tenant_context(salon.id):
         category = ServiceCategory.objects.create(salon=salon, name={"uk": "Стрижка"})
 
-    # requested "en" is absent, so it falls through to the only populated key
+    # Requested "en" is the main language and is empty: the result is "",
+    # never another filled language (docs/DECISIONS.md § Localization
+    # (content), "Fallback per field").
     response = client.get(_category_detail_url(salon, category) + "?lang=en")
     assert response.status_code == 200
-    assert response.data["name"] == "Стрижка"
+    assert response.data["name"] == ""
 
 
 def test_category_list_resolves_name_per_lang(client, salon):
+    enable_uk(salon)
     with tenant_context(salon.id):
         ServiceCategory.objects.create(salon=salon, name={"en": "Haircut", "uk": "Стрижка"})
 
@@ -349,6 +354,7 @@ def _make_category(salon, name):
 
 
 def test_service_name_resolves_to_requested_language(client, salon):
+    enable_uk(salon)
     category = _make_category(salon, {"en": "Hair"})
     svc = _make_service(salon, category, {"en": "Haircut", "uk": "Стрижка"})
 
@@ -358,7 +364,7 @@ def test_service_name_resolves_to_requested_language(client, salon):
     assert client.get(_service_detail_url(salon, svc) + "?lang=en").data["name"] == "Haircut"
 
 
-def test_service_name_falls_back_to_english_without_lang_param(client, salon):
+def test_service_name_falls_back_to_main_language_without_lang_param(client, salon):
     category = _make_category(salon, {"en": "Hair"})
     svc = _make_service(salon, category, {"en": "Haircut", "uk": "Стрижка"})
 
@@ -368,6 +374,7 @@ def test_service_name_falls_back_to_english_without_lang_param(client, salon):
 
 
 def test_service_list_resolves_name_per_lang(client, salon):
+    enable_uk(salon)
     category = _make_category(salon, {"en": "Hair"})
     _make_service(salon, category, {"en": "Haircut", "uk": "Стрижка"})
 
@@ -377,6 +384,7 @@ def test_service_list_resolves_name_per_lang(client, salon):
 
 
 def test_service_detail_nested_category_name_resolves_per_lang(client, salon):
+    enable_uk(salon)
     category = _make_category(salon, {"en": "Hair", "uk": "Волосся"})
     svc = _make_service(salon, category, {"en": "Haircut", "uk": "Стрижка"})
 
@@ -388,6 +396,7 @@ def test_service_detail_nested_category_name_resolves_per_lang(client, salon):
 
 
 def test_service_list_nested_category_name_resolves_per_lang(client, salon):
+    enable_uk(salon)
     category = _make_category(salon, {"en": "Hair", "uk": "Волосся"})
     _make_service(salon, category, {"en": "Haircut", "uk": "Стрижка"})
 
@@ -664,7 +673,7 @@ def test_service_mini_serializer_excludes_new_fields(salon, service_category):
         service.description = "A relaxing full-body massage."
         service.save(update_fields=["description"])
 
-        data = ServiceMiniSerializer(service).data
+        data = ServiceMiniSerializer(service, context=serializer_context(salon)).data
 
     assert set(data.keys()) == {"id", "name"}
 
@@ -674,6 +683,8 @@ def test_service_category_mini_serializer_excludes_new_fields(salon, service_cat
         service_category.photo = "https://example.com/photos/category.jpg"
         service_category.save(update_fields=["photo"])
 
-        data = ServiceCategoryMiniSerializer(service_category).data
+        data = ServiceCategoryMiniSerializer(
+            service_category, context=serializer_context(salon)
+        ).data
 
     assert set(data.keys()) == {"id", "name"}

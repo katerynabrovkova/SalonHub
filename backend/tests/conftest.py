@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 import pytest
 from django.core.cache import cache
 from django.utils import timezone
+from rest_framework.request import Request
+from rest_framework.test import APIRequestFactory
 
 from accounts.models import Account, AccountRole, Customer, User
 from ai_assistant import session_store
@@ -236,6 +238,29 @@ def make_appointment(
             hold_expires_at=hold_expires_at,
             status=status,
         )
+
+
+def enable_uk(salon: Salon) -> None:
+    """A `?lang=uk` read needs `uk` enabled: a language the salon has not
+    enabled is answered as the main language (docs/DECISIONS.md §
+    Localization (content), "Request language"). The shared `salon`
+    fixture is `en` / `[en]`; this keeps `en` as the main language."""
+    salon.enabled_languages = ["en", "uk"]
+    salon.save(update_fields=["enabled_languages"])
+
+
+def serializer_context(salon: Salon, lang: str | None = None) -> dict[str, Request]:
+    """
+    A serializer context for building a read serializer by hand: a DRF
+    Request carrying `request.salon`, as TenantResolutionMiddleware sets it
+    for /api/v1/salons/<slug>/... requests, and `?lang=` when given. The
+    translated fields resolve with that salon's languages
+    (docs/DECISIONS.md § Localization (content), "Read API").
+    """
+    query = "" if lang is None else f"?lang={lang}"
+    django_request = APIRequestFactory().get(f"/api/v1/salons/{salon.slug}/{query}")
+    django_request.salon = salon  # type: ignore[attr-defined]
+    return {"request": Request(django_request)}
 
 
 def make_active_faq_items(salon: Salon, count: int = FAQ_ITEMS_MAX_ACTIVE) -> list[FAQItem]:

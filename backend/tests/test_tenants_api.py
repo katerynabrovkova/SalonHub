@@ -7,6 +7,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from tenants.models import Salon
+from tests.conftest import enable_uk
 
 pytestmark = pytest.mark.django_db
 
@@ -108,6 +109,7 @@ def test_get_salon_info_does_not_expose_contacts(client, salon):
 
 
 def test_get_salon_info_resolves_starters_for_requested_lang(client, salon):
+    enable_uk(salon)
     salon.assistant_starters = [
         {"en": "Book a manicure", "uk": "Записатися на манікюр"},
         {"en": "What are your prices?", "uk": "Які у вас ціни?"},
@@ -124,6 +126,8 @@ def test_get_salon_info_resolves_starters_for_requested_lang(client, salon):
 
 
 def test_get_salon_info_starters_fall_back_and_drop_empty_items(client, salon):
+    # `uk` enabled, so the first item falls back to the main language (en).
+    enable_uk(salon)
     salon.assistant_starters = [
         {"en": "Book a manicure"},
         {"en": "", "uk": ""},
@@ -174,6 +178,7 @@ def test_get_salon_info_returns_each_salons_own_assistant_settings(client, salon
 
 
 def test_get_salon_info_resolves_name_for_requested_lang(client, salon):
+    enable_uk(salon)
     salon.name = {"en": "Bella", "uk": "Белла"}
     salon.save(update_fields=["name"])
 
@@ -183,7 +188,8 @@ def test_get_salon_info_resolves_name_for_requested_lang(client, salon):
     assert response.json().get("name") == "Белла"
 
 
-def test_get_salon_info_name_falls_back_to_english(client, salon):
+def test_get_salon_info_name_falls_back_to_main_language(client, salon):
+    enable_uk(salon)
     salon.name = {"en": "Bella"}
     salon.save(update_fields=["name"])
 
@@ -193,14 +199,17 @@ def test_get_salon_info_name_falls_back_to_english(client, salon):
     assert response.json().get("name") == "Bella"
 
 
-def test_get_salon_info_uk_only_name_is_returned_without_lang(client, salon):
+def test_get_salon_info_name_not_in_the_main_language_is_empty_without_lang(client, salon):
+    # Main language `en`, name only in `uk`: no "first filled language"
+    # step any more (docs/DECISIONS.md § Localization (content), "Fallback
+    # per field").
     salon.name = {"uk": "Белла"}
     salon.save(update_fields=["name"])
 
     response = client.get(_salon_detail_url(salon))
 
     assert response.status_code == 200
-    assert response.json().get("name") == "Белла"
+    assert response.json().get("name") == ""
 
 
 # --- languages: raw codes, each salon's own, never resolved by ?lang= -------

@@ -24,7 +24,7 @@ from django.utils import timezone
 from ai_assistant.providers.base import ToolSpec
 from ai_assistant.tools import ANY_SPECIALIST, NOT_FOUND, _current_salon
 from catalog.models import Service
-from core.i18n import resolve_translation
+from core.i18n import legacy_resolve_translation
 from payments.services import compute_deposit_breakdown
 from scheduling.services import is_start_offered
 from specialists.models import Specialist
@@ -171,7 +171,7 @@ def handle_propose_booking(
     card = {
         "service": {
             "id": service.id,
-            "name": resolve_translation(service.name, lang),
+            "name": legacy_resolve_translation(service.name, lang),
             "duration_minutes": service.duration_minutes,
         },
         "specialist": (
@@ -179,7 +179,7 @@ def handle_propose_booking(
             if specialist is None
             else {
                 "id": specialist.id,
-                "name": resolve_translation(specialist.name, lang),
+                "name": legacy_resolve_translation(specialist.name, lang),
                 "average_rating": specialist.average_rating,  # type: ignore[attr-defined]
                 "review_count": specialist.review_count,  # type: ignore[attr-defined]
             }

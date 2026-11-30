@@ -32,6 +32,24 @@ def test_binds_salon_id_for_a_matching_active_slug(salon) -> None:
 
 
 @pytest.mark.django_db
+def test_sets_request_salon_to_the_resolved_salon(salon, other_salon) -> None:
+    """The translated read serializers take the salon's languages from
+    `request.salon` (docs/DECISIONS.md § Localization (content), "Helpers"),
+    the Salon the middleware already loaded: no extra query."""
+    captured: dict = {}
+
+    def get_response(request: HttpRequest) -> HttpResponse:
+        captured["salon"] = getattr(request, "salon", None)
+        return HttpResponse()
+
+    middleware = TenantResolutionMiddleware(get_response)
+    middleware(factory.get(f"/api/v1/salons/{other_salon.slug}/services/"))
+
+    assert captured["salon"] == other_salon
+    assert captured["salon"].main_language == other_salon.main_language
+
+
+@pytest.mark.django_db
 def test_clears_salon_id_after_the_response() -> None:
     salon = Salon.objects.create(
         name={"en": "Clears Salon"},

@@ -204,12 +204,14 @@ class Salon(TimeStamped):
         ]
 
     def __str__(self) -> str:
-        # `name` is a {lang: str} dict (Stage 11.5). Resolve like an API read
-        # with no `?lang=` — English, then any populated language — with an
-        # identifying fallback so a fully-untranslated row is still findable
-        # in admin (docs/DECISIONS.md § "Admin display of translatable
-        # fields"; § "Notification message builder: language resolution").
-        return resolve_display_name(self.name, f"Salon #{self.pk}")
+        # `name` is a {lang: str} dict. Operator display order: uk, ru, en,
+        # then this salon's own main language, with an identifying fallback
+        # so a fully-untranslated row is still findable in admin
+        # (docs/DECISIONS.md § Localization (content), "Django admin
+        # display").
+        return resolve_display_name(
+            self.name, f"Salon #{self.pk}", salon_main_language=lambda: self.main_language
+        )
 
     def clean(self) -> None:
         # Run by full_clean() (the admin form); the only writer of

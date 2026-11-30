@@ -10,7 +10,8 @@ from typing import Any
 from rest_framework import serializers
 
 from catalog.models import Service, ServiceCategory
-from core.i18n import SUPPORTED_LANGUAGES, resolve_translation
+from core.i18n import SUPPORTED_LANGUAGES
+from core.serializers import resolve_for_request
 
 
 class ServiceCategoryWriteSerializer(serializers.ModelSerializer):
@@ -96,9 +97,7 @@ class ServiceCategoryReadSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: ServiceCategory) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class ServiceCategoryMiniSerializer(serializers.ModelSerializer):
@@ -118,9 +117,7 @@ class ServiceCategoryMiniSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: ServiceCategory) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class ServiceWriteSerializer(serializers.ModelSerializer):
@@ -226,6 +223,4 @@ class ServiceReadSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: Service) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")

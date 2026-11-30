@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from catalog.models import Service, ServiceCategory
 from core.admin import SalonScopedAdmin
-from core.i18n import resolve_translation
+from core.i18n import resolve_display_name
 
 
 @admin.register(ServiceCategory)
@@ -11,10 +11,11 @@ class ServiceCategoryAdmin(SalonScopedAdmin):
 
     @admin.display(description="name")
     def resolved_name(self, obj: ServiceCategory) -> str:
-        # No `?lang=` equivalent in admin — resolve like an API read with no
-        # lang (docs/DECISIONS.md § "Admin display of translatable fields").
+        # The operator display order: uk, ru, en, then the row's own salon's
+        # main language; "" when all are empty (docs/DECISIONS.md §
+        # Localization (content), "Django admin display").
         # No admin_order_field: a {lang: string} dict is not an ORDER BY key.
-        return resolve_translation(obj.name, None)
+        return resolve_display_name(obj.name, "", salon_main_language=obj.salon_main_language)
 
 
 @admin.register(Service)
@@ -30,4 +31,4 @@ class ServiceAdmin(SalonScopedAdmin):
 
     @admin.display(description="name")
     def resolved_name(self, obj: Service) -> str:
-        return resolve_translation(obj.name, None)
+        return resolve_display_name(obj.name, "", salon_main_language=obj.salon_main_language)

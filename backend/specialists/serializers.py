@@ -20,7 +20,8 @@ from typing import Any
 from rest_framework import serializers
 
 from catalog.models import Service
-from core.i18n import SUPPORTED_LANGUAGES, resolve_translation
+from core.i18n import SUPPORTED_LANGUAGES
+from core.serializers import resolve_for_request
 from specialists.models import Specialist
 
 
@@ -121,9 +122,9 @@ class ServiceMiniSerializer(serializers.ModelSerializer):
     """
     Nested read-only summary of a Service on a Specialist's `services` list
     (docs/DECISIONS.md § Stage 13 amendment "/specialists page: serializer
-    and card scope"). `name` resolves per the request's ``?lang=`` the same
-    way SpecialistReadSerializer._resolved / catalog's
-    ServiceCategoryMiniSerializer do — a nested serializer inherits
+    and card scope"). `name` resolves per the request's ``?lang=`` through
+    core.serializers.resolve_for_request, like every API read — a nested
+    serializer inherits
     `self.context` from its parent when instantiated the normal declarative
     way, so the request reaches this `get_name` too.
     """
@@ -136,9 +137,7 @@ class ServiceMiniSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: Service) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class ServiceWithPricingSerializer(serializers.ModelSerializer):
@@ -165,9 +164,7 @@ class ServiceWithPricingSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_name(self, obj: Service) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(obj.name, requested_lang)
+        return resolve_for_request(self.context, obj, "name")
 
 
 class SpecialistReadSerializer(serializers.ModelSerializer):
@@ -209,16 +206,11 @@ class SpecialistReadSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def _resolved(self, value: dict[str, str]) -> str:
-        request = self.context.get("request")
-        requested_lang = request.query_params.get("lang") if request is not None else None
-        return resolve_translation(value, requested_lang)
-
     def get_name(self, obj: Specialist) -> str:
-        return self._resolved(obj.name)
+        return resolve_for_request(self.context, obj, "name")
 
     def get_bio(self, obj: Specialist) -> str:
-        return self._resolved(obj.bio)
+        return resolve_for_request(self.context, obj, "bio")
 
 
 class SpecialistDetailReadSerializer(SpecialistReadSerializer):

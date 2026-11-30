@@ -50,5 +50,9 @@ class TenantResolutionMiddleware:
         if salon is None:
             return HttpResponseNotFound()
 
+        # The resolved salon for the translated read serializers
+        # (core.serializers.resolve_for_request): its main and enabled
+        # languages, with no second query.
+        request.salon = salon  # type: ignore[attr-defined]
         with tenant_context(salon.id):
             return self.get_response(request)
