@@ -364,8 +364,8 @@ def test_guest_booking_with_uk_gets_a_ukrainian_booking_created_email(
 def test_guest_booking_with_ka_or_ru_stores_it_and_sends_the_email(
     client, bookable, salon, specialist, service, django_capture_on_commit_callbacks, lang
 ):
-    """`ka` and `ru` are accepted and stored. Until Stage 18 step 7 they have
-    no email texts, so the booking email goes out in English (TEMPORARY,
+    """`ka` and `ru` are accepted and stored. Until the translation step at the
+    end of Stage 20 they have no email texts, so the booking email goes out in English (TEMPORARY,
     docs/DECISIONS.md § Localization (content)) instead of failing. `lang` is
     enabled, so the email language resolves to it and reaches the guard."""
     salon.enabled_languages = ["en", lang]

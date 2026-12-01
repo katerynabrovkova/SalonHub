@@ -8,9 +8,9 @@ dates").
   enabled it, otherwise the salon's main language.
 - The texts, dates and names all use that one resolved language; a name
   empty in it falls back to the main language with a warning.
-- Until step 7, a resolved language with no email texts (ka, ru) is sent in
-  English; the names are then resolved for English, falling back to the main
-  language like any field.
+- Until the translation step at the end of Stage 20, a resolved language
+  with no email texts (ka, ru) is sent in English; the names are then
+  resolved for English, falling back to the main language like any field.
 - Stage 18 sub-step 6: for an account holder the stored language is
   `Account.language` (the Account in the notification's salon linked to the
   Customer), never `Customer.preferred_language`; for a guest it is
@@ -175,7 +175,8 @@ def test_a_name_empty_in_the_email_language_falls_back_to_main_with_a_warning(ca
 
 
 def test_a_ka_main_salon_with_english_names_sends_an_english_email():
-    """No `ka` email texts until step 7: the temporary guard sends English,
+    """No `ka` email texts until the translation step at the end of Stage 20:
+    the temporary guard sends English,
     and the names are resolved for English too."""
     salon = _salon(main="ka", enabled=["ka"], name={"ka": "ბელა", "en": "Bella"})
 

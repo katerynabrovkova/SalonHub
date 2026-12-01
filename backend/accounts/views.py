@@ -104,10 +104,11 @@ from core.tenancy import get_current_salon_id
 from core.urls import build_salon_frontend_url
 from tenants.models import Salon
 
-# The account emails are Ukrainian text until Stage 18 step 7 (their texts in
-# every language, chosen by Account.language), so the salon name in them is
-# resolved for `uk`, falling back to the salon's main language
-# (docs/DECISIONS.md § Localization (content), "Fallback per field").
+# The account emails are Ukrainian text until the translation step at the end
+# of Stage 20 (their texts in every language, chosen by Account.language), so
+# the salon name in them is resolved for `uk`, falling back to the salon's
+# main language (docs/DECISIONS.md § Localization (content), "Fallback per
+# field").
 _ACCOUNT_EMAIL_LANGUAGE = "uk"
 
 

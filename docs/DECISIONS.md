@@ -59,8 +59,7 @@ current stage.
     moved into translation files; price, date and plural formatting per
     language; backend: `ka` and `ru`, per-salon enabled languages and main
     language, the completeness check, main-language fallback, translatable
-    `Service.description`, the account holder's language, all email texts
-    as per-language Python dicts.
+    `Service.description`, the account holder's language.
 19. Salon content backend: safe photo upload pipeline and file storage;
     category and specialist photos, cover, logo, gallery of works with
     optional category/specialist tags; per-salon look settings fields; salon
@@ -71,7 +70,9 @@ current stage.
     assistant widget; per-salon look settings applied everywhere; page-level
     items deferred to the design pass; every page on translation files, a
     test against Cyrillic outside them, and as the last step of the stage,
-    once the texts are final, AI-drafted `en`, `ka`, `ru` translations.
+    once the texts are final, AI-drafted `en`, `ka`, `ru` translations,
+    the email texts included (all of them as per-language Python dicts,
+    `ka`/`ru` formatting tables, removing the temporary English guard).
 21. Owner dashboard, pilot minimum: staff login and dashboard shell, per-user
     dashboard language, appointments list, in-app notifications, time blocks
     with note, customer CSV export.
@@ -144,35 +145,32 @@ When an item is done, delete its line here and update its topic section.
   formatted in the page language; the shared formatting helpers in
   translation files (today there is no mechanism and all interface text is
   hardcoded Ukrainian). [Localization, Frontend: site language]
-- Account emails in the account language (decided 30.11.2026, with step
-  7's texts): verification, password reset, email change and password
-  changed are hardcoded Ukrainian today, with the salon name resolved for
-  `uk` with the main-language fallback; booking emails and reminders
-  already use `Account.language`. [Identity, Notifications]
-- Email texts (decided 30.11.2026): all of them, account emails included,
-  as per-language Python dicts with `ka` and `ru`, plus a test that fails
-  if any language is missing a key; the `ka` and `ru` formatting tables in
-  `core/formatting.py`. Then remove the temporary English guard for a
-  language without texts or tables (step 7, not before). [Notifications,
-  Localization]
 - Languages sub-step order (decided 30.11.2026), each its own RED/GREEN
   cycle; steps 2 and 5 need approval before the model change: 1 salon
   language fields and migration; 2 `ka`/`ru` with the new constraints; 3
   the main-language fallback and request-language rule (may split into 3a
   helpers, API and admin, 3b notifications and assistant); 4 the
   completeness check; 5 `Service.description` to JSON; 6 the account
-  holder's language; 7 backend email texts; 8 next-intl foundation
-  (`proxy.ts`, `[locale]`, redirects, a spike on `x-salon-slug` and
-  `useNavigatingRouter`, the browser check of the hash-token pages); 9
-  switcher and remembered choice; 10 frontend formatting (prices, dates,
-  plurals, the assistant's price wording). [Localization]
+  holder's language; 8 next-intl foundation (`proxy.ts`, `[locale]`,
+  redirects, a spike on `x-salon-slug` and `useNavigatingRouter`, the
+  browser check of the hash-token pages); 9 switcher and remembered choice;
+  10 formatting: dates and plurals in the frontend, and prices by one rule
+  (a Python helper for emails and the assistant, the frontend `formatPrice`
+  following the same rule, kept in step by the same set of test cases in
+  both test suites; how they are shared is decided in step 10's plan).
+  Step 7 (backend email texts) is not part of Stage 18 (decided
+  01.12.2026): the email texts will still change (the decided button and
+  text changes, HTML emails) and translations are done once, when the texts
+  are final, so it moved to the translation step at the end of Stage 20;
+  steps 8, 9 and 10 keep their numbers. [Localization]
 - Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
   and "Записатися знову" buttons, the cabinet line removed, and the
   specialist label per the salon's specialist wording (decided 28.11.2026).
   [Notifications]
 - `formatPrice` gives ISO codes for USD/EUR but "₴" for UAH and always ",00"
   for whole amounts; booking emails and the assistant write "109 UAH". All
-  three move to the price format decided on 30.11.2026. [Localization]
+  three move to the price format decided on 30.11.2026 in step 10, by one
+  rule (see the sub-step order above). [Localization]
 - Rename `middleware.ts` to the Next 16 proxy convention (the language prefix
   rework rewrites it anyway). [Frontend]
 
@@ -230,6 +228,17 @@ When an item is done, delete its line here and update its topic section.
   end of the stage a test fails if Cyrillic appears in frontend source
   outside translation files; then the `en`, `ka`, `ru` translations are
   AI-drafted from the final texts (decided 30.11.2026). [Localization]
+- Email texts in that same translation step (moved from Stage 18 step 7,
+  decided 01.12.2026): the account emails (verification, password reset,
+  email change, password changed) as per-language dicts chosen by
+  `Account.language`; `ka` and `ru` texts for every email; the `ka` and `ru`
+  formatting tables in `core/formatting.py`; a test that fails if any
+  language is missing a key, for every email dict and formatting table;
+  then removing the temporary English guard. Until then the account emails
+  stay Ukrainian (salon name resolved for `uk` with the main-language
+  fallback) and `Account.language` is stored but not used for them; booking
+  emails and reminders already use it. [Notifications, Localization,
+  Identity]
 - Salon home page (today "Сторінка салону в розробці."). [Frontend]
 - Site navigation: nothing links to `/specialists` or `/services`. [Frontend]
 - Per-salon look settings applied on every page of the pilot template.
@@ -1812,7 +1821,7 @@ functions touch the ORM and need tenant context.
   `build_salon_frontend_url`, which gives the salon's subdomain. Their texts
   are hardcoded Ukrainian and the salon name in them is resolved with
   `resolve_translation(salon.name, "uk")`, not the account holder's language
-  (see register, Stage 18).
+  (see register, Stage 20).
 
 ---
 
@@ -1925,16 +1934,17 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   models and needs a migration; a test running `makemigrations --check`
   fails until it exists. Rejected: a column per language, a translation
   table.
-- **Temporary English guard for emails and dates** (30.11.2026, until Stage
-  18 step 7): `ka` and `ru` are supported languages but have no email texts
+- **Temporary English guard for emails and dates** (30.11.2026, until the
+  translation step at the end of Stage 20, moved there from Stage 18 step 7
+  on 01.12.2026): `ka` and `ru` are supported languages but have no email texts
   or formatting tables yet, so an email or date in a language without them
   is rendered in English instead of failing the send: English texts and
   dates, and names in English where the salon has them, otherwise the
   main-language fallback like any field (with its warning; for a `ka`-main
-  salon with only Georgian names, English text with Georgian names). Step 7
-  adds the `ka` and `ru` texts and tables, its missing-key test
-  then guarantees every supported language is complete, and step 7 removes
-  the guard. Step 3 must not remove it early.
+  salon with only Georgian names, English text with Georgian names). That
+  translation step adds the `ka` and `ru` texts and tables, its missing-key
+  test then guarantees every supported language is complete, and it removes
+  the guard; nothing before it may remove the guard.
 - **Translatable:** `ServiceCategory.name`, `Service.name`, `Salon.name`,
   `Salon.about` (max 2000 per language, DB `CheckConstraint`; an absent key
   passes), `Salon.assistant_starters` (a list of dicts), `Specialist.name`,

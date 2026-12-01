@@ -125,11 +125,12 @@ def _email_language(notification: Notification) -> str:
     holder (the Account of this salon linked to the Customer) and
     ``Customer.preferred_language`` for a guest (_stored_language).
 
-    TEMPORARY until Stage 18 step 7 (§ Localization (content), "Temporary
-    English guard for emails and dates"): a resolved language with no email
-    texts yet (`ka`, `ru`) becomes English, instead of failing the send with
-    KeyError. The names are then resolved for English too, falling back to
-    the main language like any field. Step 7 adds the texts and removes it.
+    TEMPORARY until the translation step at the end of Stage 20 (§
+    Localization (content), "Temporary English guard for emails and dates"):
+    a resolved language with no email texts yet (`ka`, `ru`) becomes
+    English, instead of failing the send with KeyError. The names are then
+    resolved for English too, falling back to the main language like any
+    field. That step adds the texts and removes it.
 
     ``notification.customer`` is the canonical recipient FK (already used
     by ``_resolve_recipient``), not ``notification.appointment.customer``.

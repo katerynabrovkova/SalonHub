@@ -91,9 +91,10 @@ def test_none_and_unsupported_lang_fall_back_to_english():
     assert english == "Sat, 26 Sep 2026, 14:00"
 
 
-# TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
-# (content)): a supported language with no formatting tables yet renders in
-# English. Step 7 adds the ka and ru tables and rewrites this test.
+# TEMPORARY until the translation step at the end of Stage 20
+# (docs/DECISIONS.md § Localization (content)): a supported language with no
+# formatting tables yet renders in English. That step adds the ka and ru
+# tables and rewrites this test.
 @pytest.mark.parametrize("lang", ["ka", "ru"])
 def test_languages_without_tables_render_english(lang):
     assert format_datetime_for_salon(WHEN, "Europe/Kyiv", lang=lang) == format_datetime_for_salon(

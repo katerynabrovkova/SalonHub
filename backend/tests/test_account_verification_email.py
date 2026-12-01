@@ -108,10 +108,10 @@ def test_registration_email_is_ukrainian_with_the_salon_name_and_the_link_in_the
 
 
 def test_registration_email_salon_name_falls_back_to_the_salons_main_language(client) -> None:
-    """The account emails are Ukrainian text until step 7, so the salon name
-    is resolved for `uk`; with no `uk` name it falls back to the salon's main
-    language, never to English (docs/DECISIONS.md § Localization (content),
-    "Fallback per field")."""
+    """The account emails are Ukrainian text until the translation step at the
+    end of Stage 20, so the salon name is resolved for `uk`; with no `uk` name
+    it falls back to the salon's main language, never to English
+    (docs/DECISIONS.md § Localization (content), "Fallback per field")."""
     ka_salon = Salon.objects.create(
         name={"ka": "ბელა", "en": "Bella"},
         slug="ka-salon",
@@ -136,7 +136,8 @@ def test_registration_email_salon_name_falls_back_to_the_salons_main_language(cl
 
 def test_registration_email_salon_name_is_the_uk_name_not_the_main_language_one(client) -> None:
     """The salon name is resolved for `uk` (the language of the account email
-    texts until step 7), not for the main language: a salon with a `uk` name
+    texts until the translation step at the end of Stage 20), not for the
+    main language: a salon with a `uk` name
     and main language `en` shows the `uk` name."""
     uk_named_salon = Salon.objects.create(
         name={"uk": "Белла", "en": "Bella"},

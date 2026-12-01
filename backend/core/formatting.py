@@ -6,10 +6,11 @@ booking/services.py) only ever produces machine formats (isoformat(),
 .date()). English by default; Ukrainian tables added in Stage 11.5,
 selected via the ``lang`` argument.
 
-TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
-(content)): `ka` and `ru` are supported languages but have no tables yet, so
-any language without a table renders in English (``_table_lang``). Step 7
-adds their tables and removes this guard.
+TEMPORARY until the translation step at the end of Stage 20
+(docs/DECISIONS.md § Localization (content)): `ka` and `ru` are supported
+languages but have no tables yet, so any language without a table renders
+in English (``_table_lang``). That step adds their tables and removes this
+guard.
 """
 
 import datetime as dt
@@ -113,8 +114,8 @@ def format_datetime_for_salon(
 
     ``lang`` selects the weekday/month table: "uk" renders Ukrainian
     abbreviations ("Сб, 26 вер. 2026, 14:00"); None, "en", or any code with
-    no table (an unsupported one, or `ka`/`ru` until Stage 18 step 7) all
-    render English. The component order is identical across languages
+    no table (an unsupported one, or `ka`/`ru` until the translation step at
+    the end of Stage 20) all render English. The component order is identical across languages
     (docs/DECISIONS.md § "Date formatting in localized emails").
 
     Deliberately does not use strftime's %a/%b: those pull weekday/month
@@ -134,8 +135,8 @@ def format_datetime_for_salon(
 def _table_lang(lang: str | None) -> str:
     # Keyed by the tables, not by SUPPORTED_LANGUAGES: a supported language
     # with no table yet renders in English instead of raising KeyError.
-    # TEMPORARY until Stage 18 step 7 adds the ka and ru tables (module
-    # docstring). Every table has the same keys.
+    # TEMPORARY until the translation step at the end of Stage 20 adds the
+    # ka and ru tables (module docstring). Every table has the same keys.
     return lang if lang is not None and lang in _MONTHS_FULL else "en"
 
 

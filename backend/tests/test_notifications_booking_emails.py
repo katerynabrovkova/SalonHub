@@ -619,14 +619,15 @@ def test_without_a_succeeded_payment_the_money_lines_and_deadline_are_omitted(
 def test_email_for_a_language_without_texts_is_sent_in_english(
     salon, specialist, service, trigger, lang
 ):
-    """TEMPORARY until Stage 18 step 7 (docs/DECISIONS.md § Localization
-    (content)): a supported language with no email texts yet renders the
-    whole email in English, the names included, instead of failing the send.
+    """TEMPORARY until the translation step at the end of Stage 20
+    (docs/DECISIONS.md § Localization (content)): a supported language with
+    no email texts yet renders the whole email in English, the names
+    included, instead of failing the send.
     The salon, service and specialist have names in `lang`, so a build that
     picked the English texts but resolved the names in `lang` fails too.
     Covers the three builders: the status email (BOOKING_CREATED), the
     booking email (BOOKING_CONFIRMED) and the static texts (REVIEW_REQUEST).
-    Step 7 adds the ka and ru texts and rewrites this test. `lang` is
+    That step adds the ka and ru texts and rewrites this test. `lang` is
     enabled, so the email language really resolves to it and reaches the
     guard (a language the salon has not enabled would resolve to the main
     language before the guard)."""
