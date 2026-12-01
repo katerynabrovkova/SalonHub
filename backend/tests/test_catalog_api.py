@@ -332,10 +332,12 @@ def test_create_category_with_partial_dict_and_no_collision_succeeds(client, sal
         ServiceCategory.objects.create(salon=salon, name={"en": "Haircut", "uk": "Стрижка"})
 
     client.force_authenticate(user=admin_account)
-    response = client.post(_category_list_url(salon), {"name": {"uk": "Манікюр"}}, format="json")
+    # Partial: no "uk" key, which the en-only salon doesn't need (the
+    # completeness rule asks only for the main and enabled languages).
+    response = client.post(_category_list_url(salon), {"name": {"en": "Manicure"}}, format="json")
 
     assert response.status_code == 201
-    assert response.data["name"] == {"uk": "Манікюр"}
+    assert response.data["name"] == {"en": "Manicure"}
 
 
 # --- Stage 11.5: Service translatable name + nested category read/write ----
@@ -470,7 +472,8 @@ def test_create_service_with_partial_dict_and_no_collision_succeeds(
         _service_list_url(salon),
         {
             "category_id": service_category.id,
-            "name": {"uk": "Манікюр"},
+            # Partial: no "uk" key, as in the ServiceCategory case.
+            "name": {"en": "Manicure"},
             "duration_minutes": 30,
             "price": "100.00",
         },
@@ -479,7 +482,7 @@ def test_create_service_with_partial_dict_and_no_collision_succeeds(
 
     # POST echoes the write serializer -> raw dict, like the ServiceCategory case.
     assert response.status_code == 201
-    assert response.data["name"] == {"uk": "Манікюр"}
+    assert response.data["name"] == {"en": "Manicure"}
 
 
 # --- cross-salon FK / server-assigned salon ---------------------------------

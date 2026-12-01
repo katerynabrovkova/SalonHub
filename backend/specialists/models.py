@@ -1,8 +1,12 @@
+from typing import ClassVar
+
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from catalog.models import Service
 from core.i18n import resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
+from core.translation_completeness import check_tenant_object
 
 
 class Specialist(TenantScopedModel, TimeStamped):
@@ -22,6 +26,9 @@ class Specialist(TenantScopedModel, TimeStamped):
         Service, through="SpecialistService", related_name="specialists"
     )
 
+    # The completeness check's field list (core.translation_completeness).
+    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "bio")
+
     class Meta(TenantScopedModel.Meta):
         abstract = False
         # `name` is a JSON dict now, not a scalar — it can't be a meaningful
@@ -35,6 +42,15 @@ class Specialist(TenantScopedModel, TimeStamped):
         return resolve_display_name(
             self.name, f"Specialist #{self.pk}", salon_main_language=self.salon_main_language
         )
+
+    def clean(self) -> None:
+        # Shape and completeness of `name` and `bio` against this row's
+        # salon (docs/DECISIONS.md § Localization (content), "Completeness
+        # rule").
+        super().clean()
+        errors = check_tenant_object(self)
+        if errors:
+            raise ValidationError(errors)
 
 
 class SpecialistService(TenantScopedModel, TimeStamped):

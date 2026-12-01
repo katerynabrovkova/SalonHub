@@ -10,9 +10,10 @@ Read/write split (docs/DECISIONS.md § Stage 11.5 "Read/write serializer split
 for catalog and specialists"): `SpecialistReadSerializer` resolves the
 translatable `name`/`bio` to a plain string for the request's ``?lang=``;
 `SpecialistWriteSerializer` takes/echoes the full ``{lang_code: string}`` dict
-and validates its keys against `core.i18n.SUPPORTED_LANGUAGES`. Unlike
+and validates its shape and completeness through
+`core.serializers.validate_translatable`. Unlike
 catalog, `Specialist` has no ``(salon, name)`` uniqueness constraint, so there
-is no per-language uniqueness check here — only the key allowlist.
+is no per-language uniqueness check here.
 """
 
 from typing import Any
@@ -20,21 +21,8 @@ from typing import Any
 from rest_framework import serializers
 
 from catalog.models import Service
-from core.i18n import SUPPORTED_LANGUAGES
-from core.serializers import resolve_for_request
+from core.serializers import resolve_for_request, validate_translatable
 from specialists.models import Specialist
-
-
-def _reject_unsupported_language_keys(value: dict[str, str]) -> dict[str, str]:
-    """Every key must be a supported language code — an unsupported key is
-    rejected, never silently dropped (this is a write path; a dropped key
-    would look like a successful save). Same rule and generic phrasing as
-    catalog's write serializers (docs/DECISIONS.md § Stage 11.5 "Write-side
-    language key validation")."""
-    for lang in value:
-        if lang not in SUPPORTED_LANGUAGES:
-            raise serializers.ValidationError(f"Unsupported language code: {lang!r}")
-    return value
 
 
 class SpecialistWriteSerializer(serializers.ModelSerializer):
@@ -95,11 +83,13 @@ class SpecialistWriteSerializer(serializers.ModelSerializer):
         # test_attaching_a_service_from_the_same_salon_succeeds failing red.
         self.fields["services"].child_relation.queryset = Service.objects.all()
 
+    # Shape and completeness, the same helper as catalog's write serializers
+    # (docs/DECISIONS.md § Localization (content), "Completeness rule").
     def validate_name(self, value: dict[str, str]) -> dict[str, str]:
-        return _reject_unsupported_language_keys(value)
+        return validate_translatable(self.context, value)
 
     def validate_bio(self, value: dict[str, str]) -> dict[str, str]:
-        return _reject_unsupported_language_keys(value)
+        return validate_translatable(self.context, value)
 
     def create(self, validated_data: dict[str, Any]) -> Specialist:
         services = validated_data.pop("services", [])

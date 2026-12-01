@@ -1,9 +1,13 @@
+from typing import ClassVar
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Func, TextField, Value
 from django.db.models.fields.json import KeyTextTransform
 
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
+from core.translation_completeness import check_tenant_object
 
 
 class NullIf(Func):
@@ -48,6 +52,9 @@ class ServiceCategory(TenantScopedModel, TimeStamped):
     is_active = models.BooleanField(default=True)
     photo = models.CharField(max_length=1024, null=True, blank=True)
 
+    # The completeness check's field list (core.translation_completeness).
+    translatable_fields: ClassVar[tuple[str, ...]] = ("name",)
+
     class Meta(TenantScopedModel.Meta):
         abstract = False
         constraints = [
@@ -70,6 +77,15 @@ class ServiceCategory(TenantScopedModel, TimeStamped):
             self.name, f"ServiceCategory #{self.pk}", salon_main_language=self.salon_main_language
         )
 
+    def clean(self) -> None:
+        # Shape and completeness of the translatable fields against this
+        # row's salon (docs/DECISIONS.md § Localization (content),
+        # "Completeness rule").
+        super().clean()
+        errors = check_tenant_object(self)
+        if errors:
+            raise ValidationError(errors)
+
 
 class Service(TenantScopedModel, TimeStamped):
     """
@@ -87,6 +103,9 @@ class Service(TenantScopedModel, TimeStamped):
     is_active = models.BooleanField(default=True)
     description = models.CharField(max_length=600, null=True, blank=True)
 
+    # The completeness check's field list (core.translation_completeness).
+    translatable_fields: ClassVar[tuple[str, ...]] = ("name",)
+
     class Meta(TenantScopedModel.Meta):
         abstract = False
         constraints = [
@@ -99,3 +118,10 @@ class Service(TenantScopedModel, TimeStamped):
         return resolve_display_name(
             self.name, f"Service #{self.pk}", salon_main_language=self.salon_main_language
         )
+
+    def clean(self) -> None:
+        # See ServiceCategory.clean().
+        super().clean()
+        errors = check_tenant_object(self)
+        if errors:
+            raise ValidationError(errors)

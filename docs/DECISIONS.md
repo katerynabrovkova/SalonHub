@@ -138,8 +138,6 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages backend (decided 30.11.2026): the completeness check in one
-  shared place (step 4). [Localization]
 - Translatable `Service.description`, existing text moved to
   `{"uk": text}`: approval needed before the model change. [Localization]
 - Languages frontend (decided 30.11.2026): next-intl 4.16.2 (exact pin);
@@ -203,9 +201,11 @@ When an item is done, delete its line here and update its topic section.
   map location, translated "how to find us" hint; translated specialist
   role. [Salon, Salon look]
 - Salon import management command, including the look settings and the PNG
-  logo. Its completeness check for enabled languages also covers assistant
-  starters (no starter saved until it is filled in for every site language).
-  [Salon onboarding, Salon look, Localization]
+  logo. It runs the shared completeness check
+  (`core/translation_completeness.py`) on everything it writes, assistant
+  starters included: a starter with text in any language is saved only with
+  text in the main and every enabled language. [Salon onboarding, Salon
+  look, Localization]
 - The salon import requires the main and enabled languages explicitly in the
   data file and never relies on the model default (decided 30.11.2026).
   [Salon onboarding, Localization]
@@ -1845,13 +1845,37 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   Both fields are in the public salon-info read (`GET salons/<slug>/`) as
   raw codes, never resolved by `?lang=`: that is the request the frontend
   proxy makes per page view.
-- **Completeness rule** (30.11.2026): every translatable field that has text
-  in the main language must have text in every enabled language (salon name,
-  `about`, home page headline, category and service names, service
-  descriptions, specialist names and bios, assistant starters). Checked when
-  a language is enabled and on every save afterwards, in one shared place
-  used by the import command (Stage 19), Django admin and the future owner
-  dashboard. The import rejects a file that breaks it.
+- **Completeness rule** (30.11.2026, widened 01.12.2026): a translatable
+  field that has text in any language must have text in the main language
+  and in every enabled language (salon name, `about`, home page headline,
+  category and service names, service descriptions, specialist names and
+  bios, each assistant starter). Its shape is checked too: a dict of
+  `SUPPORTED_LANGUAGES` codes to strings (each starter is such a dict, under
+  the starters' own validator). Checked when a language is enabled and on
+  every save afterwards, in one shared place used by Django admin, the staff
+  write API, the import command (Stage 19) and the future owner dashboard.
+  The import rejects a file that breaks it.
+- **How the completeness rule is enforced** (agreed 01.12.2026): in
+  validation, not in `save()` or the database (a rule across tables has no
+  CHECK; a `save()` hook would break the seed and plain ORM writes). The
+  rule and the shape check are `missing_languages` and
+  `translation_shape_error` in `core/i18n.py`; `core/translation_completeness.py`
+  applies them: `object_errors` (one object's own fields) and
+  `salon_row_errors` (every row of the salon, inactive rows included, since
+  their names still show in appointment history and emails; never another
+  salon's rows). Each model lists its fields in `translatable_fields` /
+  `translatable_list_fields`; a test fails while any `JSONField` in the
+  project is neither declared nor in its exempt set (empty today), so step 5
+  and Stage 19 only add the field name. `ServiceCategory`, `Service` and
+  `Specialist` check themselves in `clean()` against their salon's saved
+  languages; `Salon.clean()` checks its own fields and every row on every
+  validation, with the proposed languages. Django admin shows each gap or
+  shape error on its field; the rows' gaps on the Salon form go under
+  `enabled_languages`, one line per row and field, at most 20 then "…and N
+  more.". The staff write serializers use
+  `core.serializers.validate_translatable` (field-level 400, the generic
+  `invalid` code). A row is completed before its language is enabled, so the
+  two checks never deadlock.
 - **Request language** (30.11.2026): a requested language the salon has not
   enabled is answered as if the main language was requested. The backend
   enforces this, not only the frontend.
@@ -1905,8 +1929,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   `context={"request": request}`, and one built without it raises
   `RuntimeError` instead of guessing a language.
 - **Write API:** a separate serializer that takes the full dict; unknown
-  language keys are rejected with 400, never silently dropped (a silent drop
-  would look like a successful save).
+  language keys and non-string values are rejected with 400, never silently
+  dropped (a silent drop would look like a successful save), and the
+  completeness rule applies (01.12.2026).
 - **Helpers in `core/i18n.py`** (rewritten 30.11.2026, sub-step 3a):
   `resolve_language_code(requested, main_language, enabled_languages)` (the
   request-language rule), `resolve_translation(value, lang, main_language,
@@ -2687,7 +2712,8 @@ money is a string with the salon currency.
 ### Demo salon (`bella-demo`)
 
 - `seed_bella_demo` creates or updates demo categories, services,
-  specialists, hours, FAQ, contacts and reviews; it never deletes, and every
+  specialists, hours, FAQ, contacts, reviews and the salon name's `uk` text
+  (merged in, other languages kept); it never deletes, and every
   run overwrites seeded fields (the tables in `tenants/demo/bella_demo.py`
   are the source of truth). `reset_bella_demo --yes` deletes the salon's
   bookings, payments, tokens, notifications, reviews, customers and client

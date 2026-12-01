@@ -10,8 +10,7 @@ from typing import Any
 from rest_framework import serializers
 
 from catalog.models import Service, ServiceCategory
-from core.i18n import SUPPORTED_LANGUAGES
-from core.serializers import resolve_for_request
+from core.serializers import resolve_for_request, validate_translatable
 
 
 class ServiceCategoryWriteSerializer(serializers.ModelSerializer):
@@ -41,10 +40,10 @@ class ServiceCategoryWriteSerializer(serializers.ModelSerializer):
         """
         Two checks, both serializer-level (docs/DECISIONS.md § Stage 11.5):
 
-        1. Every key is a supported language code. An unsupported key is
-           rejected, never silently dropped — this is a write path and a
-           dropped key would look like a successful save (§ "Write-side
-           language key validation").
+        1. core.serializers.validate_translatable: the shape (every key a
+           supported language code, rejected and never silently dropped,
+           every value a string) and the completeness rule against the
+           request's salon (docs/DECISIONS.md § Localization (content)).
         2. Per-language ``(salon, name)`` uniqueness: for each populated key,
            another category in this salon must not already use that exact
            string under that same key. The message is deliberately generic —
@@ -58,9 +57,7 @@ class ServiceCategoryWriteSerializer(serializers.ModelSerializer):
         the real guarantee, and core.exceptions.exception_handler turns a
         concurrent violation into the same 400 shape.
         """
-        for lang in value:
-            if lang not in SUPPORTED_LANGUAGES:
-                raise serializers.ValidationError(f"Unsupported language code: {lang!r}")
+        value = validate_translatable(self.context, value)
 
         queryset = ServiceCategory.objects.all()
         if self.instance is not None:
@@ -173,14 +170,12 @@ class ServiceWriteSerializer(serializers.ModelSerializer):
         self.fields["category_id"].queryset = ServiceCategory.objects.all()
 
     def validate_name(self, value: dict[str, str]) -> dict[str, str]:
-        """Mirrors ServiceCategoryWriteSerializer.validate_name exactly: every
-        key must be a supported language code (rejected, not dropped), and
+        """Mirrors ServiceCategoryWriteSerializer.validate_name exactly: shape
+        and completeness (core.serializers.validate_translatable), then
         per-language ``(salon, name)`` uniqueness against the tenant-scoped
         manager. The message is deliberately generic — it does not name the
         colliding language (docs/DECISIONS.md § Stage 11.5)."""
-        for lang in value:
-            if lang not in SUPPORTED_LANGUAGES:
-                raise serializers.ValidationError(f"Unsupported language code: {lang!r}")
+        value = validate_translatable(self.context, value)
 
         queryset = Service.objects.all()
         if self.instance is not None:

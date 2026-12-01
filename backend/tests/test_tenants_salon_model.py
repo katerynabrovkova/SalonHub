@@ -154,5 +154,7 @@ def test_full_clean_rejects_main_language_that_is_not_enabled():
 
 def test_full_clean_accepts_georgian_and_russian():
     salon = _language_salon(main_language="ka", enabled_languages=["ka", "ru", "en", "uk"])
+    # The completeness rule: the name needs text in every enabled language.
+    salon.name = dict.fromkeys(["ka", "ru", "en", "uk"], "Language Salon")
 
     salon.full_clean()

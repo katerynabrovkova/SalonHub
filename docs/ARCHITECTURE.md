@@ -628,6 +628,12 @@ message templates (§ 9).
 Not translatable — customer-authored or internal-only: `Review.text`, `TimeOff.reason`,
 `Appointment.cancellation_reason`.
 
+Completeness invariant: a translatable field with text in any language has text in the
+salon's main language and in every enabled language, and is a dict of supported language
+codes to strings. It is validated on every write path (Django admin, the staff write API,
+later the salon import and owner dashboard) by one shared check, which also runs over the
+whole salon whenever the salon's languages are validated.
+
 `(salon, name)` uniqueness on `ServiceCategory` / `Service` is checked per populated
 language key, not against one canonical language — a value shared under the same key
 within a salon is a conflict. The email language a customer receives is

@@ -60,6 +60,47 @@ def _filled(value: dict[str, str], lang: str) -> str | None:
     return text if isinstance(text, str) and text != "" else None
 
 
+def translation_shape_error(value: object) -> str | None:
+    """
+    The first problem with the shape of a translatable dict, or None: it must
+    be a dict whose keys are SUPPORTED_LANGUAGES codes and whose values are
+    strings (docs/DECISIONS.md § Localization (content), "Completeness
+    rule"). A list field such as `assistant_starters` checks each item with
+    its own validator.
+    """
+    if not isinstance(value, dict):
+        return "Must be an object of language code to text."
+    for lang, text in value.items():
+        if lang not in SUPPORTED_LANGUAGES:
+            return f"Unsupported language code: {lang!r}"
+        if not isinstance(text, str):
+            return "Each text must be a string."
+    return None
+
+
+def missing_languages(
+    value: object, *, main_language: str, enabled_languages: Sequence[str]
+) -> list[str]:
+    """
+    The completeness rule (docs/DECISIONS.md § Localization (content)): a
+    value with text in any language must have text in the main language and
+    in every enabled language. Returns the languages that lack it, main
+    language first, then in ``enabled_languages`` order; [] when no language
+    has text. A non-dict has no text here: its shape is reported by
+    translation_shape_error, never by a crash.
+    """
+    if not isinstance(value, dict):
+        return []
+    if not any(_filled(value, lang) is not None for lang in value):
+        return []
+    required = [main_language, *(lang for lang in enabled_languages if lang != main_language)]
+    return [lang for lang in required if _filled(value, lang) is None]
+
+
+def missing_text_message(languages: Sequence[str]) -> str:
+    return f"Missing text in: {', '.join(languages)}."
+
+
 def resolve_language_code(
     requested: str | None, *, main_language: str, enabled_languages: Sequence[str]
 ) -> str:

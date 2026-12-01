@@ -14,6 +14,7 @@ from catalog.models import Service, ServiceCategory
 from core.tenancy import tenant_context
 from specialists.models import Specialist
 from specialists.serializers import SpecialistWriteSerializer
+from tests.conftest import serializer_context
 
 pytestmark = pytest.mark.django_db
 
@@ -42,7 +43,8 @@ def test_attaching_a_service_from_another_salon_returns_400_under_services(
 ):
     with tenant_context(salon.id):
         serializer = SpecialistWriteSerializer(
-            data={"name": {"en": "Jane"}, "services": [other_salon_service.id]}
+            data={"name": {"en": "Jane"}, "services": [other_salon_service.id]},
+            context=serializer_context(salon),
         )
 
         assert not serializer.is_valid()
@@ -55,7 +57,8 @@ def test_attaching_a_service_from_another_salon_returns_400_under_services(
 def test_attaching_a_service_from_the_same_salon_succeeds(salon, service):
     with tenant_context(salon.id):
         serializer = SpecialistWriteSerializer(
-            data={"name": {"en": "Jane"}, "services": [service.id]}
+            data={"name": {"en": "Jane"}, "services": [service.id]},
+            context=serializer_context(salon),
         )
 
         assert serializer.is_valid(), serializer.errors
@@ -71,11 +74,15 @@ def test_two_specialists_in_the_same_salon_may_share_a_name(salon):
     one salon may legitimately share a name.
     """
     with tenant_context(salon.id):
-        first = SpecialistWriteSerializer(data={"name": {"en": "Jane"}})
+        first = SpecialistWriteSerializer(
+            data={"name": {"en": "Jane"}}, context=serializer_context(salon)
+        )
         assert first.is_valid(), first.errors
         first.save(salon_id=salon.id)
 
-        second = SpecialistWriteSerializer(data={"name": {"en": "Jane"}})
+        second = SpecialistWriteSerializer(
+            data={"name": {"en": "Jane"}}, context=serializer_context(salon)
+        )
         assert second.is_valid(), second.errors
         second.save(salon_id=salon.id)
 

@@ -40,6 +40,12 @@ KEPT_ACCOUNT_EMAIL = "item8-new@example.com"
 PLACEHOLDER_PHONE = "+380 00 000 00 00"
 ADDRESS = "м. Чернівці, бульвар Героїв Крут, 17"
 
+# The salon name in the main language (uk): the completeness rule needs it
+# once the name has text in any language (docs/DECISIONS.md § Localization
+# (content), "Completeness rule"). The brand name is the same in every
+# language. Merged into the existing name, so other languages are kept.
+SALON_NAME_UK = "BellaBeauty"
+
 # Demo review customers: reserved example.com addresses, which never receive
 # mail, and names that mark them in admin.
 DEMO_REVIEW_EMAIL = "demo-review-{n:02d}@example.com"
@@ -752,9 +758,10 @@ def seed_bella_demo(*, now: dt.datetime) -> dict[str, int]:
         0,
     )
     with tenant_context(salon.id), transaction.atomic():
+        salon.name = {**salon.name, "uk": SALON_NAME_UK}
         salon.phone = PLACEHOLDER_PHONE
         salon.address = ADDRESS
-        salon.save(update_fields=["phone", "address", "updated_at"])
+        salon.save(update_fields=["name", "phone", "address", "updated_at"])
 
         categories = _seed_categories(salon, created)
         specialists = _seed_specialists(salon, created)

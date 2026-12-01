@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -5,6 +7,7 @@ from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Length
 from django.db.models.lookups import LessThanOrEqual
 
+from core import translation_completeness as completeness
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
 from core.validators import ISO_4217_PATTERN, iso_4217_validator
@@ -169,6 +172,10 @@ class Salon(TimeStamped):
         models.CharField(max_length=8), default=default_enabled_languages
     )
 
+    # The completeness check's field lists (core.translation_completeness).
+    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "about")
+    translatable_list_fields: ClassVar[tuple[str, ...]] = ("assistant_starters",)
+
     class Meta:
         # `name` is a JSON dict now, not a scalar — it can't be a meaningful
         # ORDER BY key (was `["name"]`).
@@ -228,8 +235,24 @@ class Salon(TimeStamped):
             errors["enabled_languages"] = languages_error
         elif self.main_language not in self.enabled_languages:
             errors["main_language"] = "The main language must be one of the enabled languages."
-        if errors:
-            raise ValidationError(errors)
+        languages_valid = not ({"enabled_languages", "main_language"} & errors.keys())
+        # The completeness rule (docs/DECISIONS.md § Localization (content)):
+        # this salon's own fields, then every row of the salon, on every
+        # validation, so enabling a language and every later save are both
+        # checked. Against invalid languages only the shape is checked; a
+        # malformed starter keeps only its own error above.
+        own_errors = completeness.object_errors(
+            self,
+            main_language=self.main_language if languages_valid else None,
+            enabled_languages=self.enabled_languages if languages_valid else None,
+        )
+        all_errors: dict[str, str | list[str]] = {**own_errors, **errors}
+        if languages_valid:
+            row_errors = completeness.salon_row_errors(self)
+            if row_errors:
+                all_errors["enabled_languages"] = row_errors
+        if all_errors:
+            raise ValidationError(all_errors)
 
 
 class FAQItem(TenantScopedModel, TimeStamped):

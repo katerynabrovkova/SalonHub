@@ -11,11 +11,18 @@ the field through the main-language fallback.
 """
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from django.db.models import Model
+from rest_framework import serializers
 
-from core.i18n import resolve_for_salon, resolve_language_code
+from core.i18n import (
+    missing_languages,
+    missing_text_message,
+    resolve_for_salon,
+    resolve_language_code,
+    translation_shape_error,
+)
 
 
 def resolve_for_request(
@@ -46,3 +53,32 @@ def resolve_for_request(
         enabled_languages=salon.enabled_languages,
     )
     return resolve_for_salon(salon, obj, field, lang, value)
+
+
+def validate_translatable(context: Mapping[str, Any], value: object) -> dict[str, str]:
+    """
+    A write serializer's ``validate_<field>`` for a translatable dict: the
+    shape (a dict of supported language codes to strings), then the
+    completeness rule against the request's salon (docs/DECISIONS.md §
+    Localization (content), "Completeness rule"). The same rules as the
+    models' clean() for Django admin, from the same helpers. Errors are
+    field-level 400s; a serializer built without a request raises
+    RuntimeError, as resolve_for_request does.
+    """
+    shape_error = translation_shape_error(value)
+    if shape_error is not None:
+        raise serializers.ValidationError(shape_error)
+    request = context.get("request")
+    salon = getattr(request, "salon", None) if request is not None else None
+    if salon is None:
+        raise RuntimeError(
+            "validate_translatable needs context['request'] with request.salon "
+            "(set by TenantResolutionMiddleware for /api/v1/salons/<slug>/...)"
+        )
+    missing = missing_languages(
+        value, main_language=salon.main_language, enabled_languages=salon.enabled_languages
+    )
+    if missing:
+        raise serializers.ValidationError(missing_text_message(missing))
+    # translation_shape_error passed: a dict of supported codes to strings.
+    return cast(dict[str, str], value)

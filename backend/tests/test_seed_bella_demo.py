@@ -164,6 +164,18 @@ def test_sets_the_salon_phone_and_address(salon, other_salon):
     assert Salon.objects.filter(pk=other_salon.pk).values().get() == other_before
 
 
+def test_gives_the_salon_a_uk_name_and_keeps_its_other_languages(salon):
+    # The completeness rule: a name with text in any language needs text in
+    # the main language too, and real bella-demo's main language is uk.
+    salon.name = {"en": "BellaBeauty", "ru": "Белла"}
+    salon.save(update_fields=["name"])
+
+    _seed()
+
+    salon.refresh_from_db()
+    assert salon.name == {"en": "BellaBeauty", "ru": "Белла", "uk": "BellaBeauty"}
+
+
 def test_second_run_creates_no_duplicates_and_keeps_every_pk(salon):
     _seed()
     first = {model.__name__: _pks(model, salon.id) for model in SEEDED_MODELS}
