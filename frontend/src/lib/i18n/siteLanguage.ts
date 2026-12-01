@@ -3,8 +3,8 @@
  * (docs/DECISIONS.md § Frontend › "Site language"). It drives `<html lang>`,
  * the `?lang=` of every backend request (added by `apiRequest`,
  * `guestApiRequest`, `internalApiUrl` and the assistant API), and the
- * `language` every booking request sends (stored as the customer's email
- * language).
+ * `language` a guest booking and a registration send (stored as the guest
+ * customer's or the new account holder's email language).
  *
  * A constant for now. When the UI language switcher exists, this reads the
  * customer's choice instead; the callers stay the same.

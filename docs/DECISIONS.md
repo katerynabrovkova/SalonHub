@@ -144,15 +144,11 @@ When an item is done, delete its line here and update its topic section.
   formatted in the page language; the shared formatting helpers in
   translation files (today there is no mechanism and all interface text is
   hardcoded Ukrainian). [Localization, Frontend: site language]
-- Account holder's language: a new field on `Account`, backfilled from the
-  linked `Customer.preferred_language` (decided 30.11.2026). [Identity,
-  Localization]
-- Account holders' emails (decided 30.11.2026): all of them, booking emails
-  and reminders included, use the stored account language at send time; an
-  account booking stops writing the language. The account emails
-  (verification, password reset, email change, password changed) are
-  hardcoded Ukrainian today, with the salon name resolved for `uk` with the
-  main-language fallback. [Identity, Notifications]
+- Account emails in the account language (decided 30.11.2026, with step
+  7's texts): verification, password reset, email change and password
+  changed are hardcoded Ukrainian today, with the salon name resolved for
+  `uk` with the main-language fallback; booking emails and reminders
+  already use `Account.language`. [Identity, Notifications]
 - Email texts (decided 30.11.2026): all of them, account emails included,
   as per-language Python dicts with `ka` and `ru`, plus a test that fails
   if any language is missing a key; the `ka` and `ru` formatting tables in
@@ -734,10 +730,25 @@ Re-check each item after the Stage 20 widget redesign.
     changes only by the person's own choice: switching the language on the
     site while logged in, or logging in after switching. A booking is not a
     language choice: an account booking never writes it. Stored in a field
-    on `Account` (decided 30.11.2026); empty means the salon's main
-    language. Existing accounts are backfilled from the linked
-    `Customer.preferred_language` when set, otherwise left empty.
-    `Customer.preferred_language` is guest-only.
+    on `Account` (decided 30.11.2026): `Account.language`,
+    `CharField(max_length=8)`, `""` meaning the salon's main language, no
+    `choices` (like `Customer.preferred_language`), shape approved
+    01.12.2026. Written only by:
+    - registration: the body field `language` (the page language), never
+      `?lang=` (a display parameter auth endpoints ignore); unsupported is a
+      400, missing stores `""`; an already registered email writes nothing
+      (no-enumeration);
+    - login: the optional `chosen_language`, which the frontend sends only
+      for a manual choice remembered by the switcher; written only after
+      the credentials check; an unsupported, empty or non-string value is
+      ignored and the login succeeds (it comes from a cookie that may be
+      stale, and a 400 would lock the person out); `?lang=` is never read;
+    - `PATCH auth/me/language/` (see "Auth and accounts").
+    A supported code the salon has not enabled is stored by all three; the
+    email falls back to the main language at send time. Existing accounts
+    were backfilled (migration `accounts/0009`) from the linked
+    `Customer.preferred_language` when set and the link is within one salon,
+    otherwise left empty. `Customer.preferred_language` is guest-only.
   - **Guest (a Customer with no Account):** `Customer.preferred_language` is
     the site language at booking time, overwritten by the latest guest
     booking; a guest booking never writes it to a Customer with a linked
@@ -1208,7 +1219,9 @@ functions touch the ORM and need tenant context.
   `customer_name` and `customer_phone` are required only when no Customer is
   linked yet; with a linked Customer they are ignored and never overwrite it.
   It never writes the language: the account holder's stored language
-  changes only by their own choice (see Identity).
+  changes only by their own choice (see Identity). A `language` sent anyway
+  is ignored like any undeclared key, not a 400 (decided 01.12.2026), so a
+  browser still running an older frontend keeps booking.
 - **Inside the transaction the Account row is locked
   (`select_for_update`)**, so two simultaneous first bookings converge on one
   Customer. With no linked Customer: get-or-create by `(salon, account.email)`
@@ -1786,7 +1799,11 @@ functions touch the ORM and need tenant context.
   (the site language at booking time); both read at send time (see
   Identity), through `resolve_language_code`. A language the salon has not
   enabled, or no stored language, gives the salon's main language (see
-  Localization); salon-directed alerts use the salon's main language.
+  Localization); salon-directed alerts use the salon's main language. The
+  account holder is the Account of the notification's salon linked to the
+  Customer (`customer.account`), joined into `send_notification`'s locking
+  query, so the lookup costs no query; a link across salons (possible only
+  through admin edits) falls back to the guest rule.
   `_MESSAGES` is `{trigger: {lang: (subject, body)}}`.
 - **Account emails** (verification, password reset, email change, password
   changed) are Celery tasks in `accounts/tasks.py` that receive only plain
@@ -2088,6 +2105,20 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   is resolved only from `request.user`. `auth/me/` has no throttle on
   purpose: `AuthContext` calls it on every page load. The save also lists
   `updated_at` (`update_fields` alone skips `auto_now` fields).
+- **`PATCH auth/me/language/`** (the logged-in switcher, approved
+  01.12.2026): body `{"language": "<code>"}`, required, a
+  `SUPPORTED_LANGUAGES` code (missing, unsupported or `""` is a 400 with the
+  generic `invalid` code); a supported code the salon has not enabled is
+  stored. Writes only `request.user`'s `Account.language`; 200
+  `{"language": "<code>"}`. Project-default authentication, so CSRF is
+  enforced by the cookie authentication. **Another salon's cookie:** like
+  every `me` endpoint, the guard is `AccountJWTAuthentication.get_user()`,
+  which looks the account up through the URL salon's tenant-scoped
+  `Account.objects`, so it is a 401 and nothing is written. The 401 body is
+  `authentication_failed` / "Account not found.", not the unauthenticated
+  `not_authenticated` one; agreed 01.12.2026 to keep the shared guard as it
+  is (it reveals nothing about the other salon: the caller already holds
+  that token). Tests assert the status and that nothing is written.
 - **No-enumeration:** register and password-reset request answer the same
   way whether or not the email exists; a duplicate registration sends an
   "you already have an account" email instead of creating a row.
@@ -2225,8 +2256,9 @@ generated OpenAPI client). Pins: see "Dependency pins".
 
 - **One module is the single source of the site language** (decided
   11.11.2026): `lib/i18n/siteLanguage.ts`, whose `getSiteLanguage()` today
-  returns `"uk"`. The guest booking helper (`createGuestBooking`) adds it as
-  `language`; an account booking writes no language (see Identity).
+  returns `"uk"`. The guest booking helper (`createGuestBooking`) and the
+  register page add it as `language`; an account booking sends no language
+  (see Identity).
   `<html lang>` and the assistant API's `?lang=` read it from that module,
   never their own `"uk"` literal. Once language prefixes exist, the module
   reads the language from the page address instead of a constant.

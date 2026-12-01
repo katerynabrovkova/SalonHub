@@ -123,10 +123,19 @@ class AccountAdmin(SalonScopedAdmin):
 
     add_form = AccountAdminAddForm
 
-    list_display = ("email", "salon", "role", "is_active", "email_verified_at")
+    list_display = ("email", "language", "salon", "role", "is_active", "email_verified_at")
     list_filter = ("salon", "role", "is_active")
     search_fields = ("email",)
-    readonly_fields = ("password", "last_login", "email_verified_at", "created_at", "updated_at")
+    # `language` is read-only: it changes only by the account holder's own
+    # choice (docs/DECISIONS.md § Identity, "Email language").
+    readonly_fields = (
+        "language",
+        "password",
+        "last_login",
+        "email_verified_at",
+        "created_at",
+        "updated_at",
+    )
 
     add_fieldsets = (
         (
@@ -151,6 +160,7 @@ class AccountAdmin(SalonScopedAdmin):
                 "fields": (
                     "salon",
                     "email",
+                    "language",
                     "role",
                     "customer",
                     "is_active",

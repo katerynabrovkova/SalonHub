@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// docs/DECISIONS.md § Frontend › "Site language": the booking requests and
-// the assistant API's ?lang= read the site language from
+// docs/DECISIONS.md § Frontend › "Site language": the guest booking request
+// and the assistant API's ?lang= read the site language from
 // lib/i18n/siteLanguage.ts. The module is mocked to "en", not the real "uk",
 // so each test proves the code reads the module rather than its own "uk"
 // literal. The request layer's lang= (apiRequest, guestApiRequest,
@@ -66,7 +66,10 @@ describe("site language consumers", () => {
     expect(JSON.parse(init?.body as string)).toMatchObject({ language: "en" });
   });
 
-  it("test_account_booking_body_carries_the_site_language_with_and_without_contact", async () => {
+  it("test_account_booking_body_never_carries_a_language_with_or_without_contact", async () => {
+    // Stage 18 sub-step 6: an account booking never writes a language; the
+    // account holder's language changes only by their own choice
+    // (docs/DECISIONS.md § Identity, "Email language").
     mockedApiRequest.mockResolvedValue({});
 
     // Linked Customer: no contact fields.
@@ -79,8 +82,9 @@ describe("site language consumers", () => {
         JSON.parse((options as RequestInit).body as string) as Record<string, unknown>,
     );
     expect(bodies).toHaveLength(2);
-    expect(bodies[0]).toMatchObject({ language: "en" });
-    expect(bodies[1]).toMatchObject({ language: "en", customer_name: "Bob" });
+    expect("language" in bodies[0]).toBe(false);
+    expect("language" in bodies[1]).toBe(false);
+    expect(bodies[1]).toMatchObject({ customer_name: "Bob" });
   });
 
   it("test_assistant_message_url_carries_the_site_language", async () => {

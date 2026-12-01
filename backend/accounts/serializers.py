@@ -47,14 +47,27 @@ from core.exceptions import (
     SameEmailError,
     SamePasswordError,
 )
+from core.i18n import SUPPORTED_LANGUAGES
 
 
 class RegisterSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, validators=[validate_password])
+    # The page language, stored as Account.language (docs/DECISIONS.md §
+    # Identity, "Email language"). A body field, never `?lang=`: that is a
+    # display parameter auth endpoints ignore. Missing means unset ("").
+    language = serializers.ChoiceField(choices=SUPPORTED_LANGUAGES, required=False)
 
     def validate_email(self, value: str) -> str:
         return value.strip().lower()
+
+
+class MeLanguageSerializer(serializers.Serializer):
+    """Body of ``PATCH auth/me/language/``: a supported code, required.
+    Enabled or not: a code the salon has not enabled is stored and resolves
+    to the main language when an email is built."""
+
+    language = serializers.ChoiceField(choices=SUPPORTED_LANGUAGES)
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
@@ -294,7 +307,26 @@ class AccountTokenObtainPairSerializer(TokenObtainSerializer):
             account.last_login = timezone.now()
             account.save(update_fields=["last_login"])
 
+        chosen = self._chosen_language()
+        if chosen is not None and chosen != account.language:
+            account.language = chosen
+            account.save(update_fields=["language", "updated_at"])
+
         return data
+
+    def _chosen_language(self) -> str | None:
+        """
+        ``chosen_language`` from the body: the person's own manual choice in
+        the switcher, remembered by the frontend (docs/DECISIONS.md §
+        Identity, "Email language"). Read only here, after the credentials
+        check, so a failed login writes nothing. Not a declared field: an
+        invalid value (unsupported, empty, not a string) is ignored instead
+        of failing the login with a 400, since it comes from a cookie that
+        may be stale. ``?lang=`` is never read.
+        """
+        data = self.initial_data
+        value = data.get("chosen_language") if isinstance(data, dict) else None
+        return value if isinstance(value, str) and value in SUPPORTED_LANGUAGES else None
 
     # django-stubs types TokenObtainSerializer.get_token()'s `user` param as
     # the module-level AuthUser TypeVar (AbstractBaseUser | TokenUser), not

@@ -190,6 +190,45 @@ def test_account_change_post_cannot_overwrite_the_password_hash(client, superuse
     assert reloaded.check_password("totally-plaintext") is False
 
 
+# --- 9b. language is shown read-only and a POST cannot change it ----
+
+
+def test_account_change_page_shows_language_read_only_and_a_post_cannot_change_it(
+    client, superuser, admin_account
+):
+    # Changes only by the account holder's own choice (docs/DECISIONS.md §
+    # Identity, "Email language"), never through admin.
+    admin_account.language = "uk"
+    admin_account.save(update_fields=["language"])
+    url = f"/admin/accounts/account/{admin_account.id}/change/"
+    client.force_login(superuser)
+
+    page = client.get(url)
+
+    assert page.status_code == 200
+    assert "language" in page.context["adminform"].readonly_fields
+    assert "language" not in page.context["adminform"].form.fields
+    assert b"field-language" in page.content
+    assert b'<div class="readonly">uk</div>' in page.content
+    assert b'name="language"' not in page.content
+
+    response = client.post(
+        url,
+        {
+            "salon": str(admin_account.salon_id),
+            "email": admin_account.email,
+            "role": admin_account.role,
+            "customer": "",
+            "is_active": "on",
+            "language": "en",  # smuggled — not a form field
+            "_save": "Save",
+        },
+    )
+
+    assert response.status_code == 302
+    assert _account(admin_account.email).language == "uk"
+
+
 # --- 10. mismatched password confirmation is rejected --------------
 
 

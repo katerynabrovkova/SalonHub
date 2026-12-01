@@ -346,7 +346,6 @@ def create_account_appointment(
     now: dt.datetime,
     customer_name: str | None,
     customer_phone: str | None,
-    language: str | None = None,
     rng: random.Random | None = None,
     source: AppointmentSource = AppointmentSource.DIRECT,
 ) -> Appointment:
@@ -366,7 +365,7 @@ def create_account_appointment(
     never racing `get_or_create` into two Customers for the same email.
 
     Customer resolution: if the (locked) Account already has a linked
-    Customer, that Customer is used, and only its language may change --
+    Customer, that Customer is used unchanged --
     customer_name/customer_phone are never applied in this branch, even if
     sent, regardless of what the account row's own email is (the caller
     supplied a real name/phone once already, when that Customer was first
@@ -385,10 +384,10 @@ def create_account_appointment(
     Account.customer, translated by core.exceptions.exception_handler,
     stays the backstop.
 
-    `language` (the site language, docs/DECISIONS.md § Identity), when not
-    None, is always written to the Account's Customer, in both branches: the
-    Account holder is proven to own that Customer, unlike a guest form.
-    None (not sent) leaves the stored value unchanged.
+    No language is written, in either branch (docs/DECISIONS.md § Identity,
+    "Email language"): a booking is not a language choice. The account
+    holder's emails use Account.language; Customer.preferred_language is
+    guest-only.
 
     create_appointment / create_appointment_for_any_specialist are reused
     completely unchanged -- only this function's Customer-resolution step
@@ -408,9 +407,6 @@ def create_account_appointment(
             raise EmailNotVerifiedError()
         if locked_account.customer_id is not None:
             customer = Customer.objects.get(pk=locked_account.customer_id)
-            if language is not None:
-                customer.preferred_language = language
-                customer.save(update_fields=["preferred_language", "updated_at"])
         else:
             # AccountBookingRequestSerializer.validate() already required
             # both fields whenever account.customer_id is None -- this
@@ -419,8 +415,6 @@ def create_account_appointment(
             assert customer_name is not None
             assert customer_phone is not None
             defaults: dict[str, str] = {"name": customer_name, "phone": customer_phone}
-            if language is not None:
-                defaults["preferred_language"] = language
             customer, created = Customer.objects.get_or_create(
                 salon=salon, email=locked_account.email, defaults=defaults
             )
@@ -429,11 +423,7 @@ def create_account_appointment(
             if not created:
                 customer.name = customer_name
                 customer.phone = customer_phone
-                update_fields = ["name", "phone", "updated_at"]
-                if language is not None:
-                    customer.preferred_language = language
-                    update_fields.append("preferred_language")
-                customer.save(update_fields=update_fields)
+                customer.save(update_fields=["name", "phone", "updated_at"])
             locked_account.customer = customer
             locked_account.save(update_fields=["customer"])
 

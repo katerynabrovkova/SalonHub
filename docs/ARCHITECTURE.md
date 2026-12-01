@@ -54,7 +54,8 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   `Account.email_verified_at` instead.
 - **Account** — per-salon login credential (`AbstractBaseUser` + `TenantScopedModel`);
   every JWT authenticates as this, not `User` (§ 3). Fields: `email`, `role`
-  (`AccountRole`: `client`/`admin`), `is_active`, `email_verified_at`, `customer`
+  (`AccountRole`: `client`/`admin`), `is_active`, `email_verified_at`, `language` (the
+  account holder's email language, `""` = the salon's main language), `customer`
   (nullable `OneToOneField`→`Customer`, `SET_NULL`) — the link from a login to its
   per-salon `Customer` row runs this direction, not a FK on `Customer`.
 - **Customer** — per-salon identity, guest or registered, per `docs/DECISIONS.md` § "Identity". All customer-facing domain rows (appointments, reviews) hang off this, not
@@ -464,8 +465,9 @@ event. Reusing the same pattern in two independent apps (`payments`, `notificati
 is intentional consistency, not coincidence.
 
 **Message language:** `_build_message` renders each notification — texts, dates and
-names — in one language: the recipient's `Customer.preferred_language` if the salon has
-enabled it, otherwise the salon's main language; names fall back to the main language.
+names — in one language: the recipient's stored language (`Account.language` for an
+account holder, `Customer.preferred_language` for a guest) if the salon has enabled it,
+otherwise the salon's main language; names fall back to the main language.
 The templates in `_MESSAGES` and the dynamic builders are per-language-keyed. Dates in
 those emails come from `core/formatting.py`, which carries hardcoded English **and**
 Ukrainian weekday/month tables (never the OS locale) and selects one by language; the
@@ -637,9 +639,10 @@ whole salon whenever the salon's languages are validated.
 
 `(salon, name)` uniqueness on `ServiceCategory` / `Service` is checked per populated
 language key, not against one canonical language — a value shared under the same key
-within a salon is a conflict. The email language a customer receives is
-`Customer.preferred_language` (set at booking) if the salon has enabled it, otherwise the
-salon's main language; names in emails and in the assistant fall back to the main
+within a salon is a conflict. The email language a customer receives is their stored
+language if the salon has enabled it, otherwise the salon's main language: for an account
+holder `Account.language` (set at registration, changed only by their own choice), for a
+guest `Customer.preferred_language` (set at booking); names in emails and in the assistant fall back to the main
 language like every field. Date rendering for emails
 lives in `core/formatting.py`, with English and Ukrainian weekday/month tables (never
 OS-locale dependent).

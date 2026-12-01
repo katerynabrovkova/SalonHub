@@ -19,6 +19,7 @@ directly.
 import datetime as dt
 
 import psycopg
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError, transaction
 
 from booking import amounts
@@ -88,13 +89,41 @@ _MESSAGES: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
+def _stored_language(notification: Notification) -> str:
+    """
+    The recipient's stored email language, read at send time
+    (docs/DECISIONS.md § Identity, "Email language"; § Notifications,
+    "Language"): ``Account.language`` for an account holder,
+    ``Customer.preferred_language`` for a guest, ``""`` without a customer.
+
+    The Account is reached through the reverse one-to-one
+    ``customer.account``, which send_notification joins into its one
+    locking query (no extra query). Only an Account of the notification's
+    own salon makes the customer an account holder: a mismatched
+    cross-salon link (possible only through admin edits) falls back to the
+    guest rule.
+    """
+    customer = notification.customer
+    if customer is None:
+        return ""
+    try:
+        account = customer.account
+    except ObjectDoesNotExist:
+        return customer.preferred_language
+    if account.salon_id != notification.salon_id:
+        return customer.preferred_language
+    return account.language
+
+
 def _email_language(notification: Notification) -> str:
     """
     The one language this notification is built in: its texts, dates and
     names (docs/DECISIONS.md § Localization (content), "Email language"):
-    the recipient's stored ``Customer.preferred_language`` when the salon has
-    enabled it, otherwise the salon's main language (also for a
-    customer-less notification or an empty preference).
+    the recipient's stored language when the salon has enabled it, otherwise
+    the salon's main language (also for a customer-less notification or an
+    empty value). The stored language is ``Account.language`` for an account
+    holder (the Account of this salon linked to the Customer) and
+    ``Customer.preferred_language`` for a guest (_stored_language).
 
     TEMPORARY until Stage 18 step 7 (§ Localization (content), "Temporary
     English guard for emails and dates"): a resolved language with no email
@@ -106,7 +135,7 @@ def _email_language(notification: Notification) -> str:
     by ``_resolve_recipient``), not ``notification.appointment.customer``.
     """
     salon = notification.salon
-    stored = notification.customer.preferred_language if notification.customer else ""
+    stored = _stored_language(notification)
     lang_code = resolve_language_code(
         stored or None,
         main_language=salon.main_language,
@@ -657,11 +686,13 @@ def send_notification(
         # as a LEFT OUTER JOIN, and Postgres refuses FOR UPDATE over the
         # nullable side of an outer join. Locking only the notification row is
         # also all we want — the recipient's row is read, never mutated here.
-        # `salon` is joined for the email language (_email_language reads its
-        # main and enabled languages), so building costs no extra query.
+        # `salon` and the customer's Account are joined for the email
+        # language (_email_language reads the salon's main and enabled
+        # languages, _stored_language the account holder's language), so
+        # building costs no extra query.
         notification = (
             Notification.objects.select_for_update(of=("self",))
-            .select_related("customer", "salon")
+            .select_related("customer", "customer__account", "salon")
             .get(salon=salon, pk=notification_id)
         )
         if notification.status != NotificationStatus.PENDING:

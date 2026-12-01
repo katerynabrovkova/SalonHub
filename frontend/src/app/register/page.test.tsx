@@ -11,6 +11,12 @@ vi.mock("@/lib/api/client", () => ({
   apiRequest: vi.fn(),
 }));
 
+// Mocked to "en", not the real "uk", so the language test proves the page
+// reads the site-language module rather than its own "uk" literal.
+vi.mock("@/lib/i18n/siteLanguage", () => ({
+  getSiteLanguage: () => "en",
+}));
+
 // Imported after the mock above so the mocked module is what page.tsx sees.
 import { apiRequest } from "@/lib/api/client";
 import RegisterPage from "./page";
@@ -66,6 +72,26 @@ describe("RegisterPage", () => {
     expect(
       screen.getByText(/лист із посиланням для підтвердження вже у вашій поштовій скриньці/i),
     ).toBeInTheDocument();
+  });
+
+  test("test_register_body_carries_the_site_language", async () => {
+    // Stored as the account holder's language (docs/DECISIONS.md § Identity,
+    // "Email language"): the page language at registration.
+    const user = userEvent.setup();
+    mockedApiRequest.mockResolvedValueOnce(undefined);
+
+    render(<RegisterPage />);
+    await fillForm(user, { email: "person@example.com" });
+    await user.click(screen.getByRole("button", { name: /зареєструватися/i }));
+
+    await waitFor(() => expect(findCall("/auth/register/")).toBeDefined());
+    const [, , options] = findCall("/auth/register/")!;
+    const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+    expect(body).toEqual({
+      email: "person@example.com",
+      password: "correct-horse-battery-staple",
+      language: "en",
+    });
   });
 
   test("test_400_password_validation_failure_surfaces_the_server_message", async () => {

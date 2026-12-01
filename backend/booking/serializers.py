@@ -323,10 +323,11 @@ class AccountBookingRequestSerializer(serializers.Serializer):
     start_datetime = _OffsetRequiredDateTimeField()
     customer_name = serializers.CharField(max_length=255, required=False)
     customer_phone = serializers.CharField(max_length=32, required=False)
-    # Same optional `source` and `language` as GuestBookingRequestSerializer
-    # above.
+    # Same optional `source` as GuestBookingRequestSerializer above. No
+    # `language`: an account booking never writes one (docs/DECISIONS.md §
+    # Identity, "Email language"), and one sent anyway is ignored like any
+    # undeclared key, so a stale frontend still books.
     source = serializers.ChoiceField(choices=AppointmentSource.choices, required=False)
-    language = serializers.ChoiceField(choices=SUPPORTED_LANGUAGES, required=False)
 
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)

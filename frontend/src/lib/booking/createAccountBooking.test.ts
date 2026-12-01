@@ -16,6 +16,26 @@ beforeEach(() => {
 });
 
 describe("createAccountBooking", () => {
+  it("test_the_body_has_no_language", async () => {
+    // An account booking never writes a language (docs/DECISIONS.md §
+    // Identity): the account holder's language changes only by their choice.
+    mockedApiRequest.mockResolvedValueOnce({
+      appointment: { id: 1, status: "pending_payment", start_datetime: "x", end_datetime: "y" },
+    });
+
+    await createAccountBooking({
+      slug: "bella-demo",
+      service: "5",
+      specialist: "any",
+      startDatetime: "2026-08-17T09:00:00+03:00",
+      contact: { name: "Bob", phone: "+10000000002" },
+    });
+
+    const [, , options] = mockedApiRequest.mock.calls[0];
+    const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+    expect("language" in body).toBe(false);
+  });
+
   it("test_without_contact_the_body_has_no_customer_fields", async () => {
     mockedApiRequest.mockResolvedValueOnce({
       appointment: { id: 1, status: "pending_payment", start_datetime: "x", end_datetime: "y" },

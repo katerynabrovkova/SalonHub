@@ -70,6 +70,7 @@ from accounts.serializers import (
     AccountTokenRefreshSerializer,
     MeCustomerUpdateSerializer,
     MeEmailChangeSerializer,
+    MeLanguageSerializer,
     MePasswordChangeSerializer,
     MeSerializer,
     PasswordResetConfirmSerializer,
@@ -103,10 +104,10 @@ from core.tenancy import get_current_salon_id
 from core.urls import build_salon_frontend_url
 from tenants.models import Salon
 
-# The account emails are Ukrainian text until Stage 18 step 7 (texts) and step
-# 6 (the account holder's language), so the salon name in them is resolved for
-# `uk`, falling back to the salon's main language (docs/DECISIONS.md §
-# Localization (content), "Fallback per field").
+# The account emails are Ukrainian text until Stage 18 step 7 (their texts in
+# every language, chosen by Account.language), so the salon name in them is
+# resolved for `uk`, falling back to the salon's main language
+# (docs/DECISIONS.md § Localization (content), "Fallback per field").
 _ACCOUNT_EMAIL_LANGUAGE = "uk"
 
 
@@ -183,6 +184,7 @@ class RegisterView(PublicEndpointMixin, APIView):
                 salon=salon,
                 email=email,
                 password=serializer.validated_data["password"],
+                language=serializer.validated_data.get("language", ""),
             )
             token = generate_account_verification_token(account)
             salon_name = resolve_for_salon(salon, salon, "name", _ACCOUNT_EMAIL_LANGUAGE)
@@ -518,6 +520,29 @@ class MeCustomerView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+
+class MeLanguageView(APIView):
+    """
+    ``PATCH auth/me/language/``: the logged-in switcher sets the account
+    holder's language (docs/DECISIONS.md § Identity, "Email language"; called
+    from Stage 18 step 9). Project-default authentication/permissions, like
+    `MeCustomerView`: the cookie's account is looked up through the
+    tenant-scoped `Account.objects` of the URL's salon
+    (`AccountJWTAuthentication.get_user`), so another salon's cookie is a 401
+    before this runs, and CSRF is enforced by the cookie authentication.
+
+    Writes only `request.user`'s own row; 200 with the stored value.
+    """
+
+    def patch(self, request: Request, *args: object, **kwargs: object) -> Response:
+        serializer = MeLanguageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        account = request.user
+        assert isinstance(account, Account)  # IsAuthenticated, Account auth classes
+        account.language = serializer.validated_data["language"]
+        account.save(update_fields=["language", "updated_at"])
+        return Response({"language": account.language})
 
 
 class MeEmailChangeView(APIView):

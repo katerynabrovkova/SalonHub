@@ -4,15 +4,17 @@ Customer email language set at booking time (docs/DECISIONS.md § Identity,
 § Booking › Creation, "`language`"; register "In progress: customer email
 language", sub-step (a)).
 
-Both booking endpoints accept an optional `language`:
+The guest booking endpoint accepts an optional `language`:
 
     POST /api/v1/salons/<slug>/bookings/       (guest)
-    POST /api/v1/salons/<slug>/appointments/   (account)
 
 Allowed values are SUPPORTED_LANGUAGES, anything else is 400; a missing one
-leaves the stored value unchanged. An account booking always writes it to
-the Account's Customer; a guest booking writes it only to a Customer with no
+leaves the stored value unchanged. It is written only to a Customer with no
 linked Account.
+
+The account booking endpoint (POST /api/v1/salons/<slug>/appointments/) never
+writes a language (Stage 18 sub-step 6): a `language` sent there is ignored,
+and neither the Customer's nor the Account's stored language changes.
 
 Fixtures and slot numbers mirror test_booking_post_endpoint.py and
 test_booking_account_create.py.
@@ -211,7 +213,7 @@ def test_guest_booking_with_unsupported_language_is_400_and_creates_nothing(
 # --- Account booking (POST appointments/) -------------------------------------
 
 
-def test_account_booking_with_language_sets_it_on_a_newly_created_customer(
+def test_account_booking_ignores_language_on_a_newly_created_customer(
     client, bookable, salon, specialist, service
 ):
     account = _verified_account(salon, email="new@example.com")
@@ -228,10 +230,11 @@ def test_account_booking_with_language_sets_it_on_a_newly_created_customer(
         account.refresh_from_db()
         customer = Customer.objects.get(pk=account.customer_id)
     assert customer.email == "new@example.com"
-    assert customer.preferred_language == "uk"
+    assert customer.preferred_language == ""
+    assert account.language == ""
 
 
-def test_account_booking_with_language_overwrites_the_linked_customers_language(
+def test_account_booking_with_language_keeps_the_linked_customers_language(
     client, bookable, salon, specialist, service
 ):
     bystander = _make_customer(salon, email="bystander@example.com", language="en")
@@ -247,11 +250,14 @@ def test_account_booking_with_language_overwrites_the_linked_customers_language(
     )
 
     assert response.status_code == 201
-    assert _language_of(linked) == "uk"
+    assert _language_of(linked) == "en"
     assert _language_of(bystander) == "en"
+    with tenant_context(salon.id):
+        account.refresh_from_db()
+    assert account.language == ""
 
 
-def test_account_booking_with_language_links_an_existing_unlinked_customer_and_sets_it(
+def test_account_booking_with_language_links_an_existing_unlinked_customer_and_keeps_it(
     client, bookable, salon, specialist, service
 ):
     existing = _make_customer(salon, email="reused@example.com", language="en")
@@ -268,7 +274,8 @@ def test_account_booking_with_language_links_an_existing_unlinked_customer_and_s
     with tenant_context(salon.id):
         account.refresh_from_db()
     assert account.customer_id == existing.pk
-    assert _language_of(existing) == "uk"
+    assert _language_of(existing) == "en"
+    assert account.language == ""
 
 
 def test_account_booking_without_language_keeps_the_stored_value(
@@ -308,9 +315,11 @@ def test_account_booking_without_language_keeps_the_value_of_an_adopted_customer
     assert _language_of(existing) == "uk"
 
 
-def test_account_booking_with_unsupported_language_is_400_and_changes_nothing(
+def test_account_booking_with_unsupported_language_is_ignored_and_books(
     client, bookable, salon, specialist, service
 ):
+    # Not a field of the account booking any more: ignored like any
+    # undeclared key, so a stale frontend still books.
     linked = _make_customer(salon, email="linked@example.com", language="en")
     account = _verified_account(salon, email="linked@example.com", customer=linked)
     client.force_authenticate(user=account)
@@ -321,10 +330,9 @@ def test_account_booking_with_unsupported_language_is_400_and_changes_nothing(
         format="json",
     )
 
-    assert response.status_code == 400
-    assert "language" in response.data["error"]["details"]
+    assert response.status_code == 201
     with tenant_context(salon.id):
-        assert not Appointment.objects.exists()
+        assert Appointment.objects.count() == 1
     assert _language_of(linked) == "en"
 
 

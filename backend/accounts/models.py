@@ -173,6 +173,14 @@ class Account(AbstractBaseUser, TenantScopedModel, TimeStamped):
     # (docs/DECISIONS.md § "Item 9 decisions (change password): ending
     # sessions").
     session_version = models.PositiveIntegerField(default=0)
+    # The account holder's language, used for all their emails at send time
+    # (docs/DECISIONS.md § Identity, "Email language"); "" = unset, so the
+    # salon's main language applies. Written only by the person's own
+    # choice: registration's page language, login's `chosen_language`, the
+    # switcher endpoint. No `choices`, like Customer.preferred_language:
+    # those paths check SUPPORTED_LANGUAGES, and a code the salon has not
+    # enabled resolves to the main language when an email is built.
+    language = models.CharField(max_length=8, blank=True, default="")
     customer = models.OneToOneField(
         Customer, null=True, blank=True, on_delete=models.SET_NULL, related_name="account"
     )

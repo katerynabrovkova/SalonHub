@@ -6,6 +6,7 @@ import { useState } from "react";
 import PasswordField from "@/app/PasswordField";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { getSiteLanguage } from "@/lib/i18n/siteLanguage";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
 // Mirrors middleware.ts's PLATFORM_DOMAIN resolution, but client-side only
@@ -84,7 +85,9 @@ export default function RegisterPage() {
     try {
       await apiRequest(slug, "/auth/register/", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        // `language`: the page language, stored as the account holder's
+        // language (docs/DECISIONS.md § Identity, "Email language").
+        body: JSON.stringify({ email, password, language: getSiteLanguage() }),
       });
       // No auto-login: RegisterView doesn't set auth cookies -- registration
       // only starts the email-verification flow.
