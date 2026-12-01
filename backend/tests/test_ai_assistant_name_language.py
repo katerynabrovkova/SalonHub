@@ -4,7 +4,8 @@ optional `lang` to list_services, get_specialist_info and check_availability;
 the orchestrator hands it to the tool as `name_lang`. Service, category and
 specialist names use it when the salon has enabled it and the name is filled
 in it, otherwise the site language, then the salon's main language (Stage 18
-sub-step 3b). Descriptions, bios, FAQ and the proposal card stay as they are.
+sub-step 3b). Descriptions and bios follow the site language; FAQ and the
+proposal card stay as they are.
 """
 
 import datetime as dt
@@ -45,13 +46,17 @@ def nails(salon):
         return ServiceCategory.objects.create(salon=salon, name={"en": "Nails", "uk": "Нігті"})
 
 
-def _service(salon, category, name: dict[str, str]) -> Service:
+def _service(salon, category, name: dict[str, str], description=None) -> Service:
     with tenant_context(salon.id):
         return Service.objects.create(
             salon=salon,
             category=category,
             name=name,
-            description="Опис українською",
+            description=(
+                {"en": "Description in English", "uk": "Опис українською"}
+                if description is None
+                else description
+            ),
             duration_minutes=60,
             price="500.00",
         )
@@ -73,6 +78,8 @@ def _by_id(result: dict[str, Any]) -> dict[int, dict[str, Any]]:
 
 
 def test_list_services_names_follow_name_lang_and_description_stays(salon, nails):
+    # The description follows the site language, like a specialist's bio
+    # (Stage 18 sub-step 5), not the customer's name language.
     manicure = _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
 
     with tenant_context(salon.id):
@@ -82,6 +89,15 @@ def test_list_services_names_follow_name_lang_and_description_stays(salon, nails
     assert item["name"] == "Manicure"
     assert item["category"] == "Nails"
     assert item["description"] == "Опис українською"
+
+
+def test_list_services_gives_an_empty_string_for_no_description(salon, nails):
+    manicure = _service(salon, nails, {"en": "Manicure"}, description={})
+
+    with tenant_context(salon.id):
+        result = list_services(lang="en")
+
+    assert _by_id(result)[manicure.id]["description"] == ""
 
 
 def test_list_services_unsupported_name_lang_falls_back_to_the_site_language(salon, nails):

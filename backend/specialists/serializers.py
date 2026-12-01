@@ -21,6 +21,7 @@ from typing import Any
 from rest_framework import serializers
 
 from catalog.models import Service
+from catalog.serializers import resolve_description
 from core.serializers import resolve_for_request, validate_translatable
 from specialists.models import Specialist
 
@@ -139,14 +140,12 @@ class ServiceWithPricingSerializer(serializers.ModelSerializer):
     for `entry=specialist`. Deliberately a separate serializer rather than an
     extension of `ServiceMiniSerializer`, which stays id/name-only.
 
-    `description` is a plain passthrough `Meta.fields` entry, not a
-    `SerializerMethodField` — `Service.description` is a plain string field,
-    not a translatable `{lang: str}` dict like `name` (docs/DECISIONS.md §
-    "Stage 14 implementation decisions: services_detail gains a description
-    field").
+    `description` resolves like catalog's ServiceReadSerializer: a string, or
+    null when there is none in the resolved language (Stage 18 sub-step 5).
     """
 
     name = serializers.SerializerMethodField()
+    description = serializers.SerializerMethodField()
 
     class Meta:
         model = Service
@@ -155,6 +154,9 @@ class ServiceWithPricingSerializer(serializers.ModelSerializer):
 
     def get_name(self, obj: Service) -> str:
         return resolve_for_request(self.context, obj, "name")
+
+    def get_description(self, obj: Service) -> str | None:
+        return resolve_description(self.context, obj)
 
 
 class SpecialistReadSerializer(serializers.ModelSerializer):

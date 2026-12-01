@@ -4,10 +4,37 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Func, TextField, Value
 from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Length
+from django.db.models.lookups import LessThanOrEqual
 
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
 from core.translation_completeness import check_tenant_object
+
+# Per language (docs/DECISIONS.md § Localization (content), "Translatable"):
+# the write serializer checks it for a field-level 400, the
+# service_description_max_length_600_per_language CheckConstraint holds it on
+# every write path.
+SERVICE_DESCRIPTION_MAX_LENGTH = 600
+
+
+def _description_length_condition() -> models.Q:
+    """
+    ``length(description ->> '<lang>') <= 600`` for each language in
+    SUPPORTED_LANGUAGES, the same shape as tenants.models'
+    `Salon.about` check: an absent key is SQL NULL, so it passes. Built from
+    the list, so adding a language needs a migration
+    (tests/test_per_language_db_constraints.py::test_no_missing_migrations).
+    """
+    return models.Q(
+        *(
+            LessThanOrEqual(
+                Length(KeyTextTransform(lang, "description")),
+                Value(SERVICE_DESCRIPTION_MAX_LENGTH),
+            )
+            for lang in SUPPORTED_LANGUAGES
+        )
+    )
 
 
 class NullIf(Func):
@@ -101,16 +128,22 @@ class Service(TenantScopedModel, TimeStamped):
     buffer_minutes = models.PositiveIntegerField(default=0)
     ordering = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
-    description = models.CharField(max_length=600, null=True, blank=True)
+    # Translatable and optional: {lang_code: string}, {} for no description.
+    # At most SERVICE_DESCRIPTION_MAX_LENGTH characters per language.
+    description = models.JSONField(default=dict, blank=True)
 
     # The completeness check's field list (core.translation_completeness).
-    translatable_fields: ClassVar[tuple[str, ...]] = ("name",)
+    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "description")
 
     class Meta(TenantScopedModel.Meta):
         abstract = False
         constraints = [
             *TenantScopedModel.Meta.constraints,
             *_name_uniq_per_language("service"),
+            models.CheckConstraint(
+                condition=_description_length_condition(),
+                name="service_description_max_length_600_per_language",
+            ),
         ]
         ordering = ["ordering", "id"]
 

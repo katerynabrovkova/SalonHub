@@ -138,8 +138,6 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Translatable `Service.description`, existing text moved to
-  `{"uk": text}`: approval needed before the model change. [Localization]
 - Languages frontend (decided 30.11.2026): next-intl 4.16.2 (exact pin);
   the address prefix, redirects, switcher and remembered choice; the
   salon's languages fetched by the proxy; dates, plurals and prices
@@ -208,6 +206,10 @@ When an item is done, delete its line here and update its topic section.
   look, Localization]
 - The salon import requires the main and enabled languages explicitly in the
   data file and never relies on the model default (decided 30.11.2026).
+  [Salon onboarding, Localization]
+- The salon import may accept a single salon name and write it to every
+  enabled language (many salons keep one brand name, often in English); the
+  completeness rule still applies to the stored value (decided 01.12.2026).
   [Salon onboarding, Localization]
 - The import refuses a change of working hours or days off that would leave
   existing bookings outside working time, and reports which bookings are
@@ -1071,8 +1073,15 @@ Decided 13.11.2026.
   Python-side `UniqueConstraint.validate()` fails on admin saves). Untranslated
   languages never collide. The serializer error stays generic ("A category
   with this name already exists."), not naming the language.
-- `Service.description`: optional plain text; becomes translatable (see
-  Localization).
+- `Service.description`: optional and translatable (see Localization). The
+  read serializers (`ServiceReadSerializer` and specialists'
+  `ServiceWithPricingSerializer`) share `catalog.serializers.resolve_description`,
+  which gives `null` for no text in the resolved language. The write
+  serializer's `validate_description` runs `validate_translatable`, then the
+  600-character check per language. Both that check and the DB constraint
+  exist because `core.exceptions.exception_handler` turns only
+  `UniqueViolation` into a 400: with the DB check alone, an over-long text
+  through the API is a 500.
   `ServiceCategory.photo`: a URL field like `Specialist.photo` (no upload
   infrastructure yet). Real photo upload: operator upload through the import
   command for the pilot, owner upload later (see "Salon onboarding").
@@ -1892,8 +1901,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   the text itself.
 - **Storage:** each translatable field is a `JSONField` dict
   `{lang: string}`, so a new language needs no new columns. The per-language
-  constraints (name uniqueness in `catalog`, the `Salon.about` length check
-  and `salon_enabled_languages_supported` in `tenants`) are built from
+  constraints (name uniqueness and the `Service.description` length check in
+  `catalog`, the `Salon.about` length check and
+  `salon_enabled_languages_supported` in `tenants`) are built from
   `SUPPORTED_LANGUAGES` (30.11.2026), so adding a language changes the
   models and needs a migration; a test running `makemigrations --check`
   fails until it exists. Rejected: a column per language, a translation
@@ -1911,10 +1921,20 @@ Language decisions dated 13.11.2026 unless marked otherwise.
 - **Translatable:** `ServiceCategory.name`, `Service.name`, `Salon.name`,
   `Salon.about` (max 2000 per language, DB `CheckConstraint`; an absent key
   passes), `Salon.assistant_starters` (a list of dicts), `Specialist.name`,
-  `Specialist.bio`, `Service.description` (decided; existing text moves to
-  `{"uk": text}`; approval needed before the model change; the API returns
-  `null` when there is no description in the resolved language, keeping the
-  frontend contract), notification templates. **Not translatable:**
+  `Specialist.bio`, `Service.description` (model change approved 01.12.2026:
+  optional, `{}` for none; max 600 per language, checked by the write
+  serializer and a DB `CheckConstraint`; the API returns `null` when there is
+  no description in the resolved language, keeping the frontend contract
+  `string | null`; the write API rejects `null`, `{}` clears it). The
+  migration (`catalog/0007`, hand-written because `AlterField` would cast plain
+  text to `jsonb` and fail) moved existing text to `{"uk": text}` and NULL or
+  `""` to `{}`; its reverse copies the `uk` text back and refuses while any
+  row has text in another language. There is no migration test (no
+  production data exists; production starts empty in Stage 23); the
+  dev-database check is the proof: all 30 rows forward, back and forward
+  again. The `bella-demo` seed writes Ukrainian
+  descriptions only, so enabling `en` there needs English descriptions
+  first. Notification templates are translatable too. **Not translatable:**
   `Review.text`, `TimeOff.reason`, `Appointment.cancellation_reason`, salon
   `address`.
 - **`FAQItem` is one language, English:** only the assistant reads it, models
@@ -2483,7 +2503,9 @@ money is a string with the salon currency.
 
 - **`list_services`:** active services with name, category, description,
   duration, price, deposit and amount due at the visit (from the shared money
-  helper; `ai_assistant` contains no money formula).
+  helper; `ai_assistant` contains no money formula). The description is in
+  the site language, like a specialist's bio, never the customer's name
+  language; `""` when there is none.
 - **`get_specialist_info`:** without an id, all active specialists of the
   salon (the description says the list is complete); their active services,
   average rating and review count (no review texts), and weekly working

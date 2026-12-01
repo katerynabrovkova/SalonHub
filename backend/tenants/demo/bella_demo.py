@@ -68,7 +68,9 @@ class ServiceRow:
     category: str
     uk: str
     en: str
-    description: str
+    # Ukrainian only: stored as {"uk": ...}, which the completeness rule
+    # allows while bella-demo has only `uk` enabled.
+    description_uk: str
     duration_minutes: int
     buffer_minutes: int
     price: str
@@ -836,7 +838,7 @@ def _seed_services(
             created["services"] += 1
         service.category = categories[row.category]
         service.name = {"uk": row.uk, "en": row.en}
-        service.description = row.description
+        service.description = {"uk": row.description_uk}
         service.duration_minutes = row.duration_minutes
         service.buffer_minutes = row.buffer_minutes
         service.price = Decimal(row.price)

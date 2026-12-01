@@ -62,11 +62,11 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   `Account.customer` (above), not via any FK on this model.
 - **ServiceCategory** — salon FK, name, ordering. `name` is a translatable
   `JSONField` (§ Content localization).
-- **Service** — salon FK, category FK, name, duration, price, buffer minutes (time
-  blocked on the calendar after the appointment for cleanup/room turnaround, never
-  itself offered as a bookable start — see § 6–7; kept per-service, not salon-wide,
-  because turnaround differs by service). `name` is a translatable `JSONField`
-  (§ Content localization).
+- **Service** — salon FK, category FK, name, description (optional), duration, price,
+  buffer minutes (time blocked on the calendar after the appointment for cleanup/room
+  turnaround, never itself offered as a bookable start — see § 6–7; kept per-service,
+  not salon-wide, because turnaround differs by service). `name` and `description` are
+  translatable `JSONField`s (§ Content localization).
 - **Specialist** — salon FK, name, bio, is_active. No login in this build
   (`docs/DECISIONS.md` § "Business rules"). `name` and `bio` are translatable
   `JSONField`s (§ Content localization).
@@ -622,7 +622,8 @@ field is a `JSONField` storing a
 `{lang_code: string}` dict rather than per-language columns or a translation table, so
 adding a language needs no new columns (only a migration for its per-language
 constraints). Translatable fields: `ServiceCategory.name`,
-`Service.name`, `Salon.name`, `Salon.about` (2000 characters per language, DB check),
+`Service.name`, `Service.description` (600 characters per language, DB check; read as
+`null` when there is none in the resolved language), `Salon.name`, `Salon.about` (2000 characters per language, DB check),
 `Salon.assistant_starters`, `Specialist.name`, `Specialist.bio`, and the notification
 message templates (§ 9).
 Not translatable — customer-authored or internal-only: `Review.text`, `TimeOff.reason`,

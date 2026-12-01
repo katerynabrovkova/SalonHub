@@ -619,7 +619,7 @@ def test_service_description_field_exposed(client, salon, service_category):
             name={"en": "Massage"},
             duration_minutes=60,
             price="500.00",
-            description="A relaxing full-body massage using warm oils.",
+            description={"en": "A relaxing full-body massage using warm oils."},
         )
 
     response = client.get(_service_detail_url(salon, service))
@@ -639,11 +639,114 @@ def test_service_description_max_length_validation(client, salon, admin_account,
     client.force_authenticate(user=admin_account)
     response = client.patch(
         _service_detail_url(salon, service),
-        {"description": "x" * 601},
+        {"description": {"en": "x" * 601}},
         format="json",
     )
 
     assert response.status_code == 400
+    assert response.data["error"]["details"] == {
+        "description": ["Ensure each text has at most 600 characters."]
+    }
+
+
+# --- Stage 18 sub-step 5: Service.description is translatable ----------------
+# docs/DECISIONS.md § Localization (content), "Translatable": a {lang: text}
+# dict, read as the resolved string or null when there is none in the
+# resolved language; written like `name` (shape, keys, completeness), at most
+# 600 characters per language.
+
+
+def _description_service(salon, category, description) -> Service:
+    with tenant_context(salon.id):
+        return Service.objects.create(
+            salon=salon,
+            category=category,
+            name={"en": "Hand care"},
+            duration_minutes=60,
+            price="500.00",
+            description=description,
+        )
+
+
+def test_service_description_resolves_for_the_requested_language(client, salon, service_category):
+    enable_uk(salon)
+    service = _description_service(
+        salon, service_category, {"en": "Soft hands.", "uk": "М'які руки."}
+    )
+
+    uk = client.get(_service_detail_url(salon, service) + "?lang=uk")
+    en = client.get(_service_detail_url(salon, service) + "?lang=en")
+
+    assert uk.data["description"] == "М'які руки."
+    assert en.data["description"] == "Soft hands."
+
+
+def test_service_description_empty_in_the_resolved_language_is_null(
+    client, salon, service_category
+):
+    service = _description_service(salon, service_category, {"en": ""})
+
+    response = client.get(_service_detail_url(salon, service))
+
+    assert response.status_code == 200
+    assert response.data["description"] is None
+
+
+def test_service_description_at_max_length_is_accepted(client, salon, admin_account, service):
+    client.force_authenticate(user=admin_account)
+
+    response = client.patch(
+        _service_detail_url(salon, service), {"description": {"en": "x" * 600}}, format="json"
+    )
+
+    assert response.status_code == 200
+    service.refresh_from_db()
+    assert service.description == {"en": "x" * 600}
+
+
+@pytest.mark.parametrize(
+    ("description", "message"),
+    [
+        ({"en": "Soft hands.", "de": "Weiche Hände."}, "Unsupported language code: 'de'"),
+        ({"en": 5}, "Each text must be a string."),
+        (None, "This field may not be null."),
+    ],
+    ids=["unsupported_language", "non_string_text", "null"],
+)
+def test_service_description_invalid_write_returns_400(
+    client, salon, admin_account, service, description, message
+):
+    client.force_authenticate(user=admin_account)
+
+    response = client.patch(
+        _service_detail_url(salon, service), {"description": description}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert response.data["error"]["details"] == {"description": [message]}
+    service.refresh_from_db()
+    assert service.description == {}
+
+
+def test_service_created_without_description_stores_an_empty_dict(
+    client, salon, admin_account, service_category
+):
+    client.force_authenticate(user=admin_account)
+
+    response = client.post(
+        _service_list_url(salon),
+        {
+            "category_id": service_category.id,
+            "name": {"en": "Pedicure"},
+            "duration_minutes": 30,
+            "price": "100.00",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    with tenant_context(salon.id):
+        assert Service.objects.get(pk=response.data["id"]).description == {}
 
 
 def test_service_category_photo_field_exposed(client, salon, service_category):
@@ -673,7 +776,7 @@ def test_service_mini_serializer_excludes_new_fields(salon, service_category):
             duration_minutes=60,
             price="500.00",
         )
-        service.description = "A relaxing full-body massage."
+        service.description = {"en": "A relaxing full-body massage."}
         service.save(update_fields=["description"])
 
         data = ServiceMiniSerializer(service, context=serializer_context(salon)).data

@@ -5,12 +5,24 @@ context (tenants.middleware.TenantResolutionMiddleware), never from client
 input.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from rest_framework import serializers
 
-from catalog.models import Service, ServiceCategory
+from catalog.models import SERVICE_DESCRIPTION_MAX_LENGTH, Service, ServiceCategory
 from core.serializers import resolve_for_request, validate_translatable
+
+
+def resolve_description(context: Mapping[str, Any], service: Service) -> str | None:
+    """
+    `Service.description` resolved for the request, or None when there is no
+    text in the resolved language (after the main-language fallback): the
+    frontend contract stays ``string | null`` (docs/DECISIONS.md §
+    Localization (content), "Translatable"). Shared by ServiceReadSerializer
+    and specialists' ServiceWithPricingSerializer.
+    """
+    return resolve_for_request(context, service, "description") or None
 
 
 class ServiceCategoryWriteSerializer(serializers.ModelSerializer):
@@ -187,17 +199,32 @@ class ServiceWriteSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("A service with this name already exists.")
         return value
 
+    def validate_description(self, value: dict[str, str]) -> dict[str, str]:
+        """Like `name`: shape and completeness (validate_translatable); `{}`
+        clears it, `null` is rejected by the field itself. Then at most
+        SERVICE_DESCRIPTION_MAX_LENGTH characters per language, here for a
+        field-level 400: the DB CheckConstraint is the guarantee, but a
+        CheckViolation reaching the exception handler would be a 500."""
+        value = validate_translatable(self.context, value)
+        if any(len(text) > SERVICE_DESCRIPTION_MAX_LENGTH for text in value.values()):
+            raise serializers.ValidationError(
+                f"Ensure each text has at most {SERVICE_DESCRIPTION_MAX_LENGTH} characters."
+            )
+        return value
+
 
 class ServiceReadSerializer(serializers.ModelSerializer):
     """
     Read representation: `name` resolved to a plain string for the request's
-    ``?lang=`` (docs/DECISIONS.md § Stage 11.5), and the nested `category`
+    ``?lang=`` (docs/DECISIONS.md § Stage 11.5), `description` to a string or
+    null (resolve_description), and the nested `category`
     (ServiceCategoryMiniSerializer) resolves its own `name` the same way.
     The writable `category_id` is absent here — read shows the nested object.
     """
 
     category = ServiceCategoryMiniSerializer(read_only=True)
     name = serializers.SerializerMethodField()
+    description = serializers.SerializerMethodField()
 
     class Meta:
         model = Service
@@ -219,3 +246,6 @@ class ServiceReadSerializer(serializers.ModelSerializer):
 
     def get_name(self, obj: Service) -> str:
         return resolve_for_request(self.context, obj, "name")
+
+    def get_description(self, obj: Service) -> str | None:
+        return resolve_description(self.context, obj)

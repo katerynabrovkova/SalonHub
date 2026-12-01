@@ -159,7 +159,13 @@ def test_shape_error_rejects_a_non_string_text():
 
 @pytest.mark.parametrize(
     ("kind", "field"),
-    [("category", "name"), ("service", "name"), ("specialist", "name"), ("specialist", "bio")],
+    [
+        ("category", "name"),
+        ("service", "name"),
+        ("service", "description"),
+        ("specialist", "name"),
+        ("specialist", "bio"),
+    ],
 )
 def test_full_clean_rejects_a_field_missing_an_enabled_language(en_uk_salon, kind, field):
     category = _category(en_uk_salon, {"en": "Nails", "uk": "Нігті"})
@@ -184,6 +190,15 @@ def test_full_clean_accepts_objects_complete_in_every_enabled_language(en_uk_sal
 
     for obj in (category, service, specialist):
         _full_clean(obj)
+
+
+def test_full_clean_accepts_an_empty_description_on_a_two_language_salon(en_uk_salon):
+    # A description is optional: {} has no text in any language, so the
+    # completeness rule asks for none.
+    category = _category(en_uk_salon, {"en": "Nails", "uk": "Нігті"})
+    service = _service(en_uk_salon, category, {"en": "Manicure", "uk": "Манікюр"}, description={})
+
+    _full_clean(service)
 
 
 def test_full_clean_rejects_text_only_in_a_language_other_than_the_main_one(salon):
@@ -306,6 +321,19 @@ def test_enabling_a_language_lists_gaps_across_every_translatable_model(salon):
             # The label follows the admin display order (uk, ru, en first).
             f"Specialist #{specialist.pk} «Анна», bio: missing text in: uk.",
         ]
+    }
+
+
+def test_enabling_a_language_lists_a_service_description_without_it(salon):
+    category = _category(salon, {"en": "Nails", "uk": "Нігті"})
+    service = _service(
+        salon, category, {"en": "Manicure", "uk": "Манікюр"}, description={"en": "Soft hands."}
+    )
+
+    errors = _enable(salon, ["en", "uk"])
+
+    assert errors == {
+        "enabled_languages": [f"Service #{service.pk} «Манікюр», description: missing text in: uk."]
     }
 
 
@@ -437,6 +465,37 @@ def test_admin_service_form_refuses_to_drop_an_enabled_language(client, superuse
     assert service.name == {"en": "Manicure", "uk": "Манікюр"}
 
 
+def test_admin_service_form_refuses_a_description_over_600_characters(client, superuser, salon):
+    # The DB CheckConstraint, run by the form's validate_constraints() before
+    # the save, so the operator sees an error instead of a 500.
+    category = _category(salon, {"en": "Nails"})
+    service = _service(salon, category, {"en": "Manicure"})
+    client.force_login(superuser)
+
+    response = client.post(
+        f"/admin/catalog/service/{service.pk}/change/",
+        {
+            "salon": str(salon.id),
+            "category": str(category.id),
+            "name": json.dumps({"en": "Manicure"}),
+            "description": json.dumps({"en": "x" * 601}),
+            "duration_minutes": "60",
+            "price": "500.00",
+            "buffer_minutes": "0",
+            "ordering": "0",
+            "is_active": "on",
+            "_save": "Save",
+        },
+    )
+
+    assert response.status_code == 200
+    errors = _form_errors(response)
+    assert list(errors) == ["__all__"]
+    assert "service_description_max_length_600_per_language" in errors["__all__"][0]
+    service.refresh_from_db()
+    assert service.description == {}
+
+
 def test_admin_salon_form_enables_a_language_when_everything_has_it(client, superuser, salon):
     _category(salon, {"en": "Nails", "uk": "Нігті"})
     client.force_login(superuser)
@@ -531,6 +590,25 @@ def test_api_patch_specialist_bio_missing_an_enabled_language_returns_400(api_cl
     assert _details(response) == {"bio": ["Missing text in: en."]}
 
 
+def test_api_patch_service_description_missing_an_enabled_language_returns_400(
+    api_client, en_uk_salon
+):
+    category = _category(en_uk_salon, {"en": "Nails", "uk": "Нігті"})
+    service = _service(en_uk_salon, category, {"en": "Manicure", "uk": "Манікюр"})
+    _en_uk_staff(api_client, en_uk_salon)
+
+    response = api_client.patch(
+        f"/api/v1/salons/{en_uk_salon.slug}/services/{service.pk}/",
+        {"description": {"en": "Soft hands."}},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert _details(response) == {"description": ["Missing text in: uk."]}
+    service.refresh_from_db()
+    assert service.description == {}
+
+
 def test_api_create_service_with_a_non_string_text_returns_400(
     api_client, salon, admin_account, service_category
 ):
@@ -594,9 +672,8 @@ def _declared_translatable_fields() -> set[str]:
 
 
 def test_every_json_field_is_declared_translatable_or_exempt():
-    # Step 5 (Service.description) and Stage 19 (the home page headline) add
-    # JSONFields: this fails until each is declared on its model, so the
-    # completeness check covers it.
+    # A new JSONField (Stage 19's home page headline, for one) fails this
+    # until it is declared on its model, so the completeness check covers it.
     undeclared = (
         _project_json_fields() - _declared_translatable_fields() - NOT_TRANSLATABLE_JSON_FIELDS
     )

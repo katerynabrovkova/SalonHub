@@ -123,7 +123,7 @@ def test_creates_every_row_from_the_tables(salon):
         for row in demo.SERVICES:
             service = services[row.en]
             assert service.name == {"uk": row.uk, "en": row.en}
-            assert service.description == row.description
+            assert service.description == {"uk": row.description_uk}
             assert service.duration_minutes == row.duration_minutes
             assert service.buffer_minutes == row.buffer_minutes
             assert str(service.price) == row.price
@@ -428,7 +428,7 @@ def test_tables_are_consistent():
         assert set(service.specialists) <= specialist_keys
         assert service.duration_minutes % 15 == 0
         assert service.buffer_minutes % 15 == 0
-        assert service.description
+        assert service.description_uk
 
     for specialist in demo.SPECIALISTS:
         assert specialist.hours

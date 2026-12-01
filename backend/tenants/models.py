@@ -259,8 +259,9 @@ class FAQItem(TenantScopedModel, TimeStamped):
     """
     One salon FAQ question and its answer, read by the AI assistant's get_faq
     tool (docs/DECISIONS.md § Stage 16 planning, "Sub-step 2 details"). One
-    language, not translatable, like Service.description. Inactive items stay
-    in admin and are left out of get_faq. Nothing references a FAQItem, so a
+    language, English, not translatable: the assistant translates the answer
+    (docs/DECISIONS.md § Localization (content)). Inactive items stay in admin
+    and are left out of get_faq. Nothing references a FAQItem, so a
     hard delete is fine.
     """
 

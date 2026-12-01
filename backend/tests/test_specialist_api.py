@@ -708,7 +708,7 @@ def test_services_detail_includes_description(client, salon, service_category, s
             salon=salon,
             category=service_category,
             name={"en": "Manicure"},
-            description="A relaxing hand treatment.",
+            description={"en": "A relaxing hand treatment."},
             duration_minutes=45,
             price="350.00",
         )
@@ -727,7 +727,7 @@ def test_services_detail_handles_null_description(client, salon, service_categor
             salon=salon,
             category=service_category,
             name={"en": "Manicure"},
-            description=None,
+            description={},
             duration_minutes=45,
             price="350.00",
         )
@@ -738,3 +738,28 @@ def test_services_detail_handles_null_description(client, salon, service_categor
     assert response.status_code == 200
     returned = {row["id"]: row for row in response.data["services_detail"]}
     assert returned[service_a.id]["description"] is None
+
+
+def test_services_detail_description_follows_the_requested_language(
+    client, salon, service_category, specialist
+):
+    enable_uk(salon)
+    with tenant_context(salon.id):
+        service_a = Service.objects.create(
+            salon=salon,
+            category=service_category,
+            name={"en": "Manicure", "uk": "Манікюр"},
+            description={
+                "en": "A relaxing hand treatment.",
+                "uk": "Розслабливий догляд за руками.",
+            },
+            duration_minutes=45,
+            price="350.00",
+        )
+        specialist.services.set([service_a], through_defaults={"salon_id": salon.id})
+
+    response = client.get(_specialist_detail_url(salon, specialist) + "?lang=uk")
+
+    assert response.status_code == 200
+    returned = {row["id"]: row for row in response.data["services_detail"]}
+    assert returned[service_a.id]["description"] == "Розслабливий догляд за руками."

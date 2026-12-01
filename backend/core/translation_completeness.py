@@ -5,10 +5,9 @@ The completeness check for translatable fields: the one shared place
 A model declares its translatable fields in two class attributes:
 ``translatable_fields`` (each a ``{lang: text}`` dict) and
 ``translatable_list_fields`` (each a list of such dicts, e.g.
-`Salon.assistant_starters`). A field becoming translatable (Stage 18 step 5's
-`Service.description`, Stage 19's home page headline) is added there and
-nothing else changes; tests/test_translation_completeness.py fails while a
-JSONField is undeclared.
+`Salon.assistant_starters`). A field becoming translatable (Stage 19's home
+page headline, for one) is added there and nothing else changes;
+tests/test_translation_completeness.py fails while a JSONField is undeclared.
 
 - object_errors: one object's own fields against a salon's languages, as
   ``{field: [message]}`` for a Django ValidationError. Each model's clean()

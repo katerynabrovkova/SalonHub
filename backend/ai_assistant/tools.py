@@ -155,7 +155,8 @@ def list_services(*, lang: str, name_lang: object = None) -> dict[str, Any]:
                 "id": service.id,
                 "name": _name(salon, service, lang=lang, name_lang=name_lang),
                 "category": _name(salon, service.category, lang=lang, name_lang=name_lang),
-                "description": service.description or "",
+                # The site language, like a specialist's bio; "" for none.
+                "description": resolve_for_salon(salon, service, "description", lang),
                 "duration_minutes": service.duration_minutes,
                 "price": str(service.price),
                 "deposit": str(breakdown.deposit),

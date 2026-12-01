@@ -1,9 +1,9 @@
 """
 Stage 18 sub-step 2: every per-language database constraint covers every
 language in SUPPORTED_LANGUAGES (docs/DECISIONS.md § Localization (content),
-"Storage"): the `Salon.about` length check and the category and service name
-uniqueness. Parametrized over SUPPORTED_LANGUAGES, so a language added to the
-list without its constraints fails here.
+"Storage"): the `Salon.about` and `Service.description` length checks and the
+category and service name uniqueness. Parametrized over SUPPORTED_LANGUAGES,
+so a language added to the list without its constraints fails here.
 
 Every case writes with .objects.create(), never full_clean(): that is the
 proof the rule holds at the database level. Each failing create() runs in its
@@ -59,6 +59,46 @@ def test_salon_about_at_max_length_in_every_language_saved():
     salon.refresh_from_db()
 
     assert salon.about == about
+
+
+# --- Service.description length -----------------------------------------------
+
+# docs/DECISIONS.md § Localization (content), "Translatable": 600 characters
+# per language, also checked by the write serializer. A literal, not the
+# model constant: this pins the decided number.
+SERVICE_DESCRIPTION_MAX_LENGTH = 600
+
+
+def _create_service(salon, category, description: dict[str, str]) -> Service:
+    with tenant_context(salon.id):
+        return Service.objects.create(
+            salon=salon,
+            category=category,
+            name={"en": "Manicure"},
+            duration_minutes=60,
+            price="500.00",
+            description=description,
+        )
+
+
+@pytest.mark.parametrize("lang", SUPPORTED_LANGUAGES)
+def test_service_description_over_max_length_rejected(salon, service_category, lang):
+    with pytest.raises(IntegrityError) as exc_info:
+        with transaction.atomic():
+            _create_service(
+                salon, service_category, {lang: "x" * (SERVICE_DESCRIPTION_MAX_LENGTH + 1)}
+            )
+
+    assert "service_description_max_length_600_per_language" in str(exc_info.value)
+
+
+def test_service_description_at_max_length_in_every_language_saved(salon, service_category):
+    description = {lang: "x" * SERVICE_DESCRIPTION_MAX_LENGTH for lang in SUPPORTED_LANGUAGES}
+
+    service = _create_service(salon, service_category, description)
+    service.refresh_from_db()
+
+    assert service.description == description
 
 
 # --- Category and service name uniqueness per language ------------------------
