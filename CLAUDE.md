@@ -143,6 +143,9 @@ independent salons without rework.
   variable at the end in parentheses, e.g. `"test_error_shows_fixed_message_($name)"`.
 - **Mocked-fetch frontend tests cannot catch CORS mistakes.** A new custom request or response
   header needs a check in a real browser.
+- **After moving or renaming route folders under `app/`, delete `.next/dev`** (Turbopack's
+  persistent dev cache, in the `frontend_next_cache` volume; a restart keeps it), or HMR panics
+  on the old route and the browser reloads in a loop.
 
 ## Coding conventions
 
