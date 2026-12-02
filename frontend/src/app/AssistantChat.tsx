@@ -77,7 +77,7 @@ import {
   type Ref,
 } from "react";
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 import { ApiError } from "@/lib/api/errors";
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";

@@ -1,34 +1,49 @@
 "use client";
 
-// The one place allowed to import useRouter from next/navigation: the
+// The one place allowed to import useRouter from @/i18n/navigation: the
 // no-restricted-imports rule in eslint.config.mjs exempts only this file.
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
+
+import { useRouter } from "@/i18n/navigation";
+import { pathWithoutLanguage } from "@/lib/i18n/languagePath";
 
 import { start } from "./pendingNavigation";
 import { isRouteChange } from "./shouldTrackClick";
 
-type Router = ReturnType<typeof useRouter>;
+type IntlRouter = ReturnType<typeof useRouter>;
+type NavigateArgs<M extends "push" | "replace"> = [
+  href: string,
+  options?: Parameters<IntlRouter[M]>[1],
+];
+
+/** The language-aware router, with targets limited to strings (every caller
+ * passes one, and only a string can be compared with the current URL). */
+export type Router = Omit<IntlRouter, "push" | "replace"> & {
+  push: (...args: NavigateArgs<"push">) => void;
+  replace: (...args: NavigateArgs<"replace">) => void;
+};
 
 /**
- * `useRouter` whose `push`/`replace` call `start()` first when the target
- * differs from the current URL (docs/DECISIONS.md § Stage 17 sub-step order,
- * 17.6c). The current URL comes from `window.location`, not usePathname /
- * useSearchParams, so call-site tests that mock next/navigation with only
- * `useRouter` keep working. Arguments are passed through unchanged, and the
- * router methods are looked up only when called, since those mocks may
- * provide only one of them.
+ * The language-aware router (it adds the page's language prefix to every
+ * target, docs/DECISIONS.md § Frontend › "Navigation") whose `push`/`replace`
+ * call `start()` first when the target differs from the current URL
+ * (docs/DECISIONS.md § Stage 17 sub-step order, 17.6c). Targets are passed
+ * without a prefix, so they are compared with the current address without
+ * its prefix. The current URL comes from `window.location`, not usePathname /
+ * useSearchParams, so call-site tests that mock only `useRouter` keep
+ * working. Arguments are passed through unchanged, and the router methods are
+ * looked up only when called, since those mocks may provide only one of them.
  */
 export function useNavigatingRouter(): Router {
   const router = useRouter();
   return useMemo<Router>(
     () => ({
       ...router,
-      push: (...args: Parameters<Router["push"]>) => {
+      push: (...args: NavigateArgs<"push">) => {
         startIfRouteChange(args[0]);
         return router.push(...args);
       },
-      replace: (...args: Parameters<Router["replace"]>) => {
+      replace: (...args: NavigateArgs<"replace">) => {
         startIfRouteChange(args[0]);
         return router.replace(...args);
       },
@@ -38,7 +53,9 @@ export function useNavigatingRouter(): Router {
 }
 
 function startIfRouteChange(href: string): void {
-  if (isRouteChange(href, window.location.href)) {
+  const current = new URL(window.location.href);
+  current.pathname = pathWithoutLanguage(current.pathname);
+  if (isRouteChange(href, current.href)) {
     start();
   }
 }

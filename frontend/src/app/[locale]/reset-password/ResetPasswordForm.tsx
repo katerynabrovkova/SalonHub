@@ -29,7 +29,7 @@
  * partial hash.
  */
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useNavigatingRouter } from "@/lib/navigation/useNavigatingRouter";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 

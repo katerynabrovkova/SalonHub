@@ -17,7 +17,7 @@
  * other error keeps all values.
  */
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useNavigatingRouter } from "@/lib/navigation/useNavigatingRouter";
 import { useState, type FormEvent } from "react";
 

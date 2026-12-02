@@ -24,7 +24,7 @@
  * (SpecialistSelectionGrid) puts the "grid" card inside a radio label, where
  * a link would be a nested interactive element.
  */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 import { initials } from "@/lib/format/initials";
 import { reviewCount } from "@/lib/i18n/reviewCount";

@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 import { getServiceCategories, type ServiceCategory } from "@/lib/catalog/getServiceCategories";
 import { getServicesPage } from "@/lib/catalog/getServicesPage";

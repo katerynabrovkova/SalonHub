@@ -30,7 +30,7 @@
  * "Продовжити"; nobody logged in goes to /login, labelled "Увійти".
  * `refresh()` never rejects, so a logged-out visitor stays logged out.
  */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/app/AuthContext";

@@ -20,7 +20,7 @@
  * external library.
  */
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useNavigatingRouter } from "@/lib/navigation/useNavigatingRouter";
 import { useEffect, useRef, useState } from "react";
 

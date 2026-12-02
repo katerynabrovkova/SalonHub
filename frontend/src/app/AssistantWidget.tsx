@@ -29,7 +29,6 @@
  * Neutral styling only; the look is finished in the design pass.
  */
 
-import { usePathname } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -40,6 +39,9 @@ import {
   type KeyboardEvent,
 } from "react";
 
+// The address without its language prefix, so the allowlist stays one set of
+// paths for every language (docs/DECISIONS.md § Frontend › "Navigation").
+import { usePathname } from "@/i18n/navigation";
 import { isAssistantPath } from "@/lib/assistant/isAssistantPath";
 import { readWidgetMode, storeWidgetMode, type WidgetMode } from "@/lib/assistant/widgetMode";
 import {

@@ -25,7 +25,7 @@
  * is absent from that object entirely and still needs a (disabled) place in
  * the strip.
  */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useNavigatingRouter } from "@/lib/navigation/useNavigatingRouter";
 import { useState } from "react";
 

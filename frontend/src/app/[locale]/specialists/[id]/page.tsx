@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 import { getSpecialistDetailPage } from "@/lib/specialists/getSpecialistDetailPage";
 import { SALON_SLUG_HEADER } from "@/proxy";

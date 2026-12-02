@@ -13,7 +13,7 @@
  * phone chat).
  */
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 import { bookingSlotUrl, bookingTimeUrl, type ProposalCard } from "@/lib/assistant/proposalCard";
 import { formatSlotForSummary } from "@/lib/booking/formatSlotForSummary";

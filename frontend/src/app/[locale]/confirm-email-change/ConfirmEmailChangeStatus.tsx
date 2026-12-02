@@ -18,7 +18,7 @@
  *
  * Errors map by code to fixed texts, never the server's message.
  */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/app/AuthContext";

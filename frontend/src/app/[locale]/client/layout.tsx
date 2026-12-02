@@ -24,6 +24,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import { useAuth } from "@/app/AuthContext";
 import { saveReturnPath } from "@/lib/auth/returnPath";
+import { pathWithoutLanguage } from "@/lib/i18n/languagePath";
 
 import VerificationBanner from "./VerificationBanner";
 
@@ -57,8 +58,10 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
     }
     // Only a lost session remembers where the user was and goes to plain
     // "/login" (§ "Session renewal and session lifetime", "S3 design
-    // details", item 5).
-    saveReturnPath(window.location.pathname + window.location.search);
+    // details", item 5). Saved without the language prefix: the login page
+    // returns there through the language-aware router, which adds it
+    // (docs/DECISIONS.md § Frontend › "Navigation").
+    saveReturnPath(pathWithoutLanguage(window.location.pathname) + window.location.search);
     router.replace("/login");
   }, [loading, me, loggedOutDeliberately, router]);
 

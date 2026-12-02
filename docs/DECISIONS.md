@@ -139,21 +139,18 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages frontend (decided 30.11.2026): next-intl 4.16.2 (exact pin);
-  the address prefix, redirects, switcher and remembered choice; the
-  salon's languages fetched by the proxy; dates, plurals and prices
-  formatted in the page language; the shared formatting helpers in
-  translation files (today there is no mechanism and all interface text is
-  hardcoded Ukrainian). [Localization, Frontend: site language]
+- Languages frontend (decided 30.11.2026): the switcher and remembered
+  choice; dates, plurals and prices formatted in the page language; the
+  shared formatting helpers in translation files (next-intl is in place with
+  no messages yet; all interface text is still hardcoded Ukrainian).
+  [Localization, Frontend: site language]
 - Languages sub-step order (decided 30.11.2026), each its own RED/GREEN
   cycle; steps 2 and 5 need approval before the model change: 1 salon
   language fields and migration; 2 `ka`/`ru` with the new constraints; 3
   the main-language fallback and request-language rule (may split into 3a
   helpers, API and admin, 3b notifications and assistant); 4 the
   completeness check; 5 `Service.description` to JSON; 6 the account
-  holder's language; 8 next-intl foundation (`proxy.ts`, `[locale]`,
-  redirects, a spike on `x-salon-slug` and `useNavigatingRouter`, the
-  browser check of the hash-token pages); 9 switcher and remembered choice;
+  holder's language; 9 switcher and remembered choice;
   10 formatting: dates and plurals in the frontend, and prices by one rule
   (a Python helper for emails and the assistant, the frontend `formatPrice`
   following the same rule, kept in step by the same set of test cases in
@@ -309,6 +306,12 @@ When an item is done, delete its line here and update its topic section.
   Batumi, UTC+4, it shows yesterday between 00:00 and 04:00).
 - Review dates (`ReviewsList`) have no `timeZone`, so they can shift a day.
 - `apiRequest` throws a raw `SyntaxError` on an empty or non-JSON error body.
+- `/booking/pay` redesign: the client-side push from the booking form to
+  `/booking/pay` shows the dev-only React error "Encountered a script tag
+  while rendering React component" (since 11.11.2026; nothing is broken: the
+  pay token is in sessionStorage before the push). Render
+  `FragmentTokenScript` only into the server HTML, so a client-side
+  navigation does not recreate it. [Booking flow, Guest token]
 
 #### Frontend error handling (found 17.11.2026, fix with the Stage 20 redesign at the latest)
 
@@ -442,6 +445,12 @@ When an item is done, delete its line here and update its topic section.
   automatically). [Ops]
 - Measure whether the proxy's per-page-view lookup of the salon's languages
   needs caching. [Frontend: site language]
+- Once the site is deployed, repeat the email-link check in Firefox and in
+  Safari on a phone: the five links with a `#` token (manage, pay,
+  reset-password, verify-email, confirm-email-change) opened without a
+  language prefix must redirect to the prefixed page and keep the token
+  (checked only in Chrome, 02.12.2026). [Frontend: site language, Guest
+  token]
 
 ### Stage 25 (pilot launch)
 
@@ -2402,9 +2411,25 @@ generated OpenAPI client). Pins: see "Dependency pins".
 
 ### Navigation
 
+- **Navigation keeps the page's language** (decided 02.12.2026): code passes
+  and stores addresses without the language prefix, and `Link`,
+  `usePathname`, `redirect` and the router come from `@/i18n/navigation`
+  (next-intl's `createNavigation`), which add the current prefix (or, for
+  `usePathname`, leave it out). A click or a router navigation therefore
+  never goes through the proxy's redirect, which could switch to the browser
+  language. The return path after login is saved without the prefix. ESLint
+  forbids `next/link`, and `usePathname`, `redirect` and `permanentRedirect`
+  from `next/navigation`; `NavigationProgress` alone reads Next's own
+  `usePathname`, because it ends on any change of the real address. In
+  component tests, `vitest.setup.ts` replaces `@/i18n/navigation` with a
+  passthrough to `next/link` and each test's `next/navigation` mock, so those
+  tests see unprefixed hrefs; the prefixing is tested against the real
+  module in `src/i18n/navigation.test.tsx`.
 - **Every `router.push`/`replace` goes through `useNavigatingRouter`;**
-  an ESLint `no-restricted-imports` rule forbids `useRouter` from
-  `next/navigation` elsewhere. Together with a capture-phase link-click
+  it wraps the language-aware router and compares its unprefixed target
+  with the current address without its prefix. ESLint forbids `useRouter`
+  from `next/navigation`, and from `@/i18n/navigation` outside that hook.
+  Together with a capture-phase link-click
   listener this drives a site-wide progress bar (shown only after a short
   delay, ends when the URL changes, 10 s safety timeout, nothing on
   back/forward, modifier clicks or external links) and an

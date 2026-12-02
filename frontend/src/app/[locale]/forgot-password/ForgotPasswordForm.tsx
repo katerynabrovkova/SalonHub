@@ -14,7 +14,7 @@
  * limit is per IP and reveals nothing about accounts.
  */
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useState, type FormEvent } from "react";
 
 import { apiRequest } from "@/lib/api/client";

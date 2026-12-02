@@ -17,7 +17,7 @@
  * redirects the same way instead of showing an error.
  */
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useNavigatingRouter } from "@/lib/navigation/useNavigatingRouter";
 import { useEffect, useState, type FormEvent } from "react";
 

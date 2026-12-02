@@ -25,7 +25,7 @@
  * reloads the detail, which shows the real state or the invalid-link message;
  * anything else (network, 5xx) shows an error and keeps the button.
  */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { ApiError } from "@/lib/api/errors";

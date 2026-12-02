@@ -3,7 +3,7 @@
  * and both step-4 forms (docs/DECISIONS.md § "Fix: the specialist must
  * perform the service").
  */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 import { buildChooseAnotherSpecialistUrl } from "@/lib/booking/step3Errors";
 

@@ -10,7 +10,7 @@
  * to — contact info stays out of the URL entirely (Stage 14.C).
  */
 import { headers } from "next/headers";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
 
 import { classifyStep3Error } from "@/lib/booking/step3Errors";

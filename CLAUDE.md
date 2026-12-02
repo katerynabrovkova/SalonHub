@@ -163,6 +163,10 @@ independent salons without rework.
   rows in the same salon and act on the one with the higher pk.
 - Frontend: never import `useRouter` from `next/navigation` directly (lint-enforced); use
   `lib/navigation/useNavigatingRouter.ts` so the navigation progress bar sees every navigation.
+  Take `Link`, `usePathname` and `redirect` from `@/i18n/navigation`, never from `next/link` or
+  `next/navigation` (lint-enforced), and pass addresses without the language prefix: those
+  helpers add the current one. Component tests get a passthrough of `@/i18n/navigation` from
+  `vitest.setup.ts`, so they see unprefixed hrefs.
 - Frontend: build server-side backend URLs only through `lib/api/internalApiUrl.ts` (reading
   `process.env.INTERNAL_API_URL` anywhere else is lint-enforced); every backend request carries
   the site language as `lang=`, from `lib/i18n/siteLanguage.ts` in the browser and

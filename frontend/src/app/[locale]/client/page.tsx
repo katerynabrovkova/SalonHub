@@ -38,7 +38,7 @@
  * appointments list finishing its own fetch.
  */
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { apiRequest } from "@/lib/api/client";

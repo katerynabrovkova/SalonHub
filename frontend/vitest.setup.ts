@@ -1,7 +1,27 @@
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
+
+// docs/DECISIONS.md § Frontend › "Navigation": components take Link,
+// useRouter (through useNavigatingRouter) and usePathname from
+// @/i18n/navigation, which adds the page's language prefix and needs
+// next-intl's provider. In component tests it is a passthrough to next/link
+// and to whatever next/navigation mock the test file sets up, so those tests
+// keep asserting the unprefixed hrefs the code passes. The prefixing itself is
+// tested against the real module in src/i18n/navigation.test.tsx, which
+// unmocks it.
+vi.mock("@/i18n/navigation", async () => {
+  const navigation = await import("next/navigation");
+  const link = await import("next/link");
+  return {
+    Link: link.default,
+    useRouter: () => navigation.useRouter(),
+    usePathname: () => navigation.usePathname(),
+    redirect: (...args: Parameters<typeof navigation.redirect>) => navigation.redirect(...args),
+    getPathname: ({ href }: { href: string }) => href,
+  };
+});
 
 // vitest.config.mts doesn't set `test.globals: true`, so RTL's automatic
 // afterEach(cleanup) (which only registers when it finds a global `afterEach`)

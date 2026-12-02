@@ -178,6 +178,29 @@ describe("ClientLayout return path", () => {
     expect(replaceMock).toHaveBeenCalledWith("/login");
   });
 
+  it("test_the_saved_return_path_has_no_language_prefix", () => {
+    // docs/DECISIONS.md § Frontend › "Navigation": the login page navigates
+    // to it through the language-aware router, which adds the current
+    // language; a stored prefix would double it, and isSafeReturnPath only
+    // accepts /client paths.
+    window.history.pushState({}, "", "/ka/client/profile?tab=x");
+    mockedUseAuth.mockReturnValue({
+      me: null,
+      loading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      loggedOutDeliberately: false,
+    });
+
+    render(
+      <ClientLayout>
+        <Children />
+      </ClientLayout>,
+    );
+
+    expect(sessionStorage.getItem("salonhub:return-path")).toBe("/client/profile?tab=x");
+  });
+
   // docs/DECISIONS.md § "Item 9 decisions (change password): ending
   // sessions", "Frontend details, decided 06.10.2026", point 2, refined
   // 15.10.2026: mounting with no account after a deliberate logout (Back, a
