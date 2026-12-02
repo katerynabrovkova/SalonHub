@@ -2298,6 +2298,16 @@ generated OpenAPI client). Pins: see "Dependency pins".
   check with the project's Next 16 version and the proxy convention.
   Installed with an exact version pin (4.16.2); the `package-lock.json`
   changes are reviewed before commit.
+- **The redirects are our own proxy's, not next-intl's middleware**
+  (decided 02.12.2026, after the Stage 18 step 8 spike): `proxy.ts` decides
+  every language redirect and passes the language to the app in its own
+  request header, next to `x-salon-slug`; next-intl is used for the request
+  config, the client provider and its navigation helpers only. Reason:
+  next-intl's middleware treats a language the salon has not enabled as an
+  ordinary path segment, so `/en/other` on a salon with only `uk` enabled
+  went to `/uk/en/other` instead of `/uk/other`. Its handling of our
+  request headers and its no-cookie setting both worked; this rule alone
+  decided it.
 - **The proxy gets the salon's enabled and main languages** (decided
   30.11.2026) with a plain backend request per page view, no cache: correct
   by construction, and pilot traffic is small (measuring the need for a
