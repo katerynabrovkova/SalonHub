@@ -17,5 +17,9 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     setupFiles: ["./vitest.setup.ts"],
+    // next-intl's ESM imports `next/navigation` without a file extension,
+    // which Node's resolver rejects when the package is loaded externally;
+    // inlining lets Vite resolve it (found in the Stage 18 step 8 spike).
+    server: { deps: { inline: ["next-intl"] } },
   },
 });

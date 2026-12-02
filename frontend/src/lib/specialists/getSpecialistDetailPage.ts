@@ -33,7 +33,7 @@ export async function getSpecialistDetailPage(
   slug: string,
   id: number,
 ): Promise<SpecialistDetail | null> {
-  const response = await fetch(internalApiUrl(slug, `/specialists/${id}/`));
+  const response = await fetch(await internalApiUrl(slug, `/specialists/${id}/`));
   if (response.status === 404) {
     return null;
   }

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // docs/DECISIONS.md § Frontend › "Site language" and "API client": every
 // server-side fetcher builds its INTERNAL_API_URL request through one shared
-// helper that always adds the site language as `lang=`. The language module
-// is mocked to "en", not the real "uk", so each test proves the code reads
-// the module rather than its own "uk" literal; the helper is wrapped in a
-// spy (real behaviour kept) so each test also proves the fetcher goes
-// through it rather than adding `lang` on its own.
-vi.mock("@/lib/i18n/siteLanguage", () => ({
-  getSiteLanguage: () => "en",
+// helper that always adds the site language as `lang=`. The server language
+// module is mocked to "en", not the "uk" fallback, so each test proves the
+// code reads the request's language rather than its own "uk" literal; the
+// helper is wrapped in a spy (real behaviour kept) so each test also proves
+// the fetcher goes through it rather than adding `lang` on its own.
+vi.mock("@/lib/i18n/serverSiteLanguage", () => ({
+  getServerSiteLanguage: async () => "en",
 }));
 
 vi.mock("@/lib/api/internalApiUrl", async (importOriginal) => {

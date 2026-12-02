@@ -5,22 +5,24 @@
  * forget it. An ESLint rule keeps `process.env.INTERNAL_API_URL` out of every
  * other file.
  *
- * `params` keep their order; `lang` always comes last and always from
- * `lib/i18n/siteLanguage.ts`, overriding any `lang` a caller passed.
+ * `params` keep their order; `lang` always comes last and always the
+ * request's site language (`getServerSiteLanguage()`, the address prefix the
+ * proxy accepted), overriding any `lang` a caller passed. Async because the
+ * request's headers are.
  *
  * `buildInternalApiUrl` takes the language as an argument, for the one
  * caller that runs before the site language exists: the proxy, which fetches
  * the salon's languages to decide it. Every other caller uses
  * `internalApiUrl`.
  */
-import { getSiteLanguage } from "@/lib/i18n/siteLanguage";
+import { getServerSiteLanguage } from "@/lib/i18n/serverSiteLanguage";
 
-export function internalApiUrl(
+export async function internalApiUrl(
   slug: string,
   path: string,
   params: Record<string, string> = {},
-): string {
-  return buildInternalApiUrl(slug, path, params, getSiteLanguage());
+): Promise<string> {
+  return buildInternalApiUrl(slug, path, params, await getServerSiteLanguage());
 }
 
 export function buildInternalApiUrl(

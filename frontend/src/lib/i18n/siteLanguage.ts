@@ -1,14 +1,27 @@
 /**
- * The site language: the single source of the language the site is shown in
- * (docs/DECISIONS.md § Frontend › "Site language"). It drives `<html lang>`,
- * the `?lang=` of every backend request (added by `apiRequest`,
- * `guestApiRequest`, `internalApiUrl` and the assistant API), and the
- * `language` a guest booking and a registration send (stored as the guest
- * customer's or the new account holder's email language).
+ * The site language in the browser (docs/DECISIONS.md § Frontend › "Site
+ * language"): the language prefix of the page address. It drives the `?lang=`
+ * of every browser backend request (added by `apiRequest`, `guestApiRequest`
+ * and the assistant API) and the `language` a guest booking and a
+ * registration send (stored as the guest customer's or the new account
+ * holder's email language).
  *
- * A constant for now. When the UI language switcher exists, this reads the
- * customer's choice instead; the callers stay the same.
+ * Server code reads the same language with `getServerSiteLanguage()` from
+ * `serverSiteLanguage.ts`, a separate module because it imports
+ * `next/headers`, which must stay out of the client bundle.
  */
-export function getSiteLanguage(): string {
-  return "uk";
+import { isSupportedLanguage, type Language } from "./languages";
+
+/** Only a guard: the proxy redirects every page to an address with a
+ * platform-language prefix. */
+export const SITE_LANGUAGE_FALLBACK: Language = "uk";
+
+export function getSiteLanguage(): Language {
+  if (typeof window === "undefined") {
+    throw new Error(
+      "getSiteLanguage() reads the page address and runs only in the browser; server code uses getServerSiteLanguage().",
+    );
+  }
+  const first = window.location.pathname.split("/")[1] ?? "";
+  return isSupportedLanguage(first) ? first : SITE_LANGUAGE_FALLBACK;
 }

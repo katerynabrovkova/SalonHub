@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Node environment, so there is no page address to read the language from;
+// siteLanguageConsumers.test.tsx proves the assistant URL carries it.
+vi.mock("@/lib/i18n/siteLanguage", () => ({ getSiteLanguage: () => "uk" }));
+
 import { ApiError } from "@/lib/api/errors";
 
 import { getAssistantHistory, sendAssistantMessage } from "./assistantApi";

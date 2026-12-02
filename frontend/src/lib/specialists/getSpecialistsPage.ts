@@ -60,7 +60,7 @@ export async function getSpecialistsPage(
     params.service = service;
   }
 
-  const response = await fetch(internalApiUrl(slug, "/specialists/", params));
+  const response = await fetch(await internalApiUrl(slug, "/specialists/", params));
   if (!response.ok) {
     throw new Error(`Failed to fetch specialists page ${page} for salon ${slug}`);
   }

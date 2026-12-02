@@ -55,7 +55,7 @@ export async function getServicesPage(
     params.category = category;
   }
 
-  const response = await fetch(internalApiUrl(slug, "/services/", params));
+  const response = await fetch(await internalApiUrl(slug, "/services/", params));
   if (!response.ok) {
     throw new Error(`Failed to fetch services page ${page} for salon ${slug}`);
   }

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { notFound } from "next/navigation";
+import { NextIntlClientProvider } from "next-intl";
 import { Suspense } from "react";
 import "../globals.css";
 
-import { getSiteLanguage } from "@/lib/i18n/siteLanguage";
+import { isSupportedLanguage } from "@/lib/i18n/languages";
 
 import AssistantWidgetLoader from "../AssistantWidgetLoader";
 import { AuthProvider } from "../AuthContext";
@@ -24,20 +26,36 @@ export const metadata: Metadata = {
   description: "Платформа онлайн-запису для салонів краси.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/[locale]">) {
+/**
+ * The root layout, under the language prefix (docs/DECISIONS.md § Frontend ›
+ * "Site language"): `<html lang>` is the address language, and every page
+ * gets next-intl's provider in it. The proxy only lets platform languages
+ * through, so `notFound()` is a guard for a request that bypassed it.
+ * NextIntlClientProvider is not a Suspense boundary, so the guest-token
+ * scripts still reach the browser before hydration (see "Booking > Guest
+ * token").
+ */
+export default async function RootLayout({ children, params }: LayoutProps<"/[locale]">) {
+  const { locale } = await params;
+  if (!isSupportedLanguage(locale)) {
+    notFound();
+  }
+
   return (
     <html
-      lang={getSiteLanguage()}
+      lang={locale}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Suspense fallback={null}>
-          <NavigationProgress />
-        </Suspense>
-        <AuthProvider>{children}</AuthProvider>
-        <Suspense fallback={null}>
-          <AssistantWidgetLoader />
-        </Suspense>
+        <NextIntlClientProvider locale={locale}>
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
+          <AuthProvider>{children}</AuthProvider>
+          <Suspense fallback={null}>
+            <AssistantWidgetLoader />
+          </Suspense>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

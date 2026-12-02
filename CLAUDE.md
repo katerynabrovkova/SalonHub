@@ -165,7 +165,8 @@ independent salons without rework.
   `lib/navigation/useNavigatingRouter.ts` so the navigation progress bar sees every navigation.
 - Frontend: build server-side backend URLs only through `lib/api/internalApiUrl.ts` (reading
   `process.env.INTERNAL_API_URL` anywhere else is lint-enforced); every backend request carries
-  the site language from `lib/i18n/siteLanguage.ts` as `lang=`.
+  the site language as `lang=`, from `lib/i18n/siteLanguage.ts` in the browser and
+  `lib/i18n/serverSiteLanguage.ts` on the server.
 - Frontend design rules live in docs/design/ (start with docs/design/README.md); read only the file relevant to the task.
 
 ## Running the project

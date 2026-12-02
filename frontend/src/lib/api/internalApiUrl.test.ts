@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The language module is mocked to "en", not the real "uk", so the tests
-// prove the helper reads the module rather than its own literal.
-vi.mock("@/lib/i18n/siteLanguage", () => ({
-  getSiteLanguage: () => "en",
+// The server language module is mocked to "en", not the "uk" fallback, so
+// the tests prove the helper reads the request's language rather than its
+// own literal.
+vi.mock("@/lib/i18n/serverSiteLanguage", () => ({
+  getServerSiteLanguage: async () => "en",
 }));
 
 import { buildInternalApiUrl, internalApiUrl } from "./internalApiUrl";
@@ -13,15 +14,15 @@ beforeEach(() => {
 });
 
 describe("internalApiUrl", () => {
-  it("test_builds_the_salon_url_with_only_the_site_language", () => {
-    expect(internalApiUrl("bella-demo", "/reviews/")).toBe(
+  it("test_builds_the_salon_url_with_only_the_site_language", async () => {
+    expect(await internalApiUrl("bella-demo", "/reviews/")).toBe(
       "http://backend:8000/api/v1/salons/bella-demo/reviews/?lang=en",
     );
   });
 
-  it("test_keeps_params_in_order_encoded_and_adds_the_site_language_last", () => {
+  it("test_keeps_params_in_order_encoded_and_adds_the_site_language_last", async () => {
     expect(
-      internalApiUrl("bella-demo", "/availability/", {
+      await internalApiUrl("bella-demo", "/availability/", {
         service: "5",
         date_from: "2026-08-17T09:00:00+03:00",
       }),
@@ -30,8 +31,10 @@ describe("internalApiUrl", () => {
     );
   });
 
-  it("test_a_caller_lang_param_never_overrides_the_site_language", () => {
-    const url = new URL(internalApiUrl("bella-demo", "/services/", { lang: "uk", page: "2" }));
+  it("test_a_caller_lang_param_never_overrides_the_site_language", async () => {
+    const url = new URL(
+      await internalApiUrl("bella-demo", "/services/", { lang: "uk", page: "2" }),
+    );
 
     expect(url.searchParams.getAll("lang")).toEqual(["en"]);
     expect(url.searchParams.get("page")).toBe("2");

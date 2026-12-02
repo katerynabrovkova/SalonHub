@@ -1,19 +1,17 @@
+import { useLocale } from "next-intl";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-// docs/DECISIONS.md § Frontend › "Site language": <html lang> reads the site
-// language from lib/i18n/siteLanguage.ts. Mocked to "en", not the real
-// "uk", so the test proves the layout reads the module rather than its own
-// literal.
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n/languages";
+
+// docs/DECISIONS.md § Frontend › "Site language": <html lang> is the language
+// of the page address (the [locale] segment the proxy accepted), and every
+// page gets next-intl's provider in that language.
 //
 // Rendered to static markup in the node environment, not with Testing
 // Library: render() mounts into a <div>, where an <html> element is invalid
-// nesting. Everything the layout renders around `children` is mocked; the
-// only thing under test is the <html> element's lang attribute.
-vi.mock("@/lib/i18n/siteLanguage", () => ({
-  getSiteLanguage: () => "en",
-}));
+// nesting. Everything the layout renders around `children` is mocked.
 
 vi.mock("next/font/google", () => ({
   Geist: () => ({ variable: "font-sans" }),
@@ -28,12 +26,33 @@ vi.mock("../AuthContext", () => ({
 
 import RootLayout from "./layout";
 
-describe("RootLayout", () => {
-  it("test_html_lang_is_the_site_language", () => {
-    const markup = renderToStaticMarkup(
-      <RootLayout {...({ children: <main>page</main> } as unknown as LayoutProps<"/[locale]">)} />,
-    );
+function ShowLocale() {
+  return <p>locale={useLocale()}</p>;
+}
 
-    expect(markup).toMatch(/^<html[^>]*\slang="en"/);
+async function renderLayout(locale: string, children: ReactNode = <main>page</main>) {
+  const element = await RootLayout({
+    children,
+    params: Promise.resolve({ locale }),
+  } as unknown as LayoutProps<"/[locale]">);
+  return renderToStaticMarkup(element);
+}
+
+describe("RootLayout", () => {
+  it.each(SUPPORTED_LANGUAGES)("test_html_lang_is_the_address_language_(%s)", async (language) => {
+    expect(await renderLayout(language)).toMatch(new RegExp(`^<html[^>]*\\slang="${language}"`));
+  });
+
+  it.each(["de", "EN", "favicon.ico"])(
+    "test_a_segment_that_is_not_a_platform_language_is_a_404_(%s)",
+    async (segment) => {
+      await expect(renderLayout(segment)).rejects.toMatchObject({
+        digest: expect.stringContaining("404"),
+      });
+    },
+  );
+
+  it("test_pages_get_the_intl_provider_in_the_address_language", async () => {
+    expect(await renderLayout("ka", <ShowLocale />)).toContain("locale=ka");
   });
 });

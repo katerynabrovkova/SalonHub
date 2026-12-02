@@ -47,7 +47,7 @@ export interface FlatReview {
 }
 
 export async function getReviews(slug: string): Promise<FlatReview[]> {
-  const response = await fetch(internalApiUrl(slug, "/reviews/"));
+  const response = await fetch(await internalApiUrl(slug, "/reviews/"));
   if (!response.ok) {
     throw new Error(`Failed to fetch reviews for salon ${slug}`);
   }

@@ -8,6 +8,7 @@ import {
   pickBrowserLanguage,
   type SiteLanguages,
 } from "@/lib/i18n/localeRoute";
+import { SITE_LANGUAGE_HEADER } from "@/lib/i18n/siteLanguageHeader";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
 
@@ -24,8 +25,9 @@ export const SALON_SLUG_HEADER = "x-salon-slug";
 
 /** Header carrying the page language (the address prefix the proxy accepted)
  * into the downstream request (docs/DECISIONS.md § Frontend › "Site
- * language"). Like the slug, never taken from the client. */
-export const SITE_LANGUAGE_HEADER = "x-site-language";
+ * language"). Like the slug, never taken from the client. Defined in its own
+ * module, which `serverSiteLanguage.ts` reads it from. */
+export { SITE_LANGUAGE_HEADER };
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const host = request.headers.get("host") ?? "";

@@ -22,7 +22,7 @@ export interface ServiceDetail {
 }
 
 export async function getServiceDetailPage(slug: string, id: number): Promise<ServiceDetail | null> {
-  const response = await fetch(internalApiUrl(slug, `/services/${id}/`));
+  const response = await fetch(await internalApiUrl(slug, `/services/${id}/`));
   if (response.status === 404) {
     return null;
   }

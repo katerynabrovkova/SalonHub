@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// No request here, so the request's language is mocked (siteLanguageServerFetchers.test.ts
+// proves the fetchers read it).
+vi.mock("@/lib/i18n/serverSiteLanguage", () => ({ getServerSiteLanguage: async () => "uk" }));
+
 import { getSpecialistDetailPage } from "./getSpecialistDetailPage";
 
 // Server-only var (docs/DECISIONS.md § Fix: separate server-side API URL for

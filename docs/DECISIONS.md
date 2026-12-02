@@ -2267,14 +2267,21 @@ generated OpenAPI client). Pins: see "Dependency pins".
 
 ### Site language
 
-- **One module is the single source of the site language** (decided
-  11.11.2026): `lib/i18n/siteLanguage.ts`, whose `getSiteLanguage()` today
-  returns `"uk"`. The guest booking helper (`createGuestBooking`) and the
-  register page add it as `language`; an account booking sends no language
-  (see Identity).
-  `<html lang>` and the assistant API's `?lang=` read it from that module,
-  never their own `"uk"` literal. Once language prefixes exist, the module
-  reads the language from the page address instead of a constant.
+- **The page address is the single source of the site language** (decided
+  11.11.2026; read from the address since 02.12.2026). In the browser,
+  `getSiteLanguage()` in `lib/i18n/siteLanguage.ts` reads the address prefix
+  and throws outside the browser. On the server, `getServerSiteLanguage()` in
+  `lib/i18n/serverSiteLanguage.ts` reads the prefix the proxy accepted from
+  its `x-site-language` header; it is a separate module because it imports
+  `next/headers`, which must stay out of the client bundle. Both fall back to
+  `uk` only as a guard (the proxy gives every page a prefix). `<html lang>` is
+  the layout's `[locale]` segment, and a segment that is not a platform
+  language is a 404. next-intl's provider wraps every page in that language,
+  and its request config takes the locale from `getServerSiteLanguage()`
+  (no messages until Stage 20). The guest booking helper
+  (`createGuestBooking`) and the register page add the site language as
+  `language`; an account booking sends no language (see Identity). No code
+  uses its own `"uk"` literal for the site language.
 - **The language is a prefix of the page address** (decided 13.11.2026):
   `/ka/...`, `/en/...`, `/ru/...`, `/uk/...`. The prefix always wins; a
   prefix for a language the salon has not enabled redirects to the same page
@@ -2383,7 +2390,9 @@ generated OpenAPI client). Pins: see "Dependency pins".
   stay unchanged. Server-side fetchers that call the backend through
   `INTERNAL_API_URL` build their URLs through one shared helper,
   `internalApiUrl` (`lib/api/internalApiUrl.ts`), that always adds `lang`
-  from the same module. An ESLint `no-restricted-syntax` rule forbids reading
+  from `getServerSiteLanguage()` (so it is async); its `buildInternalApiUrl`
+  takes the language as an argument, for the proxy only, which fetches the
+  salon's languages before the page language exists. An ESLint `no-restricted-syntax` rule forbids reading
   `process.env.INTERNAL_API_URL` anywhere except that file and its test
   (assigning it in a test stays allowed), the same kind of guard as the
   `useRouter` rule.

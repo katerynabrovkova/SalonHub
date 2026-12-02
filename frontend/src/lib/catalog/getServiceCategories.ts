@@ -32,7 +32,9 @@ interface DrfPage<T> {
 }
 
 export async function getServiceCategories(slug: string): Promise<ServiceCategory[]> {
-  const url = internalApiUrl(slug, "/categories/", { page_size: String(CATEGORIES_PAGE_SIZE) });
+  const url = await internalApiUrl(slug, "/categories/", {
+    page_size: String(CATEGORIES_PAGE_SIZE),
+  });
 
   const response = await fetch(url);
   if (!response.ok) {

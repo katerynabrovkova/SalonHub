@@ -24,7 +24,7 @@ export interface SalonInfo {
  * (docs/DECISIONS.md § Frontend › "Site language").
  */
 export async function getSalonInfoPage(slug: string): Promise<SalonInfo> {
-  const response = await fetch(internalApiUrl(slug, "/"));
+  const response = await fetch(await internalApiUrl(slug, "/"));
   if (!response.ok) {
     throw new Error(`Failed to fetch salon info for salon ${slug}`);
   }

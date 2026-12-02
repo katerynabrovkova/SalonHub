@@ -41,7 +41,7 @@ export async function getAvailability(
     params.specialist = specialist;
   }
 
-  const response = await fetch(internalApiUrl(slug, "/availability/", params));
+  const response = await fetch(await internalApiUrl(slug, "/availability/", params));
   if (!response.ok) {
     throw apiErrorFromBody(response.status, await response.json());
   }
