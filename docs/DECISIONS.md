@@ -2311,11 +2311,23 @@ generated OpenAPI client). Pins: see "Dependency pins".
   went to `/uk/en/other` instead of `/uk/other`. Its handling of our
   request headers and its no-cookie setting both worked; this rule alone
   decided it.
+- **How the proxy answers** (02.12.2026): a page it serves gets the
+  accepted prefix in the `x-site-language` request header; any incoming
+  `x-site-language` is deleted, the same rule as `x-salon-slug` (see
+  "Routing and hosts"). A redirect is a 307 with `Cache-Control: no-store`
+  and `Vary: Accept-Language` (the answer depends on the browser and on the
+  salon's settings) and a location of path and query only, so the browser
+  keeps an email link's `#` part. Nothing under `/_next` and no path with a
+  dot goes through the proxy, so assets, dev HMR and files like
+  `favicon.ico` are never redirected.
 - **The proxy gets the salon's enabled and main languages** (decided
   30.11.2026) with a plain backend request per page view, no cache: correct
   by construction, and pilot traffic is small (measuring the need for a
   cache: see register). The request has a 2-second timeout, so a backend
-  that hangs does not hang every page view (decided 02.12.2026).
+  that hangs does not hang every page view (decided 02.12.2026). It runs
+  before the page language is known, so its `lang` is the address prefix,
+  otherwise the browser language if it is a platform language, otherwise
+  `uk` (decided 02.12.2026); the two fields it reads ignore `lang`.
 - **The browser language** (decided 02.12.2026) is the first entry of the
   `Accept-Language` header, in preference order, whose base language (`ru`
   for `ru-RU`) is enabled; `*` and `q=0` entries never count. Only an exact

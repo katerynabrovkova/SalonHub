@@ -1,17 +1,30 @@
 import { NextRequest, type NextResponse } from "next/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { proxy, SALON_SLUG_HEADER } from "./proxy";
+vi.mock("@/lib/tenants/getSalonLanguages", () => ({
+  getSalonLanguages: vi.fn(),
+}));
+
+import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
+
+import { config, proxy, SALON_SLUG_HEADER, SITE_LANGUAGE_HEADER } from "./proxy";
 
 // docs/DECISIONS.md § "Stage 17 sub-step order", 17.3a: the salon is always
 // resolved by the server from the host, never chosen by a client-sent
-// x-salon-slug header. Hosts use the dev `localhost` suffix, which
+// x-salon-slug header. docs/DECISIONS.md § Frontend › "Site language": the
+// proxy decides the language redirects and passes the page language in its
+// own request header. Hosts use the dev `localhost` suffix, which
 // resolveSlugFromHost treats the same regardless of PLATFORM_DOMAIN.
 
-function requestFor(host: string, spoofedSlug: string): NextRequest {
-  return new NextRequest(`http://${host}/services`, {
-    headers: { host, [SALON_SLUG_HEADER]: spoofedSlug },
-  });
+const SALON_HOST = "bella-demo.localhost:3000";
+const APEX_HOST = "localhost:3000";
+
+function request(
+  host: string,
+  pathAndQuery: string,
+  headers: Record<string, string> = {},
+): NextRequest {
+  return new NextRequest(`http://${host}${pathAndQuery}`, { headers: { host, ...headers } });
 }
 
 /**
@@ -22,10 +35,10 @@ function requestFor(host: string, spoofedSlug: string): NextRequest {
  * listed headers are kept, each taking its `x-middleware-request-<name>`
  * value.
  */
-function forwardedRequestHeaders(request: NextRequest, response: NextResponse): Headers {
+function forwardedRequestHeaders(req: NextRequest, response: NextResponse): Headers {
   const override = response.headers.get("x-middleware-override-headers");
   if (override === null) {
-    return new Headers(request.headers);
+    return new Headers(req.headers);
   }
   const forwarded = new Headers();
   for (const name of override.split(",").map((key) => key.trim())) {
@@ -37,17 +50,30 @@ function forwardedRequestHeaders(request: NextRequest, response: NextResponse): 
   return forwarded;
 }
 
-describe("proxy", () => {
+/** The redirect target as path + query + hash, whatever form Next gives it. */
+function redirectTarget(req: NextRequest, response: NextResponse): string {
+  const location = response.headers.get("location");
+  expect(location).not.toBeNull();
+  const url = new URL(location as string, req.url);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+beforeEach(() => {
+  vi.mocked(getSalonLanguages).mockReset();
+  vi.mocked(getSalonLanguages).mockResolvedValue({ main: "uk", enabled: ["uk"] });
+});
+
+describe("proxy: salon header", () => {
   it.each([
-    { name: "apex", host: "localhost:3000" },
+    { name: "apex", host: APEX_HOST },
     { name: "www", host: "www.localhost:3000" },
     { name: "unrecognised_host", host: "example.org" },
   ])(
     "test_client_sent_salon_header_is_removed_without_a_resolved_salon_($name)",
-    ({ host }) => {
-      const request = requestFor(host, "bella-demo");
+    async ({ host }) => {
+      const req = request(host, "/en/services", { [SALON_SLUG_HEADER]: "bella-demo" });
 
-      const forwarded = forwardedRequestHeaders(request, proxy(request));
+      const forwarded = forwardedRequestHeaders(req, await proxy(req));
 
       expect(forwarded.get(SALON_SLUG_HEADER)).toBeNull();
       // Only the spoofed header is dropped; the rest of the request is kept.
@@ -55,11 +81,153 @@ describe("proxy", () => {
     },
   );
 
-  it("test_salon_subdomain_gets_its_own_slug_over_a_client_sent_one", () => {
-    const request = requestFor("bella-demo.localhost:3000", "other-salon");
+  it("test_salon_subdomain_gets_its_own_slug_over_a_client_sent_one", async () => {
+    const req = request(SALON_HOST, "/uk/services", { [SALON_SLUG_HEADER]: "other-salon" });
 
-    const forwarded = forwardedRequestHeaders(request, proxy(request));
+    const forwarded = forwardedRequestHeaders(req, await proxy(req));
 
     expect(forwarded.get(SALON_SLUG_HEADER)).toBe("bella-demo");
   });
+});
+
+describe("proxy: serving a page", () => {
+  it("test_an_enabled_prefix_passes_the_language_to_the_app", async () => {
+    const req = request(SALON_HOST, "/uk/services");
+
+    const response = await proxy(req);
+
+    expect(response.headers.get("location")).toBeNull();
+    expect(forwardedRequestHeaders(req, response).get(SITE_LANGUAGE_HEADER)).toBe("uk");
+  });
+
+  it("test_a_client_sent_language_header_never_reaches_the_app", async () => {
+    const req = request(SALON_HOST, "/uk/services", { [SITE_LANGUAGE_HEADER]: "ka" });
+
+    const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+    expect(forwarded.get(SITE_LANGUAGE_HEADER)).toBe("uk");
+  });
+});
+
+describe("proxy: redirects", () => {
+  it("test_an_address_without_a_prefix_redirects_temporarily_keeping_the_query", async () => {
+    const req = request(SALON_HOST, "/appointments/5/manage?q=1", { "accept-language": "en" });
+
+    const response = await proxy(req);
+
+    expect(response.status).toBe(307);
+    expect(redirectTarget(req, response)).toBe("/uk/appointments/5/manage?q=1");
+  });
+
+  it("test_a_redirect_is_never_cached_and_varies_by_browser_language", async () => {
+    const response = await proxy(request(SALON_HOST, "/services"));
+
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("vary")).toContain("Accept-Language");
+  });
+
+  it("test_a_redirect_location_has_no_fragment_so_the_email_token_survives", async () => {
+    const req = request(SALON_HOST, "/booking/pay");
+
+    const response = await proxy(req);
+
+    expect(response.headers.get("location")).not.toContain("#");
+    expect(redirectTarget(req, response)).toBe("/uk/booking/pay");
+  });
+
+  it("test_a_prefix_the_salon_has_not_enabled_goes_to_the_main_language", async () => {
+    const req = request(SALON_HOST, "/en/other?x=1");
+
+    const response = await proxy(req);
+
+    expect(response.status).toBe(307);
+    expect(redirectTarget(req, response)).toBe("/uk/other?x=1");
+  });
+
+  it("test_no_prefix_goes_to_the_browser_language_the_salon_enabled", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue({ main: "ka", enabled: ["ka", "en"] });
+    const req = request(SALON_HOST, "/services", { "accept-language": "ru-RU,ru;q=0.9,en;q=0.8" });
+
+    expect(redirectTarget(req, await proxy(req))).toBe("/en/services");
+  });
+});
+
+describe("proxy: where the languages come from", () => {
+  it.each([
+    { name: "prefix", path: "/ka/services", accept: "en", lang: "ka" },
+    { name: "browser_language", path: "/services", accept: "ru-RU,en;q=0.5", lang: "ru" },
+    { name: "fallback_uk", path: "/services", accept: "de-DE", lang: "uk" },
+    { name: "no_header", path: "/services", accept: null, lang: "uk" },
+  ])("test_the_languages_request_carries_a_language_($name)", async ({ path, accept, lang }) => {
+    const headers: Record<string, string> = accept === null ? {} : { "accept-language": accept };
+
+    await proxy(request(SALON_HOST, path, headers));
+
+    expect(getSalonLanguages).toHaveBeenCalledWith("bella-demo", lang);
+  });
+
+  it("test_the_apex_never_fetches_and_falls_back_to_english", async () => {
+    const req = request(APEX_HOST, "/", { "accept-language": "de" });
+
+    const response = await proxy(req);
+
+    expect(getSalonLanguages).not.toHaveBeenCalled();
+    expect(redirectTarget(req, response)).toBe("/en");
+  });
+
+  it("test_the_apex_serves_any_platform_language", async () => {
+    const req = request(APEX_HOST, "/ka");
+
+    expect(forwardedRequestHeaders(req, await proxy(req)).get(SITE_LANGUAGE_HEADER)).toBe("ka");
+  });
+
+  it("test_when_the_languages_are_unavailable_a_platform_prefix_is_served", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(null);
+    const req = request(SALON_HOST, "/ru/services");
+
+    const response = await proxy(req);
+
+    expect(response.headers.get("location")).toBeNull();
+    expect(forwardedRequestHeaders(req, response).get(SITE_LANGUAGE_HEADER)).toBe("ru");
+    expect(forwardedRequestHeaders(req, response).get(SALON_SLUG_HEADER)).toBe("bella-demo");
+  });
+
+  it.each([
+    { name: "browser_platform_language", accept: "ru", target: "/ru/services" },
+    { name: "otherwise_uk", accept: "de", target: "/uk/services" },
+  ])(
+    "test_when_the_languages_are_unavailable_no_prefix_goes_to_the_browser_language_or_uk_($name)",
+    async ({ accept, target }) => {
+      vi.mocked(getSalonLanguages).mockResolvedValue(null);
+      const req = request(SALON_HOST, "/services", { "accept-language": accept });
+
+      expect(redirectTarget(req, await proxy(req))).toBe(target);
+    },
+  );
+});
+
+describe("proxy: matcher", () => {
+  // The matcher is a single regular expression group; Next matches it
+  // against the whole pathname.
+  const matches = (pathname: string) =>
+    config.matcher.some((pattern) => new RegExp(`^${pattern}$`).test(pathname));
+
+  it.each([
+    "/_next/static/chunks/app.js",
+    "/_next/image",
+    "/_next/webpack-hmr",
+    "/_next/data/build/page.json",
+    "/favicon.ico",
+    "/robots.txt",
+    "/logo.png",
+  ])("test_internals_and_files_skip_the_proxy_(%s)", (pathname) => {
+    expect(matches(pathname)).toBe(false);
+  });
+
+  it.each(["/", "/services", "/uk", "/uk/appointments/5/manage", "/booking/pay"])(
+    "test_pages_go_through_the_proxy_(%s)",
+    (pathname) => {
+      expect(matches(pathname)).toBe(true);
+    },
+  );
 });

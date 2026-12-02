@@ -1,6 +1,15 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { isSupportedLanguage, type Language, SUPPORTED_LANGUAGES } from "@/lib/i18n/languages";
+import {
+  APEX_LANGUAGES,
+  decideLocaleRoute,
+  LANGUAGES_WHEN_UNAVAILABLE,
+  pickBrowserLanguage,
+  type SiteLanguages,
+} from "@/lib/i18n/localeRoute";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
+import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
 
 // The proxy runs server-side (Node.js runtime), so a plain server env var would
 // work here. We use the NEXT_PUBLIC_ name because the active salon slug is also
@@ -13,33 +22,79 @@ const PLATFORM_DOMAIN =
 /** Header carrying the resolved tenant slug into the downstream request. */
 export const SALON_SLUG_HEADER = "x-salon-slug";
 
-export function proxy(request: NextRequest): NextResponse {
+/** Header carrying the page language (the address prefix the proxy accepted)
+ * into the downstream request (docs/DECISIONS.md § Frontend › "Site
+ * language"). Like the slug, never taken from the client. */
+export const SITE_LANGUAGE_HEADER = "x-site-language";
+
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const host = request.headers.get("host") ?? "";
   const slug = resolveSlugFromHost(host, PLATFORM_DOMAIN);
+  const acceptLanguage = request.headers.get("accept-language");
+  const { pathname, search } = request.nextUrl;
 
   // Idiomatic Next.js way to pass request-scoped data to Server Components:
   // clone the incoming headers, add ours, and hand them back via
   // NextResponse.next({ request }). A cookie would persist to the browser and a
   // rewrite would change the matched route — neither is wanted; we only need
-  // the value readable server-side for this one request.
+  // the values readable server-side for this one request.
   const requestHeaders = new Headers(request.headers);
-
+  // Client-sent values must never reach the app, or the client would choose
+  // the salon or the language (docs/DECISIONS.md § "Stage 17 sub-step order",
+  // 17.3a).
+  requestHeaders.delete(SITE_LANGUAGE_HEADER);
   if (slug === null) {
-    // Apex / www / unrecognized host — no salon. A client-sent x-salon-slug
-    // must never reach the app, or the client would choose the salon
-    // (docs/DECISIONS.md § "Stage 17 sub-step order", 17.3a). The apex
-    // placeholder page is a separate step.
+    // Apex / www / unrecognized host — no salon.
     requestHeaders.delete(SALON_SLUG_HEADER);
-    return NextResponse.next({ request: { headers: requestHeaders } });
+  } else {
+    requestHeaders.set(SALON_SLUG_HEADER, slug);
   }
 
-  requestHeaders.set(SALON_SLUG_HEADER, slug);
+  const languages = await languagesFor(slug, pathname, acceptLanguage);
+  const route = decideLocaleRoute(pathname, search, acceptLanguage, languages);
 
+  if (route.kind === "redirect") {
+    // Temporary and never cached: the answer depends on the browser and on the
+    // salon's settings. The location is path and query only, so the browser
+    // keeps an email link's #token across the redirect.
+    const response = NextResponse.redirect(new URL(route.location, request.url), 307);
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Vary", "Accept-Language");
+    return response;
+  }
+
+  requestHeaders.set(SITE_LANGUAGE_HEADER, route.language);
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
+async function languagesFor(
+  slug: string | null,
+  pathname: string,
+  acceptLanguage: string | null,
+): Promise<SiteLanguages> {
+  if (slug === null) {
+    return APEX_LANGUAGES;
+  }
+  return (
+    (await getSalonLanguages(slug, requestLanguage(pathname, acceptLanguage))) ??
+    LANGUAGES_WHEN_UNAVAILABLE
+  );
+}
+
+/** The `lang` of the languages request, which runs before the page language
+ * is known: the address prefix, otherwise the browser language, otherwise
+ * `uk`. The fields read from that response ignore it. */
+function requestLanguage(pathname: string, acceptLanguage: string | null): Language {
+  const first = pathname.split("/")[1] ?? "";
+  if (isSupportedLanguage(first)) {
+    return first;
+  }
+  return pickBrowserLanguage(acceptLanguage, SUPPORTED_LANGUAGES) ?? "uk";
+}
+
 export const config = {
-  // Run on every path except Next.js internals and static assets — the
-  // pattern recommended by the Next.js proxy (formerly middleware) docs.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // Every page goes through the proxy; nothing under /_next (assets, images,
+  // dev HMR, data) and no path with a dot (favicon.ico, robots.txt, images)
+  // does, so none of them is ever redirected.
+  matcher: ["/((?!_next|.*\\..*).*)"],
 };
