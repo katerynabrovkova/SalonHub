@@ -6,7 +6,7 @@ vi.mock("@/lib/i18n/siteLanguage", () => ({
   getSiteLanguage: () => "en",
 }));
 
-import { internalApiUrl } from "./internalApiUrl";
+import { buildInternalApiUrl, internalApiUrl } from "./internalApiUrl";
 
 beforeEach(() => {
   process.env.INTERNAL_API_URL = "http://backend:8000";
@@ -34,6 +34,21 @@ describe("internalApiUrl", () => {
     const url = new URL(internalApiUrl("bella-demo", "/services/", { lang: "uk", page: "2" }));
 
     expect(url.searchParams.getAll("lang")).toEqual(["en"]);
+    expect(url.searchParams.get("page")).toBe("2");
+  });
+});
+
+describe("buildInternalApiUrl", () => {
+  it("test_uses_the_given_language_not_the_site_language", () => {
+    expect(buildInternalApiUrl("bella-demo", "/", {}, "ka")).toBe(
+      "http://backend:8000/api/v1/salons/bella-demo/?lang=ka",
+    );
+  });
+
+  it("test_a_caller_lang_param_never_overrides_the_given_language", () => {
+    const url = new URL(buildInternalApiUrl("bella-demo", "/", { lang: "uk", page: "2" }, "ru"));
+
+    expect(url.searchParams.getAll("lang")).toEqual(["ru"]);
     expect(url.searchParams.get("page")).toBe("2");
   });
 });

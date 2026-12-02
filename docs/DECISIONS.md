@@ -237,6 +237,11 @@ When an item is done, delete its line here and update its topic section.
   fallback) and `Account.language` is stored but not used for them; booking
   emails and reminders already use it. [Notifications, Localization,
   Identity]
+- Email links in that same translation step (decided 02.12.2026): every
+  link in an email carries the recipient's email language as its address
+  prefix. Until then the links have no prefix and the redirect sends them to
+  the browser language, not the recipient's. [Notifications, Frontend: site
+  language]
 - Salon home page (today "Сторінка салону в розробці."). [Frontend]
 - Site navigation: nothing links to `/specialists` or `/services`. [Frontend]
 - Per-salon look settings applied on every page of the pilot template.
@@ -2309,7 +2314,23 @@ generated OpenAPI client). Pins: see "Dependency pins".
 - **The proxy gets the salon's enabled and main languages** (decided
   30.11.2026) with a plain backend request per page view, no cache: correct
   by construction, and pilot traffic is small (measuring the need for a
-  cache: see register).
+  cache: see register). The request has a 2-second timeout, so a backend
+  that hangs does not hang every page view (decided 02.12.2026).
+- **The browser language** (decided 02.12.2026) is the first entry of the
+  `Accept-Language` header, in preference order, whose base language (`ru`
+  for `ru-RU`) is enabled; `*` and `q=0` entries never count. Only an exact
+  lowercase platform code is a prefix (`/EN/...` and `/en-US/...` are
+  addresses without one).
+- **The apex has no salon** (decided 02.12.2026): every platform language
+  counts as enabled and the fallback is English, the marketing site's rule
+  (see "Marketing site").
+- **When the salon's languages cannot be fetched** (decided 02.12.2026:
+  network error, timeout, any non-2xx including an unknown salon, or a
+  response without valid languages), the proxy never fails the page: an
+  address with any platform prefix is served as it is (the backend answers a
+  language the salon has not enabled in the main language), and one without
+  a prefix goes to the browser language if it is a platform language,
+  otherwise `uk`. One warning is logged with the slug and the reason only.
 - **Dates, plurals and prices are formatted in the page language** (decided
   30.11.2026, formats in Localization): the hardcoded `"uk-UA"` locales and
   `Intl.PluralRules("uk")` in `lib/i18n/reviewCount.ts` are replaced in
