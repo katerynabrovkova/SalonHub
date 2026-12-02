@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 
 import { getSpecialistDetailPage } from "@/lib/specialists/getSpecialistDetailPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
 import SpecialistCard from "../SpecialistCard";
 

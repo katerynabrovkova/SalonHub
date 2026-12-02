@@ -15,7 +15,7 @@ vi.mock("./PaymentStatus", () => ({
 
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { buildFragmentTokenScript, PAY_TOKEN_SCRIPT_CONFIG } from "@/lib/security/fragmentTokenScript";
 
 import BookingPayPage from "./page";

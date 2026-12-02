@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 
 import { getSpecialistsPage } from "@/lib/specialists/getSpecialistsPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
 import SpecialistCard from "./SpecialistCard";
 

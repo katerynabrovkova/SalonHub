@@ -16,7 +16,7 @@ vi.mock("./ResetPasswordForm", () => ({
 
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { buildFragmentTokenScript, RESET_LINK_SCRIPT_CONFIG } from "@/lib/security/fragmentTokenScript";
 
 import ResetPasswordPage from "./page";

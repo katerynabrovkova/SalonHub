@@ -24,7 +24,7 @@ import type { Me } from "@/lib/auth/Me";
 import { consumeReturnPath } from "@/lib/auth/returnPath";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
-// Mirrors middleware.ts's PLATFORM_DOMAIN resolution, but client-side only
+// Mirrors proxy.ts's PLATFORM_DOMAIN resolution, but client-side only
 // `NEXT_PUBLIC_*` env vars are ever inlined into the browser bundle
 // (docs/DECISIONS.md § "Frontend routing: subdomain-based") — same pattern
 // app/login/page.tsx used before this refactor.

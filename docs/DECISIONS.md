@@ -171,8 +171,6 @@ When an item is done, delete its line here and update its topic section.
   for whole amounts; booking emails and the assistant write "109 UAH". All
   three move to the price format decided on 30.11.2026 in step 10, by one
   rule (see the sub-step order above). [Localization]
-- Rename `middleware.ts` to the Next 16 proxy convention (the language prefix
-  rework rewrites it anyway). [Frontend]
 
 ### Stage 19 (salon content backend)
 
@@ -2322,7 +2320,7 @@ generated OpenAPI client). Pins: see "Dependency pins".
 - **Each salon is its own subdomain:** `<slug>.salonhub.com` in production,
   `<slug>.localhost:3000` in dev (no hosts-file edit needed). The apex domain
   serves a placeholder until the marketing site exists.
-- **The salon is resolved from the host only.** `middleware.ts` sets the
+- **The salon is resolved from the host only.** `proxy.ts` sets the
   `x-salon-slug` request header for a resolved salon and **deletes any
   incoming one** otherwise, so a client can never choose the salon.
 - **Browser credentialed calls (`apiRequest`)** build their base URL from

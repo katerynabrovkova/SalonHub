@@ -14,7 +14,7 @@ import { headers } from "next/headers";
 
 import FragmentTokenScript from "@/app/FragmentTokenScript";
 import { RESET_LINK_SCRIPT_CONFIG } from "@/lib/security/fragmentTokenScript";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
 import ResetPasswordForm from "./ResetPasswordForm";
 

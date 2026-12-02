@@ -31,7 +31,7 @@ import { getServiceCategories } from "@/lib/catalog/getServiceCategories";
 import { getServicesPage, type Service } from "@/lib/catalog/getServicesPage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { headers } from "next/headers";
 
 import ServicesPage from "./page";

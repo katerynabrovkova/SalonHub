@@ -61,7 +61,7 @@ import {
 } from "@/lib/specialists/getSpecialistDetailPage";
 import { getSpecialistsPage, type Specialist } from "@/lib/specialists/getSpecialistsPage";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { headers } from "next/headers";
 
 import { BookingContactInfoProvider } from "./BookingContactInfoContext";

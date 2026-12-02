@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/errors";
 import { getSiteLanguage } from "@/lib/i18n/siteLanguage";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
-// Mirrors middleware.ts's PLATFORM_DOMAIN resolution, but client-side only
+// Mirrors proxy.ts's PLATFORM_DOMAIN resolution, but client-side only
 // `NEXT_PUBLIC_*` env vars are ever inlined into the browser bundle
 // (docs/DECISIONS.md § "Frontend routing: subdomain-based") — same pattern
 // login/page.tsx uses.

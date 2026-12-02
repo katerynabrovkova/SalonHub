@@ -15,7 +15,7 @@ vi.mock("./ManageAppointment", () => ({
 
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { buildFragmentTokenScript, manageTokenScriptConfig } from "@/lib/security/fragmentTokenScript";
 
 import ManageAppointmentPage from "./page";

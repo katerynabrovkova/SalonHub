@@ -34,7 +34,7 @@ vi.mock("./AssistantWidget", () => ({
 
 // Imported after the mocks above so the mocked modules are what the loader sees.
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { headers } from "next/headers";
 
 import AssistantWidgetLoader from "./AssistantWidgetLoader";

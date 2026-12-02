@@ -47,7 +47,7 @@ vi.mock("@/lib/tenants/getSalonInfoPage", () => ({
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
 import { readSessionId } from "@/lib/assistant/sessionId";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { headers } from "next/headers";
 
 import AssistantWidget from "./AssistantWidget";

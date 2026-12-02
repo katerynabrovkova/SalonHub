@@ -19,7 +19,7 @@ vi.mock("./ConfirmEmailChangeStatus", () => ({
 }));
 
 // Imported after the mocks above so the mocked modules are what page.tsx sees.
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { headers } from "next/headers";
 
 import ConfirmEmailChangePage from "./page";

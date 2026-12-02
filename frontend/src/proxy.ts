@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
-// Middleware runs server-side (Edge Runtime), so a plain server env var would
+// The proxy runs server-side (Node.js runtime), so a plain server env var would
 // work here. We use the NEXT_PUBLIC_ name because the active salon slug is also
 // useful to client components later, and reading one canonical var keeps the
 // two in sync. The literal fallback mirrors the backend's PLATFORM_DOMAIN
@@ -13,7 +13,7 @@ const PLATFORM_DOMAIN =
 /** Header carrying the resolved tenant slug into the downstream request. */
 export const SALON_SLUG_HEADER = "x-salon-slug";
 
-export function middleware(request: NextRequest): NextResponse {
+export function proxy(request: NextRequest): NextResponse {
   const host = request.headers.get("host") ?? "";
   const slug = resolveSlugFromHost(host, PLATFORM_DOMAIN);
 
@@ -40,6 +40,6 @@ export function middleware(request: NextRequest): NextResponse {
 
 export const config = {
   // Run on every path except Next.js internals and static assets — the
-  // pattern recommended by the Next.js middleware docs.
+  // pattern recommended by the Next.js proxy (formerly middleware) docs.
   matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

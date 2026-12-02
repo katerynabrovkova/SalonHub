@@ -20,7 +20,7 @@ import { groupAvailabilityByDay } from "@/lib/scheduling/groupAvailabilityByDay"
 import { getSpecialistDetailPage } from "@/lib/specialists/getSpecialistDetailPage";
 import { getSpecialistsPage } from "@/lib/specialists/getSpecialistsPage";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
 import ServiceSelectionGrid from "../services/ServiceSelectionGrid";
 import SpecialistSelectionGrid from "../specialists/SpecialistSelectionGrid";

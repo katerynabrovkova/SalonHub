@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 
 import { getSalonInfoPage, type SalonInfo } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
 import AssistantWidget from "./AssistantWidget";
 
@@ -13,7 +13,7 @@ import AssistantWidget from "./AssistantWidget";
  * from the salon-info fetch (unknown salon, backend down) or when the salon
  * has the assistant off. The catch is what keeps a failed fetch here from
  * breaking every other page through the root layout. The slug comes only
- * from the middleware header, which is resolved from the host (17.3a).
+ * from the proxy header, which is resolved from the host (17.3a).
  *
  * The salon info comes in the site language (`getSalonInfoPage` always sends
  * it, the same value as `<html lang>` in layout.tsx), so the salon name in

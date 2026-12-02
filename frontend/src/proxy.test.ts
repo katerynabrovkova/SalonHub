@@ -1,7 +1,7 @@
 import { NextRequest, type NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 
-import { middleware, SALON_SLUG_HEADER } from "./middleware";
+import { proxy, SALON_SLUG_HEADER } from "./proxy";
 
 // docs/DECISIONS.md § "Stage 17 sub-step order", 17.3a: the salon is always
 // resolved by the server from the host, never chosen by a client-sent
@@ -15,8 +15,8 @@ function requestFor(host: string, spoofedSlug: string): NextRequest {
 }
 
 /**
- * The request headers the app receives after the middleware ran. Mirrors how
- * Next.js applies a middleware response (next/dist/server/lib/router-utils/
+ * The request headers the app receives after the proxy ran. Mirrors how
+ * Next.js applies a proxy response (next/dist/server/lib/router-utils/
  * resolve-routes.js, the `x-middleware-override-headers` branch): without
  * that header the incoming request goes through unchanged; with it, only the
  * listed headers are kept, each taking its `x-middleware-request-<name>`
@@ -37,7 +37,7 @@ function forwardedRequestHeaders(request: NextRequest, response: NextResponse): 
   return forwarded;
 }
 
-describe("middleware", () => {
+describe("proxy", () => {
   it.each([
     { name: "apex", host: "localhost:3000" },
     { name: "www", host: "www.localhost:3000" },
@@ -47,7 +47,7 @@ describe("middleware", () => {
     ({ host }) => {
       const request = requestFor(host, "bella-demo");
 
-      const forwarded = forwardedRequestHeaders(request, middleware(request));
+      const forwarded = forwardedRequestHeaders(request, proxy(request));
 
       expect(forwarded.get(SALON_SLUG_HEADER)).toBeNull();
       // Only the spoofed header is dropped; the rest of the request is kept.
@@ -58,7 +58,7 @@ describe("middleware", () => {
   it("test_salon_subdomain_gets_its_own_slug_over_a_client_sent_one", () => {
     const request = requestFor("bella-demo.localhost:3000", "other-salon");
 
-    const forwarded = forwardedRequestHeaders(request, middleware(request));
+    const forwarded = forwardedRequestHeaders(request, proxy(request));
 
     expect(forwarded.get(SALON_SLUG_HEADER)).toBe("bella-demo");
   });

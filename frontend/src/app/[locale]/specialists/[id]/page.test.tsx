@@ -26,7 +26,7 @@ import {
   getSpecialistDetailPage,
   type SpecialistDetail,
 } from "@/lib/specialists/getSpecialistDetailPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 import { headers } from "next/headers";
 
 import SpecialistDetailPage from "./page";

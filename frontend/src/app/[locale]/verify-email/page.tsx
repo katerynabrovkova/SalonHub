@@ -13,7 +13,7 @@
  */
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
 import VerifyEmailStatus from "./VerifyEmailStatus";
 

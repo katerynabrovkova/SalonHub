@@ -5,7 +5,7 @@ import { getServiceCategories, type ServiceCategory } from "@/lib/catalog/getSer
 import { getServicesPage } from "@/lib/catalog/getServicesPage";
 import { initials } from "@/lib/format/initials";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
 import ServiceSelectionGrid from "./ServiceSelectionGrid";
 

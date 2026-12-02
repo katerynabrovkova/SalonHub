@@ -1,8 +1,8 @@
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/middleware";
+import { SALON_SLUG_HEADER } from "@/proxy";
 
-// Placeholder home page. The middleware resolves the active salon slug from the
+// Placeholder home page. The proxy resolves the active salon slug from the
 // request's subdomain and passes it down as the x-salon-slug request header
 // (null on the apex / an unrecognized host). Real salon-page and apex
 // landing-page content lands in the frontend polish stages.
