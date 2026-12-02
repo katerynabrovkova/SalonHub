@@ -20,7 +20,7 @@ vi.mock("@/lib/i18n/siteLanguage", () => ({
 vi.mock("@/lib/api/renewSession", () => ({ renewSession: vi.fn() }));
 
 // Imported after the mocks above so the mocked modules are what the code sees.
-import ManageAppointment from "@/app/appointments/[id]/manage/ManageAppointment";
+import ManageAppointment from "@/app/[locale]/appointments/[id]/manage/ManageAppointment";
 import { apiRequest } from "@/lib/api/client";
 import { guestApiRequest } from "@/lib/api/guestClient";
 

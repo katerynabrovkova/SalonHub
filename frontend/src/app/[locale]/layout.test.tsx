@@ -20,9 +20,9 @@ vi.mock("next/font/google", () => ({
   Geist_Mono: () => ({ variable: "font-mono" }),
 }));
 
-vi.mock("./AssistantWidgetLoader", () => ({ default: () => null }));
-vi.mock("./NavigationProgress", () => ({ default: () => null }));
-vi.mock("./AuthContext", () => ({
+vi.mock("../AssistantWidgetLoader", () => ({ default: () => null }));
+vi.mock("../NavigationProgress", () => ({ default: () => null }));
+vi.mock("../AuthContext", () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
@@ -31,7 +31,7 @@ import RootLayout from "./layout";
 describe("RootLayout", () => {
   it("test_html_lang_is_the_site_language", () => {
     const markup = renderToStaticMarkup(
-      <RootLayout {...({ children: <main>page</main> } as unknown as LayoutProps<"/">)} />,
+      <RootLayout {...({ children: <main>page</main> } as unknown as LayoutProps<"/[locale]">)} />,
     );
 
     expect(markup).toMatch(/^<html[^>]*\slang="en"/);

@@ -222,7 +222,7 @@ describe("AssistantWidget on a phone", () => {
       <>
         <button type="button">Кнопка сторінки</button>
         <AssistantWidget salonName="Bella" slug="bella-demo" />
-        <a href="/services">Посилання сторінки</a>
+        <a href="#">Посилання сторінки</a>
       </>,
     );
     const dialog = await openChat(user);

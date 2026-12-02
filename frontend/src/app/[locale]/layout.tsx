@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
-import "./globals.css";
+import "../globals.css";
 
 import { getSiteLanguage } from "@/lib/i18n/siteLanguage";
 
-import AssistantWidgetLoader from "./AssistantWidgetLoader";
-import { AuthProvider } from "./AuthContext";
-import NavigationProgress from "./NavigationProgress";
+import AssistantWidgetLoader from "../AssistantWidgetLoader";
+import { AuthProvider } from "../AuthContext";
+import NavigationProgress from "../NavigationProgress";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   description: "Платформа онлайн-запису для салонів краси.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: LayoutProps<"/[locale]">) {
   return (
     <html
       lang={getSiteLanguage()}
