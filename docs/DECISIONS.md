@@ -140,13 +140,6 @@ When an item is done, delete its line here and update its topic section.
 - Design system foundation (decided 03.12.2026): tokens as CSS variables in
   `globals.css`, the theme mechanism, fonts, the development-only token
   showcase page and its tests. [Frontend: Design system, Salon look]
-- Palette set revisited (to be settled before the Stage 18 design-system
-  code starts): the five palettes are too similar (same light warm bg +
-  dark muted accent). Explore more distinct palettes and a secondary colour
-  role for large areas (60-30-10: bg / secondary / accent). If a secondary
-  role is added, it joins the colour roles before the token completeness
-  and contrast tests are built. Palette values are tokens, so changing them
-  later does not touch components. [Frontend: Design system, Salon look]
 
 ### Stage 19 (salon content backend)
 
@@ -325,6 +318,15 @@ When an item is done, delete its line here and update its topic section.
   pay token is in sessionStorage before the push). Render
   `FragmentTokenScript` only into the server HTML, so a client-side
   navigation does not recreate it. [Booking flow, Guest token]
+- Palette set revisited, to be settled before the Stage 20 pages are built
+  on the tokens (postponed 03.12.2026: the Stage 18 code is built with the
+  current colour roles): the five palettes are too similar (same light warm
+  bg + dark muted accent). Explore more distinct palettes and a secondary
+  colour role for large areas (60-30-10: bg / secondary / accent). If a
+  secondary role is added later, it is one new token in every palette and
+  one more entry in the completeness and contrast tests; components are not
+  affected. Palette values are tokens, so changing them later does not touch
+  components. [Frontend: Design system, Salon look]
 
 #### Frontend error handling (found 17.11.2026, fix with the Stage 20 redesign at the latest)
 
