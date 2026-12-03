@@ -139,8 +139,8 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages frontend (decided 30.11.2026): the switcher and remembered
-  choice; dates, plurals and prices formatted in the page language; the
+- Languages frontend (decided 30.11.2026): dates, plurals and prices
+  formatted in the page language; the
   shared formatting helpers in translation files (next-intl is in place with
   no messages yet; all interface text is still hardcoded Ukrainian).
   [Localization, Frontend: site language]
@@ -237,8 +237,15 @@ When an item is done, delete its line here and update its topic section.
 - Email links in that same translation step (decided 02.12.2026): every
   link in an email carries the recipient's email language as its address
   prefix. Until then the links have no prefix and the redirect sends them to
-  the browser language, not the recipient's. [Notifications, Frontend: site
-  language]
+  the remembered choice or the browser language, not the recipient's.
+  [Notifications, Frontend: site language]
+- Language switcher in the header (decided 03.12.2026: Stage 18 step 9
+  built only the mechanism, `switchLanguage`, with no UI): shown per
+  `docs/design/home.md`, listing the salon's enabled languages, which the
+  client does not have yet. Whether it shows on the booking steps decides
+  whether typed guest contacts can be lost: the switch is a full page load.
+  Then the real-browser check that the manage, pay and reset-password pages
+  still find their token after a switch. [Frontend: site language]
 - Salon home page (today "Сторінка салону в розробці."). [Frontend]
 - Site navigation: nothing links to `/specialists` or `/services`. [Frontend]
 - Per-salon look settings applied on every page of the pilot template.
@@ -381,7 +388,9 @@ When an item is done, delete its line here and update its topic section.
   deletion); the privacy policy states it. [Business model]
 - Privacy policy page: one policy per salon from a template filled with the
   salon's data; the salon is the controller, SalonHub the processor
-  (decided 15.11.2026). It must mention the `safety_identifier` sent to OpenAI.
+  (decided 15.11.2026). It must mention the `safety_identifier` sent to OpenAI,
+  and it lists every cookie (including `site_language` and the marker
+  `site_language_pending`, decided 03.12.2026).
   The chat's ⓘ popover links to `/privacy` (404 until then).
   The assistant is not enabled for real customers without it. [Assistant]
 - Whether legal texts (privacy policy) need a professional translator.
@@ -404,6 +413,10 @@ When an item is done, delete its line here and update its topic section.
   reply's alphabet. [Assistant]
 - One-page marketing site on the apex domain, content and contact channels
   as decided (no prices, sign-up or payment). [Marketing site]
+- On the apex (no salon) `AuthProvider` still calls `auth/me/` with an
+  empty slug (`salons//auth/me/`, a 404 the browser blocks by CORS), since
+  18.09.2026: the marketing site's layout mounts no salon-only provider
+  without a salon. [Frontend: routing and hosts]
 - At the end of the stage, before the marketing site and the demo are shown
   to owners: Georgian platform texts reviewed by a native speaker.
   [Localization]
@@ -749,7 +762,11 @@ Re-check each item after the Stage 20 widget redesign.
     send time, booking emails and reminders included. At registration it is
     the registration page's language (by default the phone's language). It
     changes only by the person's own choice: switching the language on the
-    site while logged in, or logging in after switching. A booking is not a
+    site while logged in, or logging in after switching. "After switching"
+    means a switch made while logged out right before this login, in the
+    same browser session (decided 03.12.2026), not one made months ago: the
+    year-long `site_language` cookie only says which language to open the
+    site in on this device (see "Frontend > Site language"). A booking is not a
     language choice: an account booking never writes it. Stored in a field
     on `Account` (decided 30.11.2026): `Account.language`,
     `CharField(max_length=8)`, `""` meaning the salon's main language, no
@@ -760,7 +777,13 @@ Re-check each item after the Stage 20 widget redesign.
       400, missing stores `""`; an already registered email writes nothing
       (no-enumeration);
     - login: the optional `chosen_language`, which the frontend sends only
-      for a manual choice remembered by the switcher; written only after
+      while the session-only marker cookie `site_language_pending` is
+      present (written by a switch made while logged out), taking the
+      language from `site_language`; without the marker, or with a value
+      that is not a platform code, it sends nothing, even if
+      `site_language` exists. A successful login clears the marker and
+      keeps `site_language`; a failed one keeps both (decided 03.12.2026).
+      The backend writes it only after
       the credentials check; an unsupported, empty or non-string value is
       ignored and the login succeeds (it comes from a cookie that may be
       stale, and a 400 would lock the person out); `?lang=` is never read;
@@ -2295,15 +2318,52 @@ generated OpenAPI client). Pins: see "Dependency pins".
   `/ka/...`, `/en/...`, `/ru/...`, `/uk/...`. The prefix always wins; a
   prefix for a language the salon has not enabled redirects to the same page
   in the salon's main language (no 404). An address without a prefix
-  redirects to the visitor's browser language if the salon has it enabled,
-  otherwise to the salon's main language. A manual choice in the switcher is
-  remembered and used for later visits; while logged in (or on logging in
-  after switching) it also becomes the account holder's email language (see
-  Identity). Old addresses without a prefix
+  redirects to the language remembered from a manual choice in the switcher
+  if the salon has it enabled, otherwise to the visitor's browser language if
+  the salon has it enabled, otherwise to the salon's main language. A
+  remembered value that is not an enabled platform code is skipped, never an
+  error; it never overrides a prefix. While logged in (or on logging in right
+  after switching) the choice also becomes the account holder's email
+  language (see Identity). Old addresses without a prefix
   (including links in emails already sent) keep working through the
   redirect. **Requirement when building the redirects:** check in a real
   browser that the manage, pay and reset-password pages still read and
   remove the token in the `#` part (see "Booking > Guest token").
+- **The remembered choice is our own cookie** (decided 03.12.2026), in
+  `lib/i18n/rememberedLanguage.ts`; next-intl's locale cookie stays off.
+  `site_language`: a platform code, `Max-Age` one year, `Path=/`, host-only
+  (no `Domain=`, so each salon subdomain remembers its own choice and the
+  apex never shares one with a salon), `SameSite=Lax` (the proxy must see
+  it on the first request from an email link), `Secure` on https, not
+  httpOnly. It only says which language to open the site in on this device.
+  `site_language_pending`: value `1`, session-only (no `Max-Age`), the same
+  other attributes, written by a switch made while logged out, read and
+  cleared by login (see Identity). Only the switch in the browser writes
+  either; the proxy reads `site_language` and never sets a cookie, the
+  backend ignores both (they reach it whenever the API shares the page's
+  hostname, as in dev), and logout keeps them. Not `NEXT_LOCALE` (next-intl's) or
+  `django_language` (Django's `LocaleMiddleware` reads it). A preference set
+  at the person's request, so no consent banner; the privacy policy lists it
+  (see register).
+- **The switch** (decided 03.12.2026), `switchLanguage(language)` in
+  `lib/i18n/switchLanguage.ts`; the switcher that calls it is Stage 20's
+  (see register). It writes `site_language`; when the `session_hint` cookie
+  is present it sends `PATCH auth/me/language/` and waits for it at most
+  2 seconds, a failure never blocking the switch; without the hint it writes
+  the pending marker instead. When that request answers 401 (the session
+  had already ended) it also writes the marker, so the next login still
+  carries the choice. This was added during implementation, outside the
+  agreed plan, and approved after the fact on 03.12.2026; the alternative
+  was no marker, leaving the account language unchanged at that login. It
+  then
+  loads the same page in the chosen language as a full page load replacing
+  the history entry (path, query and `#` part kept; the guest-token pages
+  find their token in sessionStorage, or in the kept `#` part when storage
+  is blocked); choosing the current language reloads nothing. A full load,
+  not a router navigation: the server renders everything in the new
+  language, and no client data fetched with the old `?lang=` stays on
+  screen. It skips `useNavigatingRouter` and so the progress bar. In-memory
+  state such as typed guest contacts is lost.
 - **Every backend request carries `?lang=<site language>`, added in the
   shared request layer, not per call site** (decided 11.11.2026). Reason: a
   new page must not be able to forget the language; before this most
@@ -2331,8 +2391,9 @@ generated OpenAPI client). Pins: see "Dependency pins".
   accepted prefix in the `x-site-language` request header; any incoming
   `x-site-language` is deleted, the same rule as `x-salon-slug` (see
   "Routing and hosts"). A redirect is a 307 with `Cache-Control: no-store`
-  and `Vary: Accept-Language` (the answer depends on the browser and on the
-  salon's settings) and a location of path and query only, so the browser
+  and `Vary: Accept-Language, Cookie` (the answer depends on the browser, the
+  remembered choice and the salon's settings) and a location of path and
+  query only, so the browser
   keeps an email link's `#` part. Nothing under `/_next` and no path with a
   dot goes through the proxy, so assets, dev HMR and files like
   `favicon.ico` are never redirected.

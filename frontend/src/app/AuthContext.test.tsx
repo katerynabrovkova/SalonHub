@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock the api/client.ts function boundary, not raw fetch — same seam
@@ -826,6 +827,163 @@ describe("AuthProvider loggedOutDeliberately", () => {
     // `!== true`, not `=== false`: a flag that is missing or not yet set is
     // just as stale as an explicit false.
     expect(observed.filter((pair) => pair.meIsNull && pair.flag !== true)).toEqual([]);
+  });
+});
+
+// docs/DECISIONS.md § Identity: logging in right after switching the
+// language makes that choice the account holder's language. The switch,
+// while logged out, writes the session-only `site_language_pending` marker
+// next to `site_language`; login sends `chosen_language` only with the
+// marker and clears it once logged in. Logout keeps the remembered language.
+describe("AuthProvider remembered language", () => {
+  function clearLanguageCookies() {
+    document.cookie = "site_language=; max-age=0; path=/";
+    document.cookie = "site_language_pending=; max-age=0; path=/";
+  }
+
+  function cookieValue(name: string): string | null {
+    for (const part of document.cookie.split(";")) {
+      const [key, ...rest] = part.trim().split("=");
+      if (key === name) {
+        return rest.join("=");
+      }
+    }
+    return null;
+  }
+
+  function loginBody(): Record<string, unknown> {
+    const call = findCall("/auth/login/");
+    expect(call).toBeDefined();
+    return JSON.parse(String(call?.[2]?.body)) as Record<string, unknown>;
+  }
+
+  function LoginOutcome() {
+    const { login } = useAuth();
+    const [outcome, setOutcome] = useState("");
+    return (
+      <>
+        <button
+          onClick={() =>
+            void login("alice@example.com", "correct-horse-battery-staple").then(
+              () => setOutcome("ok"),
+              () => setOutcome("failed"),
+            )
+          }
+        >
+          log in
+        </button>
+        <span data-testid="outcome">{outcome}</span>
+      </>
+    );
+  }
+
+  async function logInWith(loginResult: "ok" | "failed") {
+    const user = userEvent.setup();
+    mockedApiRequest.mockRejectedValueOnce(
+      new ApiError(401, "not_authenticated", "Not authenticated."),
+    ); // mount GET /auth/me/
+    if (loginResult === "ok") {
+      mockedApiRequest
+        .mockResolvedValueOnce(undefined) // POST /auth/login/
+        .mockResolvedValueOnce(ALICE); // login()'s own GET /auth/me/
+    } else {
+      mockedApiRequest.mockRejectedValueOnce(
+        new ApiError(401, "invalid_credentials", "Invalid credentials."),
+      ); // POST /auth/login/
+    }
+
+    render(
+      <AuthProvider>
+        <AuthReadout />
+        <LoginOutcome />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
+
+    await user.click(screen.getByRole("button", { name: "log in" }));
+    await waitFor(() => expect(screen.getByTestId("outcome")).toHaveTextContent(loginResult));
+  }
+
+  afterEach(() => {
+    clearLanguageCookies();
+  });
+
+  it("test_login_sends_the_language_chosen_right_before_it", async () => {
+    document.cookie = "site_language=ka; path=/";
+    document.cookie = "site_language_pending=1; path=/";
+
+    await logInWith("ok");
+
+    expect(loginBody()).toEqual({
+      email: "alice@example.com",
+      password: "correct-horse-battery-staple",
+      chosen_language: "ka",
+    });
+  });
+
+  it("test_login_without_the_marker_sends_no_language_even_with_a_remembered_one", async () => {
+    document.cookie = "site_language=ka; path=/";
+
+    await logInWith("ok");
+
+    expect(loginBody()).not.toHaveProperty("chosen_language");
+  });
+
+  it("test_login_with_the_marker_but_no_remembered_language_sends_none", async () => {
+    document.cookie = "site_language_pending=1; path=/";
+
+    await logInWith("ok");
+
+    expect(loginBody()).not.toHaveProperty("chosen_language");
+  });
+
+  it("test_login_with_an_unsupported_remembered_value_sends_none", async () => {
+    document.cookie = "site_language=xx; path=/";
+    document.cookie = "site_language_pending=1; path=/";
+
+    await logInWith("ok");
+
+    expect(loginBody()).not.toHaveProperty("chosen_language");
+  });
+
+  it("test_a_successful_login_clears_the_marker_and_keeps_the_remembered_language", async () => {
+    document.cookie = "site_language=ka; path=/";
+    document.cookie = "site_language_pending=1; path=/";
+
+    await logInWith("ok");
+
+    expect(cookieValue("site_language_pending")).toBeNull();
+    expect(cookieValue("site_language")).toBe("ka");
+  });
+
+  it("test_a_failed_login_keeps_the_marker", async () => {
+    document.cookie = "site_language=ka; path=/";
+    document.cookie = "site_language_pending=1; path=/";
+
+    await logInWith("failed");
+
+    expect(cookieValue("site_language_pending")).toBe("1");
+  });
+
+  it("test_logout_keeps_the_remembered_language", async () => {
+    const user = userEvent.setup();
+    document.cookie = "site_language=ka; path=/";
+    mockedApiRequest
+      .mockResolvedValueOnce(ALICE) // mount GET /auth/me/
+      .mockResolvedValueOnce(undefined); // POST /auth/logout/
+
+    render(
+      <AuthProvider>
+        <AuthReadout />
+        <LogoutButton />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("email")).toHaveTextContent(ALICE.email));
+
+    await user.click(screen.getByRole("button", { name: "log out" }));
+
+    await waitFor(() => expect(screen.getByTestId("email")).toHaveTextContent(""));
+    expect(cookieValue("site_language")).toBe("ka");
   });
 });
 

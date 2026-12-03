@@ -22,6 +22,11 @@ import { whenRenewalIdle } from "@/lib/api/renewSession";
 import { SESSION_EXPIRED_EVENT, deleteSessionHint } from "@/lib/api/sessionHint";
 import type { Me } from "@/lib/auth/Me";
 import { consumeReturnPath } from "@/lib/auth/returnPath";
+import {
+  clearPendingLanguageChoice,
+  hasPendingLanguageChoice,
+  readRememberedLanguage,
+} from "@/lib/i18n/rememberedLanguage";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
 // Mirrors proxy.ts's PLATFORM_DOMAIN resolution, but client-side only
@@ -105,10 +110,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // here -- they propagate to the caller, which owns how to present them
     // (app/login/page.tsx's existing error-handling behavior, unchanged by
     // this refactor).
+    // docs/DECISIONS.md § Identity: a language chosen in the switcher right
+    // before this login (the session-only pending marker) becomes the
+    // account holder's language; the year-long remembered choice alone never
+    // does.
+    const chosenLanguage = hasPendingLanguageChoice() ? readRememberedLanguage() : null;
     await apiRequest(slug, "/auth/login/", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(
+        chosenLanguage === null
+          ? { email, password }
+          : { email, password, chosen_language: chosenLanguage },
+      ),
     });
+    clearPendingLanguageChoice();
     const result = await apiRequest<Me>(slug, "/auth/me/");
     // `me` first, then the reset: the reverse order could render
     // `me === null` with the flag false.

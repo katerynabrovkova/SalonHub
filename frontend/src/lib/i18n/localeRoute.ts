@@ -7,8 +7,10 @@
  * - The first path segment is an enabled language: serve the page in it.
  * - It is a platform language the salon has not enabled: the same page in
  *   the main language.
- * - No language prefix: the browser's language if enabled, otherwise the
- *   main language.
+ * - No language prefix: the remembered manual choice (the `site_language`
+ *   cookie) if enabled, otherwise the browser's language if enabled,
+ *   otherwise the main language. A remembered value that is not an enabled
+ *   platform code is skipped, never an error.
  *
  * A redirect location is the path and query only. It never carries a `#`
  * part, so the browser keeps the original fragment (the token in an email
@@ -43,6 +45,7 @@ export function decideLocaleRoute(
   search: string,
   acceptLanguage: string | null,
   languages: SiteLanguages,
+  remembered: string | null,
 ): LocaleRoute {
   const first = pathname.split("/")[1] ?? "";
 
@@ -54,10 +57,22 @@ export function decideLocaleRoute(
   if (isSupportedLanguage(first)) {
     path = `/${languages.main}${pathname.slice(1 + first.length)}`;
   } else {
-    const language = pickBrowserLanguage(acceptLanguage, languages.enabled) ?? languages.main;
+    const language =
+      rememberedLanguage(remembered, languages.enabled) ??
+      pickBrowserLanguage(acceptLanguage, languages.enabled) ??
+      languages.main;
     path = `/${language}${pathname === "/" ? "" : pathname}`;
   }
   return { kind: "redirect", location: `${path}${search}` };
+}
+
+function rememberedLanguage(
+  remembered: string | null,
+  enabled: readonly Language[],
+): Language | null {
+  return remembered !== null && isSupportedLanguage(remembered) && enabled.includes(remembered)
+    ? remembered
+    : null;
 }
 
 /**

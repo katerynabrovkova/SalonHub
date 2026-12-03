@@ -8,6 +8,7 @@ import {
   pickBrowserLanguage,
   type SiteLanguages,
 } from "@/lib/i18n/localeRoute";
+import { REMEMBERED_LANGUAGE_COOKIE } from "@/lib/i18n/rememberedLanguage";
 import { SITE_LANGUAGE_HEADER } from "@/lib/i18n/siteLanguageHeader";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
@@ -53,15 +54,19 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   const languages = await languagesFor(slug, pathname, acceptLanguage);
-  const route = decideLocaleRoute(pathname, search, acceptLanguage, languages);
+  // The remembered manual choice: read only, never written here (the switch
+  // in the browser writes it).
+  const remembered = request.cookies.get(REMEMBERED_LANGUAGE_COOKIE)?.value ?? null;
+  const route = decideLocaleRoute(pathname, search, acceptLanguage, languages, remembered);
 
   if (route.kind === "redirect") {
-    // Temporary and never cached: the answer depends on the browser and on the
-    // salon's settings. The location is path and query only, so the browser
-    // keeps an email link's #token across the redirect.
+    // Temporary and never cached: the answer depends on the browser, the
+    // remembered choice and the salon's settings. The location is path and
+    // query only, so the browser keeps an email link's #token across the
+    // redirect.
     const response = NextResponse.redirect(new URL(route.location, request.url), 307);
     response.headers.set("Cache-Control", "no-store");
-    response.headers.set("Vary", "Accept-Language");
+    response.headers.set("Vary", "Accept-Language, Cookie");
     return response;
   }
 

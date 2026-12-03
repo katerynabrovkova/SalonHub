@@ -152,6 +152,59 @@ describe("proxy: redirects", () => {
   });
 });
 
+describe("proxy: the remembered choice", () => {
+  beforeEach(() => {
+    vi.mocked(getSalonLanguages).mockResolvedValue({ main: "ka", enabled: ["ka", "en"] });
+  });
+
+  it("test_no_prefix_goes_to_the_remembered_language_the_salon_enabled", async () => {
+    const req = request(SALON_HOST, "/services?x=1", {
+      "accept-language": "ka",
+      cookie: "site_language=en",
+    });
+
+    expect(redirectTarget(req, await proxy(req))).toBe("/en/services?x=1");
+  });
+
+  it("test_a_remembered_language_the_salon_has_not_enabled_is_ignored", async () => {
+    const req = request(SALON_HOST, "/services", {
+      "accept-language": "en",
+      cookie: "site_language=ru",
+    });
+
+    const response = await proxy(req);
+
+    expect(response.status).toBe(307);
+    expect(redirectTarget(req, response)).toBe("/en/services");
+  });
+
+  it("test_a_garbage_remembered_value_is_ignored", async () => {
+    const req = request(SALON_HOST, "/services", { cookie: "site_language=%E2%9C%93<script>" });
+
+    const response = await proxy(req);
+
+    expect(response.status).toBe(307);
+    expect(redirectTarget(req, response)).toBe("/ka/services");
+  });
+
+  it("test_a_redirect_varies_by_cookie", async () => {
+    const response = await proxy(request(SALON_HOST, "/services"));
+
+    expect(response.headers.get("vary")).toContain("Cookie");
+  });
+
+  it.each([
+    { name: "redirect", path: "/services" },
+    { name: "served_page", path: "/ka/services" },
+  ])("test_the_proxy_never_sets_a_cookie_($name)", async ({ path }) => {
+    const response = await proxy(
+      request(SALON_HOST, path, { "accept-language": "en", cookie: "site_language=en" }),
+    );
+
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+});
+
 describe("proxy: where the languages come from", () => {
   it.each([
     { name: "prefix", path: "/ka/services", accept: "en", lang: "ka" },
