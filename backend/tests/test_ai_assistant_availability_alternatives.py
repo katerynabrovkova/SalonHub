@@ -342,8 +342,8 @@ def test_hard_day_and_time_give_no_alternatives(tbilisi_salon, hour_service):
         "reason": "outside_hours",
         "hours": {
             "date": SATURDAY,
-            "ranges": [{"start": "09:00", "end": "12:00"}],
-            "last_start": "11:00",
+            "ranges": [{"start": "9:00 AM", "end": "12:00 PM"}],
+            "last_start": "11:00 AM",
         },
         "alternatives": {"slots": [], "relaxed": []},
     }

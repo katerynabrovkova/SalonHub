@@ -62,6 +62,25 @@ describe.each([
   });
 
   it.each(CASES)("test_formats_the_salon_wall_time_($name)", ({ iso, expected }) => {
-    expect(formatSalonDateTime(iso)).toBe(expected);
+    expect(formatSalonDateTime(iso, "uk")).toBe(expected);
+  });
+
+  it("test_english_shows_the_salon_wall_time_in_12_hours", () => {
+    expect(formatSalonDateTime("2026-07-15T23:30:00+03:00", "en")).toBe(
+      "15 Jul 2026, 11:30 PM",
+    );
+  });
+});
+
+// docs/DECISIONS.md § Localization (content), "Date and time format": month
+// names in the page language; 12-hour time in English only.
+describe("formatSalonDateTime in the page language", () => {
+  it.each([
+    { language: "en" as const, expected: "14 Nov 2026, 9:05 AM" },
+    { language: "ka" as const, expected: "14 ნოე. 2026, 09:05" },
+    { language: "ru" as const, expected: "14 нояб. 2026 г., 09:05" },
+    { language: "uk" as const, expected: "14 лист. 2026 р., 09:05" },
+  ])("test_formats_in_the_page_language_($language)", ({ language, expected }) => {
+    expect(formatSalonDateTime("2026-11-14T09:05:00+02:00", language)).toBe(expected);
   });
 });

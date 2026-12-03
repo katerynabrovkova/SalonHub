@@ -26,10 +26,10 @@ from booking import amounts
 from booking.guest_tokens import derive_guest_token
 from booking.models import Appointment, AppointmentStatus, GuestAccessToken
 from core.formatting import (
-    format_amount,
     format_deadline_for_salon,
     format_duration,
     format_full_datetime_for_salon,
+    format_price,
     format_time_for_salon,
 )
 from core.i18n import resolve_for_salon, resolve_language_code
@@ -460,7 +460,7 @@ def _build_status_email(
     tz = salon.timezone
     money_currency = amounts.currency(appointment)
     trigger = notification.trigger_type
-    hold_time = format_time_for_salon(appointment.hold_expires_at, tz)
+    hold_time = format_time_for_salon(appointment.hold_expires_at, tz, lang_code)
     last_prefix: str | None = "last"
 
     lines = [texts["greeting"].format(name=appointment.customer.name)]
@@ -492,10 +492,14 @@ def _build_status_email(
         lines.append(_duration_line(appointment, texts, lang_code=lang_code))
         deposit = amounts.deposit_amount(appointment)
         if deposit is not None:
-            lines.append(texts["deposit_due"].format(value=format_amount(deposit, money_currency)))
+            lines.append(
+                texts["deposit_due"].format(value=format_price(deposit, money_currency, lang_code))
+            )
         lines.append(
             texts["amount_due"].format(
-                value=format_amount(amounts.amount_due_after_deposit(appointment), money_currency)
+                value=format_price(
+                    amounts.amount_due_after_deposit(appointment), money_currency, lang_code
+                )
             )
         )
         lines.append(texts["created_hold"].format(time=hold_time))
@@ -509,7 +513,7 @@ def _build_status_email(
         payment = amounts.payment_of(appointment)
         deposit = amounts.deposit_amount(appointment)
         if payment is not None and deposit is not None:
-            value = format_amount(deposit, money_currency)
+            value = format_price(deposit, money_currency, lang_code)
             if payment.refund_due:
                 lines.append(texts["refund_owed"].format(value=value))
             elif payment.status == PaymentStatus.SUCCEEDED:
@@ -532,7 +536,9 @@ def _build_status_email(
         lines.extend(_detail_lines(appointment, texts, lang_code=lang_code, specialist=False))
         deposit = amounts.deposit_amount(appointment)
         if deposit is not None:
-            lines.append(texts["deposit_due"].format(value=format_amount(deposit, money_currency)))
+            lines.append(
+                texts["deposit_due"].format(value=format_price(deposit, money_currency, lang_code))
+            )
         lines.append(texts["failed_hold"].format(time=hold_time))
         # Sent by the payment webhook, which does not know how the booking
         # was made: the guest token row is the record of a guest booking
@@ -559,7 +565,9 @@ def _build_status_email(
         lines.append(texts["late_intro"])
         lines.extend(_detail_lines(appointment, texts, lang_code=lang_code, specialist=False))
         lines.append(
-            texts["refund_amount"].format(value=format_amount(payment.amount, payment.currency))
+            texts["refund_amount"].format(
+                value=format_price(payment.amount, payment.currency, lang_code)
+            )
         )
         lines.append(texts["late_refund_info"])
         lines.append(texts["late_book_again"])
@@ -607,9 +615,13 @@ def _build_booking_email(
     if not reminder:
         lines.append(_duration_line(appointment, texts, lang_code=lang_code))
         if deposit is not None:
-            lines.append(texts["deposit"].format(value=format_amount(deposit, money_currency)))
+            lines.append(
+                texts["deposit"].format(value=format_price(deposit, money_currency, lang_code))
+            )
     if amount_due is not None:
-        lines.append(texts["amount_due"].format(value=format_amount(amount_due, money_currency)))
+        lines.append(
+            texts["amount_due"].format(value=format_price(amount_due, money_currency, lang_code))
+        )
     if not reminder:
         # The reminder never mentions the deadline: it arrives 24-25 hours
         # before the visit, when the deadline is about to pass.
@@ -631,7 +643,7 @@ def _build_booking_email(
 
     if reminder:
         subject = texts["reminder_subject"].format(
-            time=format_time_for_salon(appointment.start_datetime, tz), salon=salon_name
+            time=format_time_for_salon(appointment.start_datetime, tz, lang_code), salon=salon_name
         )
     else:
         subject = texts["confirmed_subject"].format(salon=salon_name)

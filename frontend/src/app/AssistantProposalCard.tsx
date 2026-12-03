@@ -17,7 +17,10 @@ import { Link } from "@/i18n/navigation";
 
 import { bookingSlotUrl, bookingTimeUrl, type ProposalCard } from "@/lib/assistant/proposalCard";
 import { formatSlotForSummary } from "@/lib/booking/formatSlotForSummary";
-import { reviewCount } from "@/lib/i18n/reviewCount";
+import { formatClock, intlDateLocale } from "@/lib/datetime/formatClock";
+import type { Language } from "@/lib/i18n/languages";
+import { useReviewCount } from "@/lib/i18n/reviewCount";
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
 
 interface AssistantProposalCardProps {
@@ -38,29 +41,37 @@ function slotDate(iso: string): Date {
   return new Date(Date.UTC(year, month - 1, day));
 }
 
-/** "Сб": Intl gives "сб"; the card capitalises it. */
-function weekday(iso: string): string {
-  const short = new Intl.DateTimeFormat("uk-UA", { weekday: "short", timeZone: "UTC" }).format(
-    slotDate(iso),
-  );
+/**
+ * "Сб" / "Sat" / "შაბ": Intl gives "сб" in Ukrainian and Russian, and the
+ * card capitalises it. Never in Georgian: Mkhedruli has no capitals, and
+ * uppercasing turns "შ" into Mtavruli "Შ", which is wrong in running text.
+ */
+function weekday(iso: string, language: Language): string {
+  const short = new Intl.DateTimeFormat(intlDateLocale(language), {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(slotDate(iso));
+  if (language === "ka") {
+    return short;
+  }
   return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
-/** "Сб, 7 листопада". */
-function dateLine(iso: string): string {
-  const dayMonth = new Intl.DateTimeFormat("uk-UA", {
+/** "Сб, 7 листопада" / "Sat, 7 November". */
+function dateLine(iso: string, language: Language): string {
+  const dayMonth = new Intl.DateTimeFormat(intlDateLocale(language), {
     day: "numeric",
     month: "long",
     timeZone: "UTC",
   }).format(slotDate(iso));
-  return `${weekday(iso)}, ${dayMonth}`;
+  return `${weekday(iso, language)}, ${dayMonth}`;
 }
 
-function time(iso: string): string {
-  return iso.slice(11, 16);
+function time(iso: string, language: Language): string {
+  return formatClock(iso.slice(11, 16), language);
 }
 
-function specialistLine(card: ProposalCard): string {
+function specialistLine(card: ProposalCard, reviewCount: (count: number) => string): string {
   const minutes = `${card.service.duration_minutes} хв`;
   const { specialist } = card;
   if (specialist === "any") {
@@ -73,7 +84,7 @@ function specialistLine(card: ProposalCard): string {
   return `${specialist.name} · ★ ${rating} (${reviewCount(specialist.review_count)}) · ${minutes}`;
 }
 
-function Slots({ card, onNavigate }: AssistantProposalCardProps) {
+function Slots({ card, onNavigate, language }: AssistantProposalCardProps & { language: Language }) {
   const { slots } = card;
 
   if (slots.length === 0) {
@@ -94,7 +105,7 @@ function Slots({ card, onNavigate }: AssistantProposalCardProps) {
     return (
       <div className="flex flex-col items-start gap-1">
         <Link href={bookingSlotUrl(card, slots[0])} onClick={onNavigate} className={PRIMARY}>
-          {`Записатися на ${formatSlotForSummary(slots[0])}`}
+          {`Записатися на ${formatSlotForSummary(slots[0], language)}`}
         </Link>
         {otherTime}
       </div>
@@ -104,11 +115,13 @@ function Slots({ card, onNavigate }: AssistantProposalCardProps) {
   const sameDay = slots.every((slot) => slot.slice(0, 10) === slots[0].slice(0, 10));
   return (
     <div className="flex flex-col items-start gap-2">
-      {sameDay ? <p className="text-sm">{dateLine(slots[0])}</p> : null}
+      {sameDay ? <p className="text-sm">{dateLine(slots[0], language)}</p> : null}
       <div className="flex flex-wrap gap-2">
         {slots.map((slot) => (
           <Link key={slot} href={bookingSlotUrl(card, slot)} onClick={onNavigate} className={CHIP}>
-            {sameDay ? time(slot) : `${weekday(slot)} ${time(slot)}`}
+            {sameDay
+              ? time(slot, language)
+              : `${weekday(slot, language)} ${time(slot, language)}`}
           </Link>
         ))}
       </div>
@@ -118,18 +131,23 @@ function Slots({ card, onNavigate }: AssistantProposalCardProps) {
 }
 
 export default function AssistantProposalCard({ card, onNavigate }: AssistantProposalCardProps) {
+  const language = usePageLanguage();
+  const reviewCount = useReviewCount();
+  const price = (amount: string) => formatPrice(amount, card.currency, language);
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
       <p className="font-semibold">{card.service.name}</p>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">{specialistLine(card)}</p>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        {specialistLine(card, reviewCount)}
+      </p>
       <div className="text-sm">
-        <p>Вартість {formatPrice(card.price, card.currency)}</p>
+        <p>Вартість {price(card.price)}</p>
         <p>
-          <strong>Передоплата онлайн {formatPrice(card.deposit, card.currency)}</strong>
+          <strong>Передоплата онлайн {price(card.deposit)}</strong>
         </p>
-        <p>На місці {formatPrice(card.due_at_visit, card.currency)}</p>
+        <p>На місці {price(card.due_at_visit)}</p>
       </div>
-      <Slots card={card} onNavigate={onNavigate} />
+      <Slots card={card} onNavigate={onNavigate} language={language} />
     </div>
   );
 }

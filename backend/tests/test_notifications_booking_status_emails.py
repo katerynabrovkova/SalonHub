@@ -68,19 +68,19 @@ EN_LAST_CANCELLED = (
 )
 
 UK_REFUND_OWED = (
-    "Передоплату 24 UAH буде повернено на картку, з якої ви платили. "
+    "Передоплату 24 ₴ буде повернено на картку, з якої ви платили. "
     "Термін залежить від вашого банку."
 )
 EN_REFUND_OWED = (
-    "The deposit of 24 UAH will be refunded to the card you paid with. "
+    "The deposit of ₴24 will be refunded to the card you paid with. "
     "How long it takes depends on your bank."
 )
 UK_DEPOSIT_KEPT = (
-    "Запис скасовано менш ніж за 24 години до візиту, тому передоплата 24 UAH не повертається."
+    "Запис скасовано менш ніж за 24 години до візиту, тому передоплата 24 ₴ не повертається."
 )
 EN_DEPOSIT_KEPT = (
     "The booking was cancelled less than 24 hours before the visit, so the deposit of "
-    "24 UAH is not refunded."
+    "₴24 is not refunded."
 )
 
 
@@ -230,8 +230,8 @@ def test_booking_created_guest_in_ukrainian(salon, specialist, service):
         "Майстер: Яна",
         "Коли: субота, 14 листопада 2026, 14:00",
         "Тривалість: 1 год 30 хв",
-        "Передоплата: 24 UAH",
-        "Оплата при візиті: 96 UAH",
+        "Передоплата: 24 ₴",
+        "Оплата при візиті: 96 ₴",
         "Ми тримаємо цей час для вас до 11:15. Якщо не встигнете оплатити, запис скасується "
         "автоматично.",
         "Оплатити передоплату:",
@@ -255,11 +255,11 @@ def test_booking_created_guest_in_english(salon, specialist, service):
         "Your booking is created:",
         "Service: Manicure",
         "Specialist: Jane",
-        "When: Saturday, 14 November 2026, 14:00",
+        "When: Saturday, 14 November 2026, 2:00 PM",
         "Duration: 1 h 30 min",
-        "Deposit: 24 UAH",
-        "Pay at the visit: 96 UAH",
-        "We are holding this time for you until 11:15. If you do not pay in time, the booking "
+        "Deposit: ₴24",
+        "Pay at the visit: ₴96",
+        "We are holding this time for you until 11:15 AM. If you do not pay in time, the booking "
         "will be cancelled automatically.",
         "Pay the deposit:",
         _pay_link(salon, appointment),
@@ -284,8 +284,8 @@ def test_booking_created_account_in_ukrainian(salon, specialist, service):
         "Майстер: Яна",
         "Коли: субота, 14 листопада 2026, 14:00",
         "Тривалість: 1 год 30 хв",
-        "Передоплата: 24 UAH",
-        "Оплата при візиті: 96 UAH",
+        "Передоплата: 24 ₴",
+        "Оплата при візиті: 96 ₴",
         "Ми тримаємо цей час для вас до 11:15. Якщо не встигнете оплатити, запис скасується "
         "автоматично.",
         "Оплатити передоплату можна в особистому кабінеті:",
@@ -309,11 +309,11 @@ def test_booking_created_account_in_english(salon, specialist, service):
         "Your booking is created:",
         "Service: Manicure",
         "Specialist: Jane",
-        "When: Saturday, 14 November 2026, 14:00",
+        "When: Saturday, 14 November 2026, 2:00 PM",
         "Duration: 1 h 30 min",
-        "Deposit: 24 UAH",
-        "Pay at the visit: 96 UAH",
-        "We are holding this time for you until 11:15. If you do not pay in time, the booking "
+        "Deposit: ₴24",
+        "Pay at the visit: ₴96",
+        "We are holding this time for you until 11:15 AM. If you do not pay in time, the booking "
         "will be cancelled automatically.",
         "You can pay the deposit in your account:",
         _client_link(salon),
@@ -346,7 +346,7 @@ def _cancelled_en(salon, money_line: list[str]) -> str:
         "Your booking is cancelled:",
         "Service: Manicure",
         "Specialist: Jane",
-        "When: Saturday, 14 November 2026, 14:00",
+        "When: Saturday, 14 November 2026, 2:00 PM",
         *money_line,
         "Book again:",
         _services_link(salon),
@@ -590,7 +590,7 @@ def test_booking_expired_in_english(salon, specialist, service):
         "The time to pay has run out, so the booking was not confirmed and this time has been "
         "released:",
         "Service: Manicure",
-        "When: Saturday, 14 November 2026, 14:00",
+        "When: Saturday, 14 November 2026, 2:00 PM",
         "Book again:",
         _services_link(salon),
         *_en_footer(),
@@ -679,7 +679,7 @@ def _failed_uk(link: str) -> str:
         "Не вдалося провести передоплату за запис:",
         "Послуга: Манікюр",
         "Коли: субота, 14 листопада 2026, 14:00",
-        "Передоплата: 24 UAH",
+        "Передоплата: 24 ₴",
         "Ми ще тримаємо цей час для вас до 11:15. Спробувати оплатити ще раз:",
         link,
         *_uk_footer(),
@@ -691,9 +691,9 @@ def _failed_en(link: str) -> str:
         "Hello, Olena!",
         "We could not process the deposit payment for your booking:",
         "Service: Manicure",
-        "When: Saturday, 14 November 2026, 14:00",
-        "Deposit: 24 UAH",
-        "We are still holding this time for you until 11:15. Try to pay again:",
+        "When: Saturday, 14 November 2026, 2:00 PM",
+        "Deposit: ₴24",
+        "We are still holding this time for you until 11:15 AM. Try to pay again:",
         link,
         *_en_footer(),
     )
@@ -842,8 +842,8 @@ def _salon_b_booking(other_salon, *, status, payment_status, refund_due=False):
 @pytest.mark.parametrize(
     ("trigger", "status", "payment_status", "refund_due", "booking_link_mode", "money"),
     [
-        (CREATED, AppointmentStatus.PENDING_PAYMENT, None, False, "guest", "40 EUR"),
-        (CANCELLED, AppointmentStatus.CANCELLED, PaymentStatus.SUCCEEDED, True, None, "40 EUR"),
+        (CREATED, AppointmentStatus.PENDING_PAYMENT, None, False, "guest", "40 €"),
+        (CANCELLED, AppointmentStatus.CANCELLED, PaymentStatus.SUCCEEDED, True, None, "40 €"),
         (EXPIRED, AppointmentStatus.EXPIRED, None, False, None, None),
         (
             FAILED,
@@ -851,7 +851,7 @@ def _salon_b_booking(other_salon, *, status, payment_status, refund_due=False):
             PaymentStatus.FAILED,
             False,
             None,
-            "40 EUR",
+            "40 €",
         ),
     ],
     ids=["created", "cancelled", "expired", "payment_failed"],
@@ -894,6 +894,6 @@ def test_email_for_salon_b_carries_only_salon_b_data(
     assert "http://other-salon.testserver/" in body
     if money is not None:
         assert money in body
-    for leaked in (SALON_UK, SALON_EN, PHONE, ADDRESS, "UAH", "Манікюр", "bella-demo"):
+    for leaked in (SALON_UK, SALON_EN, PHONE, ADDRESS, "₴", "Манікюр", "bella-demo"):
         assert leaked not in subject
         assert leaked not in body

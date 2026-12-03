@@ -169,7 +169,7 @@ describe("ManageAppointment", () => {
 
     expect(screen.getByText(/Манікюр/)).toBeInTheDocument();
     expect(screen.getByText(/Яна/)).toBeInTheDocument();
-    expect(screen.getByText(norm(formatSalonDateTime(START)), { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(norm(formatSalonDateTime(START, "uk")), { exact: false })).toBeInTheDocument();
     expect(screen.getByText(/1 год 30 хв/)).toBeInTheDocument();
   });
 
@@ -177,13 +177,13 @@ describe("ManageAppointment", () => {
     await renderLoaded();
 
     expect(
-      screen.getByText(norm(formatPrice("120.00", "UAH")), { exact: false }),
+      screen.getByText(norm(formatPrice("120.00", "UAH", "uk")), { exact: false }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(norm(`Передоплата: ${formatPrice("24.00", "UAH")}`)),
+      screen.getByText(norm(`Передоплата: ${formatPrice("24.00", "UAH", "uk")}`)),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(norm(`Оплата при візиті: ${formatPrice("96.00", "UAH")}`)),
+      screen.getByText(norm(`Оплата при візиті: ${formatPrice("96.00", "UAH", "uk")}`)),
     ).toBeInTheDocument();
   });
 
@@ -242,7 +242,7 @@ describe("ManageAppointment", () => {
     );
     expect(
       screen.getByText(
-        norm(`${OUTCOME_LABELS.refund_processing}: ${formatPrice("24.00", "UAH")}`),
+        norm(`${OUTCOME_LABELS.refund_processing}: ${formatPrice("24.00", "UAH", "uk")}`),
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: CANCEL_BUTTON })).not.toBeInTheDocument();
@@ -269,7 +269,7 @@ describe("ManageAppointment", () => {
 
     expect(screen.getByText("Запис скасовано.")).toBeInTheDocument();
     expect(
-      screen.getByText(norm(`${OUTCOME_LABELS.withheld}: ${formatPrice("24.00", "UAH")}`)),
+      screen.getByText(norm(`${OUTCOME_LABELS.withheld}: ${formatPrice("24.00", "UAH", "uk")}`)),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: CANCEL_BUTTON })).not.toBeInTheDocument();
   });
@@ -339,7 +339,7 @@ describe("ManageAppointment", () => {
       "tok-abc",
     );
     expect(
-      screen.getByText(norm(`${OUTCOME_LABELS.refunded}: ${formatPrice("24.00", "UAH")}`)),
+      screen.getByText(norm(`${OUTCOME_LABELS.refunded}: ${formatPrice("24.00", "UAH", "uk")}`)),
     ).toBeInTheDocument();
   });
 
@@ -366,7 +366,7 @@ describe("ManageAppointment", () => {
     );
     expect(
       screen.getByText(
-        norm(`${OUTCOME_LABELS.refund_processing}: ${formatPrice("24.00", "UAH")}`),
+        norm(`${OUTCOME_LABELS.refund_processing}: ${formatPrice("24.00", "UAH", "uk")}`),
       ),
     ).toBeInTheDocument();
     expect(

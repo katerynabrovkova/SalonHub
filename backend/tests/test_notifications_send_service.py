@@ -177,7 +177,7 @@ def test_build_message_for_booking_confirmed_builds_subject_body_and_link(
     assert subject == "Your booking at Bella Demo Salon is confirmed"
     assert "Bella Demo Salon" in body
     # 2026-09-26 11:00 UTC is Saturday 14:00 in Kyiv (EEST).
-    assert "When: Saturday, 26 September 2026, 14:00" in body.splitlines()
+    assert "When: Saturday, 26 September 2026, 2:00 PM" in body.splitlines()
     assert _manage_link(salon, appointment) in body.splitlines()
     assert "View or cancel your booking:" in body.splitlines()
 
@@ -223,7 +223,7 @@ def test_build_message_for_appointment_reminder_builds_subject_body_and_link(
     with tenant_context(salon.id):
         subject, body = _build_message(notification, now=NOW)
 
-    assert subject == "Reminder: tomorrow at 14:00 at Bella Demo Salon"
+    assert subject == "Reminder: tomorrow at 2:00 PM at Bella Demo Salon"
     # The exact body (docs/DECISIONS.md "Notifications", texts of
     # APPOINTMENT_REMINDER). `salon.name` resolves to its English value for a
     # customer with no preferred_language. No Payment here, so no "Pay at the
@@ -235,7 +235,7 @@ def test_build_message_for_appointment_reminder_builds_subject_body_and_link(
             "This is a reminder of your booking tomorrow:",
             "Service: Manicure",
             "Specialist: Jane",
-            "When: Saturday, 26 September 2026, 14:00",
+            "When: Saturday, 26 September 2026, 2:00 PM",
             "If your plans have changed, you can cancel your booking here:",
             _manage_link(salon, appointment),
             "Bella Demo Salon",
@@ -313,7 +313,7 @@ def test_build_message_for_booking_created_builds_subject_body_and_payment_link(
     assert subject == "Your booking at Bella Demo Salon is created, the deposit is still to be paid"
     lines = body.splitlines()
     assert "Bella Demo Salon" in lines
-    assert "When: Saturday, 26 September 2026, 14:00" in lines
+    assert "When: Saturday, 26 September 2026, 2:00 PM" in lines
     payment_link = (
         f"{settings.FRONTEND_URL.format(slug=salon.slug)}/booking/pay"
         f"#appointment_id={appointment.id}&token={derive_guest_token(appointment.id)}"

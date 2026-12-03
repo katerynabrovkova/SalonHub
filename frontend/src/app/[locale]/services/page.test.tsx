@@ -49,7 +49,7 @@ const mockedGetSalonInfoPage = vi.mocked(getSalonInfoPage);
 // this: `\s` matches nbsp on the DOM side, and there's no separate
 // normalization step on the matcher side to go wrong.
 function formattedPriceRegex(price: string, currency: string): RegExp {
-  const escaped = formatPrice(price, currency).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escaped = formatPrice(price, currency, "uk").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(escaped.replace(/\s+/g, "\\s+"));
 }
 

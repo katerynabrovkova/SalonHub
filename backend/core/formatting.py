@@ -14,6 +14,7 @@ guard.
 """
 
 import datetime as dt
+from dataclasses import dataclass
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -104,13 +105,33 @@ _MONTH_ABBREVIATIONS = {
 }
 
 
+_NBSP = " "
+
+
+def format_clock(value: dt.time, lang: str | None) -> str:
+    """
+    A wall-clock time in the language's format (docs/DECISIONS.md §
+    Localization (content), "Date and time format", changed 03.12.2026):
+    English 12-hour with AM/PM ("9:05 AM", "2:30 PM", "12:30 AM"), every
+    other language 24-hour ("09:05", "14:30"). A non-breaking space keeps
+    "PM" with its digits. Built by hand, never strftime's %p (locale-bound).
+    The same rule as the frontend's `formatClock`.
+    """
+    if lang == "en":
+        hour = value.hour % 12 or 12
+        suffix = "AM" if value.hour < 12 else "PM"
+        return f"{hour}:{value.minute:02d}{_NBSP}{suffix}"
+    return f"{value.hour:02d}:{value.minute:02d}"
+
+
 def format_datetime_for_salon(
     when: dt.datetime, salon_timezone: str, lang: str | None = None
 ) -> str:
     """
     Converts `when` into the salon's local timezone and renders it like
-    "Sat, 26 Sep 2026, 14:00" — abbreviated weekday, day, abbreviated
-    month, full year, comma, 24-hour HH:MM.
+    "Sat, 26 Sep 2026, 2:00 PM" / "Сб, 26 вер. 2026, 14:00" — abbreviated
+    weekday, day, abbreviated month, full year, comma, the time in the
+    table language's clock format (format_clock).
 
     ``lang`` selects the weekday/month table: "uk" renders Ukrainian
     abbreviations ("Сб, 26 вер. 2026, 14:00"); None, "en", or any code with
@@ -129,7 +150,8 @@ def format_datetime_for_salon(
     local = when.astimezone(ZoneInfo(salon_timezone))
     weekday = _WEEKDAY_ABBREVIATIONS[table_lang][local.weekday()]
     month = _MONTH_ABBREVIATIONS[table_lang][local.month - 1]
-    return f"{weekday}, {local.day:02d} {month} {local.year}, {local.hour:02d}:{local.minute:02d}"
+    time = format_clock(local.time(), table_lang)
+    return f"{weekday}, {local.day:02d} {month} {local.year}, {time}"
 
 
 def _table_lang(lang: str | None) -> str:
@@ -140,10 +162,11 @@ def _table_lang(lang: str | None) -> str:
     return lang if lang is not None and lang in _MONTHS_FULL else "en"
 
 
-def format_time_for_salon(when: dt.datetime, salon_timezone: str) -> str:
-    """24-hour "HH:MM" in the salon's time zone."""
+def format_time_for_salon(when: dt.datetime, salon_timezone: str, lang: str | None = None) -> str:
+    """The time in the salon's time zone, in the table language's clock
+    format: "14:00" / "2:00 PM" (format_clock)."""
     local = when.astimezone(ZoneInfo(salon_timezone))
-    return f"{local.hour:02d}:{local.minute:02d}"
+    return format_clock(local.time(), _table_lang(lang))
 
 
 def format_full_datetime_for_salon(
@@ -151,17 +174,17 @@ def format_full_datetime_for_salon(
 ) -> str:
     """
     "субота, 14 листопада 2026, 14:00" / "Saturday, 14 November 2026,
-    14:00" in the salon's time zone: full weekday, the day without a leading
-    zero, the full month (genitive in Ukrainian), the year, the 24-hour time
-    with a leading zero (docs/DECISIONS.md "Notifications", decided
-    10.11.2026). Same fixed tables and English fallback for a language
-    without a table as format_datetime_for_salon, never strftime.
+    2:00 PM" in the salon's time zone: full weekday, the day without a
+    leading zero, the full month (genitive in Ukrainian), the year, the time
+    (docs/DECISIONS.md "Notifications", decided 10.11.2026; the clock format
+    per language, format_clock). Same fixed tables and English fallback for
+    a language without a table as format_datetime_for_salon, never strftime.
     """
     table_lang = _table_lang(lang)
     local = when.astimezone(ZoneInfo(salon_timezone))
     weekday = _WEEKDAYS_FULL[table_lang][local.weekday()]
     month = _MONTHS_FULL[table_lang][local.month - 1]
-    time = format_time_for_salon(when, salon_timezone)
+    time = format_time_for_salon(when, salon_timezone, table_lang)
     return f"{weekday}, {local.day} {month} {local.year}, {time}"
 
 
@@ -171,12 +194,12 @@ def format_deadline_for_salon(
     """
     The time and date that follow "до" / "until" in the refund-deadline
     sentence: "14:00 п'ятниці, 13 листопада" (weekday in the genitive) /
-    "14:00 on Friday, 13 November". No year: the deadline is at most a few
+    "2:00 PM on Friday, 13 November". No year: the deadline is at most a few
     weeks ahead of the email.
     """
     table_lang = _table_lang(lang)
     local = when.astimezone(ZoneInfo(salon_timezone))
-    time = format_time_for_salon(when, salon_timezone)
+    time = format_time_for_salon(when, salon_timezone, table_lang)
     month = _MONTHS_FULL[table_lang][local.month - 1]
     if table_lang == "uk":
         return f"{time} {_WEEKDAYS_UK_GENITIVE[local.weekday()]}, {local.day} {month}"
@@ -196,13 +219,53 @@ def format_duration(minutes: int, lang: str | None = None) -> str:
     return " ".join(parts)
 
 
-def format_amount(amount: Decimal, currency: str) -> str:
+@dataclass(frozen=True)
+class _PriceStyle:
+    group: str
+    decimal: str
+    symbol_first: bool
+
+
+# docs/DECISIONS.md § Localization (content), "Price format" (30.11.2026,
+# rule details 03.12.2026). Written by hand, not taken from CLDR: CLDR gives
+# Russian "ლ" for the lari and leaves Georgian four-digit amounts ungrouped,
+# and Babel has no narrow symbols at all. The frontend's `formatPrice`
+# follows the same tables; both are checked against
+# shared/formatting/price_cases.json. Keyed by every SUPPORTED_LANGUAGES code
+# (the shared cases' coverage test fails for a language without a row).
+_PRICE_STYLES = {
+    "en": _PriceStyle(group=",", decimal=".", symbol_first=True),
+    "uk": _PriceStyle(group=_NBSP, decimal=",", symbol_first=False),
+    "ka": _PriceStyle(group=_NBSP, decimal=",", symbol_first=False),
+    "ru": _PriceStyle(group=_NBSP, decimal=",", symbol_first=False),
+}
+_CURRENCY_SYMBOLS = {"GEL": "₾", "UAH": "₴", "USD": "$", "EUR": "€"}
+
+
+def format_price(amount: Decimal, currency: str, lang: str) -> str:
     """
-    A money amount with its currency code: "24 UAH" for a whole amount,
-    "24.50 UAH" otherwise (docs/DECISIONS.md "Notifications", decided
-    10.11.2026; the same rule the assistant follows). Formats a value the
-    backend already computed; never rounds it.
+    A money amount in the language's price format: "64 ₾", "24,50 ₾",
+    "1 234 ₾" (uk, ka, ru) / "₾64", "₾24.50", "₾1,234" (en). The short
+    symbol for GEL, UAH, USD and EUR; any other currency shows its ISO code
+    ("1 234 JPY" / "JPY 1,234"). Whole amounts without decimals, otherwise
+    two; groups of three digits always. U+00A0 separates groups and the
+    symbol, so a price never breaks across lines. Formats an amount the
+    backend already computed (two decimal places); never rounds it. An
+    unsupported language raises KeyError, a negative amount ValueError.
     """
-    if amount == amount.to_integral_value():
-        return f"{amount.to_integral_value()} {currency}"
-    return f"{amount.quantize(Decimal('0.01'))} {currency}"
+    style = _PRICE_STYLES[lang]
+    if amount < 0:
+        raise ValueError("A price is never negative.")
+    whole, cents = f"{amount.quantize(Decimal('0.01')):f}".split(".")
+    groups: list[str] = []
+    while len(whole) > 3:
+        groups.insert(0, whole[-3:])
+        whole = whole[:-3]
+    groups.insert(0, whole)
+    number = style.group.join(groups)
+    if cents != "00":
+        number = f"{number}{style.decimal}{cents}"
+    symbol = _CURRENCY_SYMBOLS.get(currency)
+    if symbol is None:
+        return f"{currency}{_NBSP}{number}" if style.symbol_first else f"{number}{_NBSP}{currency}"
+    return f"{symbol}{number}" if style.symbol_first else f"{number}{_NBSP}{symbol}"

@@ -2,8 +2,10 @@
 Stage 16 sub-step 10d — get_specialist_info returns each specialist's weekly
 working hours (docs/DECISIONS.md § "Sub-step 10d details").
 
-Shape: "working_hours": {"monday": [{"start": "09:00", "end": "18:00"}],
-...}, keyed by lowercase English weekday in Monday-to-Sunday order, each
+Shape: "working_hours": {"monday": [{"start": "9:00 AM", "end": "6:00 PM"}],
+...}, the times in the site language's clock format (12-hour in English,
+docs/DECISIONS.md § Localization (content), "Date and time format";
+these tests ask in English), keyed by lowercase English weekday in Monday-to-Sunday order, each
 day's ranges sorted by start; days without hours are absent, and a
 specialist without hours gets {}. Weekly schedule only: time off is not
 reflected.
@@ -57,10 +59,20 @@ def test_working_hours_shape_in_weekday_order(salon, service):
     working_hours = _hours_by_id(_info(salon))[jane.id]
 
     assert working_hours == {
-        "monday": [{"start": "09:00", "end": "18:00"}],
-        "wednesday": [{"start": "10:00", "end": "14:30"}],
+        "monday": [{"start": "9:00 AM", "end": "6:00 PM"}],
+        "wednesday": [{"start": "10:00 AM", "end": "2:30 PM"}],
     }
     assert list(working_hours) == ["monday", "wednesday"]
+
+
+def test_working_hours_stay_24_hour_in_ukrainian(salon, service):
+    jane = _specialist(salon, "Jane", [service])
+    _hours(salon, jane, DayOfWeek.WEDNESDAY, dt.time(9), dt.time(14, 30))
+
+    with tenant_context(salon.id):
+        result = get_specialist_info(lang="uk")
+
+    assert _hours_by_id(result)[jane.id] == {"wednesday": [{"start": "09:00", "end": "14:30"}]}
 
 
 def test_several_ranges_on_one_day_are_sorted_by_start(salon, service):
@@ -71,7 +83,10 @@ def test_several_ranges_on_one_day_are_sorted_by_start(salon, service):
     working_hours = _hours_by_id(_info(salon))[jane.id]
 
     assert working_hours == {
-        "monday": [{"start": "09:00", "end": "12:00"}, {"start": "14:00", "end": "18:00"}]
+        "monday": [
+            {"start": "9:00 AM", "end": "12:00 PM"},
+            {"start": "2:00 PM", "end": "6:00 PM"},
+        ]
     }
 
 
@@ -92,7 +107,9 @@ def test_time_off_does_not_change_the_weekly_hours(salon, service):
         end_datetime=start + dt.timedelta(days=7),
     )
 
-    assert _hours_by_id(_info(salon))[jane.id] == {"monday": [{"start": "09:00", "end": "18:00"}]}
+    assert _hours_by_id(_info(salon))[jane.id] == {
+        "monday": [{"start": "9:00 AM", "end": "6:00 PM"}]
+    }
 
 
 def test_another_salons_specialists_and_hours_never_appear(salon, other_salon, service):
@@ -104,7 +121,7 @@ def test_another_salons_specialists_and_hours_never_appear(salon, other_salon, s
 
     result = _info(salon)
 
-    assert _hours_by_id(result) == {jane.id: {"monday": [{"start": "09:00", "end": "12:00"}]}}
+    assert _hours_by_id(result) == {jane.id: {"monday": [{"start": "9:00 AM", "end": "12:00 PM"}]}}
 
 
 def test_each_specialist_shows_only_their_own_hours(salon, service):
@@ -118,7 +135,7 @@ def test_each_specialist_shows_only_their_own_hours(salon, service):
     by_id = _hours_by_id(_info(salon, specialist_id=mary.id))
 
     assert listed == {
-        jane.id: {"monday": [{"start": "09:00", "end": "12:00"}]},
-        mary.id: {"saturday": [{"start": "10:00", "end": "14:00"}]},
+        jane.id: {"monday": [{"start": "9:00 AM", "end": "12:00 PM"}]},
+        mary.id: {"saturday": [{"start": "10:00 AM", "end": "2:00 PM"}]},
     }
-    assert by_id == {mary.id: {"saturday": [{"start": "10:00", "end": "14:00"}]}}
+    assert by_id == {mary.id: {"saturday": [{"start": "10:00 AM", "end": "2:00 PM"}]}}

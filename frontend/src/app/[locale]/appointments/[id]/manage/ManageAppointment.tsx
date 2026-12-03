@@ -36,6 +36,7 @@ import { INVALID_GUEST_LINK_MESSAGE } from "@/lib/booking/guestLinkTexts";
 import { hasStarted } from "@/lib/booking/hasStarted";
 import { formatAppointmentDuration } from "@/lib/datetime/formatDuration";
 import { formatSalonDateTime } from "@/lib/datetime/formatSalonDateTime";
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
 import { guestManageTokenKey } from "@/lib/security/fragmentTokenScript";
 
@@ -133,6 +134,7 @@ interface ManageFlowProps {
 }
 
 function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
+  const language = usePageLanguage();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -193,7 +195,7 @@ function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
   const cancellable = CANCELLABLE_STATUSES.has(appointment.status) && !started;
   const past =
     PAST_STATUSES.has(appointment.status) || (appointment.status === "confirmed" && started);
-  const format = (amount: string) => formatPrice(amount, appointment.currency);
+  const format = (amount: string) => formatPrice(amount, appointment.currency, language);
   const outcomeLine =
     appointment.deposit_outcome !== null && appointment.deposit_amount !== null
       ? `${DEPOSIT_OUTCOME_LABELS[appointment.deposit_outcome]}: ${format(appointment.deposit_amount)}`
@@ -206,7 +208,7 @@ function ManageFlow({ slug, appointmentId, token }: ManageFlowProps) {
       <div className="flex flex-col gap-1">
         <p>Послуга: {appointment.service.name}</p>
         <p>Майстер: {appointment.specialist.name}</p>
-        <p>Коли: {formatSalonDateTime(appointment.start_datetime)}</p>
+        <p>Коли: {formatSalonDateTime(appointment.start_datetime, language)}</p>
         <p>
           Тривалість:{" "}
           {formatAppointmentDuration(appointment.start_datetime, appointment.end_datetime)}

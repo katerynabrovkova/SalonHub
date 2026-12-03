@@ -37,6 +37,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { guestApiRequest } from "@/lib/api/guestClient";
 import { INVALID_GUEST_LINK_MESSAGE } from "@/lib/booking/guestLinkTexts";
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
+import { formatPrice } from "@/lib/pricing/formatPrice";
 import { guestPayTokenKey } from "@/lib/security/fragmentTokenScript";
 
 interface PaymentStatusProps {
@@ -131,6 +133,7 @@ interface PaymentFlowProps {
 }
 
 function PaymentFlow({ slug, appointmentId, token }: PaymentFlowProps) {
+  const language = usePageLanguage();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -205,18 +208,13 @@ function PaymentFlow({ slug, appointmentId, token }: PaymentFlowProps) {
   }
 
   if (phase.kind === "paid") {
+    // In the page language's price format (docs/DECISIONS.md § Localization
+    // (content), "Price format").
+    const amount = formatPrice(phase.amount, phase.currency, language);
     if (phase.providerData !== null && phase.providerData !== "") {
-      return (
-        <a href={phase.providerData}>
-          Перейти до оплати ({phase.amount} {phase.currency})
-        </a>
-      );
+      return <a href={phase.providerData}>Перейти до оплати ({amount})</a>;
     }
-    return (
-      <p>
-        Очікуємо підтвердження оплати. Сума до сплати: {phase.amount} {phase.currency}.
-      </p>
-    );
+    return <p>Очікуємо підтвердження оплати. Сума до сплати: {amount}.</p>;
   }
 
   if (phase.status === "pending_payment") {

@@ -9,9 +9,10 @@ manage page", sub-step (b)).
   Never the old path form `/manage/<token>/`.
 - Texts: subject and body compared whole with the recorded texts, lines
   joined by "\\n" exactly as recorded. Formatting choices decided
-  10.11.2026: whole amounts without ".00" ("24 UAH"), others with cents
-  ("50.50 EUR"); the day of the month without a leading zero; the weekday of
+  10.11.2026: the day of the month without a leading zero; the weekday of
   the Ukrainian refund-deadline sentence in the genitive ("п'ятниці").
+  Amounts in the price format (03.12.2026): "24 ₴" / "₴24", "50,50 €";
+  English times 12-hour ("2:00 PM", 03.12.2026).
 
 Messages are built with `_build_message` directly, like
 test_notifications_send_service.py. `timezone.now` is frozen for every test.
@@ -248,8 +249,8 @@ def test_booking_confirmed_in_ukrainian(salon, specialist, service):
         "Майстер: Яна",
         "Коли: субота, 14 листопада 2026, 14:00",
         "Тривалість: 1 год 30 хв",
-        "Передоплата: 24 UAH (сплачено)",
-        "Оплата при візиті: 96 UAH",
+        "Передоплата: 24 ₴ (сплачено)",
+        "Оплата при візиті: 96 ₴",
         "Скасувати запис з поверненням передоплати можна не пізніше ніж за 24 години до "
         "візиту, тобто до 14:00 п'ятниці, 13 листопада. Пізніше передоплата не повертається.",
         "Переглянути або скасувати запис:",
@@ -272,12 +273,12 @@ def test_booking_confirmed_in_english(salon, specialist, service):
         "Your booking is confirmed:",
         "Service: Manicure",
         "Specialist: Jane",
-        "When: Saturday, 14 November 2026, 14:00",
+        "When: Saturday, 14 November 2026, 2:00 PM",
         "Duration: 1 h 30 min",
-        "Deposit: 24 UAH (paid)",
-        "Pay at the visit: 96 UAH",
+        "Deposit: ₴24 (paid)",
+        "Pay at the visit: ₴96",
         "You can cancel with a refund of the deposit no later than 24 hours before the "
-        "visit, that is until 14:00 on Friday, 13 November. After that the deposit is not "
+        "visit, that is until 2:00 PM on Friday, 13 November. After that the deposit is not "
         "refunded.",
         "View or cancel your booking:",
         _manage_link(salon, appointment),
@@ -300,7 +301,7 @@ def test_appointment_reminder_in_ukrainian(salon, specialist, service):
         "Послуга: Манікюр",
         "Майстер: Яна",
         "Коли: субота, 14 листопада 2026, 14:00",
-        "Оплата при візиті: 96 UAH",
+        "Оплата при візиті: 96 ₴",
         "Якщо плани змінились, скасувати запис можна за посиланням:",
         _manage_link(salon, appointment),
         SALON_UK,
@@ -315,14 +316,14 @@ def test_appointment_reminder_in_english(salon, specialist, service):
 
     subject, body = _build(salon, appointment, REMINDER)
 
-    assert subject == f"Reminder: tomorrow at 14:00 at {SALON_EN}"
+    assert subject == f"Reminder: tomorrow at 2:00 PM at {SALON_EN}"
     assert body == _lines(
         "Hello, Olena!",
         "This is a reminder of your booking tomorrow:",
         "Service: Manicure",
         "Specialist: Jane",
-        "When: Saturday, 14 November 2026, 14:00",
-        "Pay at the visit: 96 UAH",
+        "When: Saturday, 14 November 2026, 2:00 PM",
+        "Pay at the visit: ₴96",
         "If your plans have changed, you can cancel your booking here:",
         _manage_link(salon, appointment),
         SALON_EN,
@@ -401,9 +402,9 @@ _AFTER_DST_END = dt.datetime(2026, 10, 25, 12, 0, tzinfo=dt.UTC)
     ("start", "lang", "expected"),
     [
         (_AFTER_LOCAL_MIDNIGHT, "uk", "тобто до 00:30 суботи, 14 листопада."),
-        (_AFTER_LOCAL_MIDNIGHT, "en", "that is until 00:30 on Saturday, 14 November."),
+        (_AFTER_LOCAL_MIDNIGHT, "en", "that is until 12:30 AM on Saturday, 14 November."),
         (_AFTER_DST_END, "uk", "тобто до 15:00 суботи, 24 жовтня."),
-        (_AFTER_DST_END, "en", "that is until 15:00 on Saturday, 24 October."),
+        (_AFTER_DST_END, "en", "that is until 3:00 PM on Saturday, 24 October."),
     ],
     ids=["midnight_uk", "midnight_en", "dst_end_uk", "dst_end_en"],
 )
@@ -429,7 +430,7 @@ _UK_DEADLINE = (
 )
 _EN_DEADLINE = (
     "You can cancel with a refund of the deposit no later than 24 hours before the "
-    "visit, that is until 14:00 on Friday, 13 November. After that the deposit is not "
+    "visit, that is until 2:00 PM on Friday, 13 November. After that the deposit is not "
     "refunded."
 )
 _UK_TOO_LATE = "До візиту менше 24 годин, тому при скасуванні передоплата не повертається."
@@ -519,11 +520,11 @@ def test_email_for_salon_b_carries_only_salon_b_identity_and_currency(
 
     assert subject == "Ваш запис у Студія Б підтверджено"
     lines = body.splitlines()
-    assert "Передоплата: 50.50 EUR (сплачено)" in lines
-    assert "Оплата при візиті: 149.50 EUR" in lines
+    assert "Передоплата: 50,50 € (сплачено)" in lines
+    assert "Оплата при візиті: 149,50 €" in lines
     assert "+995 32 200 0000 · Rustaveli Ave 1, Tbilisi" in lines
     assert "Студія Б" in lines
-    for leaked in (SALON_UK, SALON_EN, PHONE, ADDRESS, "UAH"):
+    for leaked in (SALON_UK, SALON_EN, PHONE, ADDRESS, "₴"):
         assert leaked not in subject
         assert leaked not in body
 
@@ -549,7 +550,7 @@ def _guest_booking_without_payment(salon, customer, specialist, service) -> Appo
                 "Your booking is confirmed:",
                 "Service: Manicure",
                 "Specialist: Jane",
-                "When: Saturday, 14 November 2026, 14:00",
+                "When: Saturday, 14 November 2026, 2:00 PM",
                 "Duration: 1 h 30 min",
                 "View or cancel your booking:",
             ],
@@ -560,7 +561,7 @@ def _guest_booking_without_payment(salon, customer, specialist, service) -> Appo
                 "This is a reminder of your booking tomorrow:",
                 "Service: Manicure",
                 "Specialist: Jane",
-                "When: Saturday, 14 November 2026, 14:00",
+                "When: Saturday, 14 November 2026, 2:00 PM",
                 "If your plans have changed, you can cancel your booking here:",
             ],
         ),

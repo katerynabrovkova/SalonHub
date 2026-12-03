@@ -7,8 +7,12 @@ by the orchestrator (never by the model), plus the arguments the model may
 send. Each returns a JSON-serializable dict. The salon comes only from the
 bound tenant context (core.tenancy.tenant_context); no tool takes a salon
 argument. Money comes only from payments.services.compute_deposit_breakdown,
-as strings like the API ("40.00"). An unknown or another salon's id returns
-NOT_FOUND; tools never raise on bad model input.
+written in the site language's price format (core.formatting.format_price,
+"40 ₴" / "₴40") so the model quotes it as it is; clock times meant for the
+reply (working hours, outside_hours ranges) in its clock format
+(format_clock, "2:30 PM" in English). Slot times stay ISO 8601: the model
+passes them back to propose_booking. An unknown or another salon's id
+returns NOT_FOUND; tools never raise on bad model input.
 
 check_availability (4c) also takes `now` from the orchestrator and reads
 availability only from scheduling.services. Sub-step 10c (docs/DECISIONS.md
@@ -38,6 +42,7 @@ from django.db.models import Prefetch
 from ai_assistant.providers.base import ToolSpec
 from booking import services as booking_services
 from catalog.models import Service, ServiceCategory
+from core.formatting import format_clock, format_price
 from core.i18n import SUPPORTED_LANGUAGES, resolve_for_salon
 from core.tenancy import TenantContextMissingError, get_current_salon_id
 from payments.services import compute_deposit_breakdown
@@ -158,25 +163,28 @@ def list_services(*, lang: str, name_lang: object = None) -> dict[str, Any]:
                 # The site language, like a specialist's bio; "" for none.
                 "description": resolve_for_salon(salon, service, "description", lang),
                 "duration_minutes": service.duration_minutes,
-                "price": str(service.price),
-                "deposit": str(breakdown.deposit),
-                "due_at_visit": str(breakdown.due_at_visit),
+                # In the site language's price format (docs/DECISIONS.md §
+                # AI assistant: backend, "Tools"), never the customer's.
+                "price": format_price(service.price, salon.currency, lang),
+                "deposit": format_price(breakdown.deposit, salon.currency, lang),
+                "due_at_visit": format_price(breakdown.due_at_visit, salon.currency, lang),
             }
         )
-    return {"currency": salon.currency, "services": items}
+    return {"services": items}
 
 
-def _weekly_hours(specialist: Specialist) -> dict[str, list[dict[str, str]]]:
+def _weekly_hours(specialist: Specialist, lang: str) -> dict[str, list[dict[str, str]]]:
     """
     The specialist's weekly WorkingHours (sub-step 10d): {"monday": [{"start":
     "09:00", "end": "18:00"}], ...} in weekday order, each day's ranges by
-    start; days without hours are absent. Reads the prefetched, already
+    start, the times in the site language's clock format ("9:00 AM" in
+    English); days without hours are absent. Reads the prefetched, already
     ordered rows. Time off is not reflected.
     """
     hours: dict[str, list[dict[str, str]]] = {}
     for row in specialist.working_hours.all():
         hours.setdefault(WEEKDAY_NAMES[row.day_of_week], []).append(
-            {"start": row.start_time.strftime("%H:%M"), "end": row.end_time.strftime("%H:%M")}
+            {"start": format_clock(row.start_time, lang), "end": format_clock(row.end_time, lang)}
         )
     return hours
 
@@ -210,7 +218,7 @@ def get_specialist_info(
             ],
             "average_rating": specialist.average_rating,  # type: ignore[attr-defined]
             "review_count": specialist.review_count,  # type: ignore[attr-defined]
-            "working_hours": _weekly_hours(specialist),
+            "working_hours": _weekly_hours(specialist, lang),
         }
         for specialist in specialists
     ]
@@ -418,13 +426,10 @@ def check_availability(
             date_from=start_date,
             date_to=end_date,
             weekdays=weekday_numbers,
+            lang=lang,
         )
     empty["alternatives"] = alternatives
     return with_free_specialists(empty, alternative_starts)
-
-
-def _clock(value: dt.time) -> str:
-    return value.strftime("%H:%M")
 
 
 def _first_working_day_hours(
@@ -435,9 +440,15 @@ def _first_working_day_hours(
     date_from: dt.date,
     date_to: dt.date,
     weekdays: set[int] | None,
+    lang: str,
 ) -> dict[str, Any] | None:
     """For `outside_hours` (sub-step 10e): the first requested day someone
-    works, with its ranges and last possible start."""
+    works, with its ranges and last possible start, the times in the site
+    language's clock format."""
+
+    def _clock(value: dt.time) -> str:
+        return format_clock(value, lang)
+
     day = date_from
     while day <= date_to:
         if weekdays is None or day.weekday() in weekdays:
@@ -500,7 +511,8 @@ TOOLS: dict[str, tuple[ToolSpec, Callable[..., dict[str, Any]]]] = {
             description=(
                 "List the salon's services with category, description, duration, "
                 "price, the deposit paid online when booking, and the amount due at "
-                "the visit. All amounts are in the returned currency."
+                "the visit. Amounts are already written with the currency symbol; "
+                "quote them as they are."
             ),
             parameters={
                 "type": "object",
@@ -614,15 +626,15 @@ TOOLS: dict[str, tuple[ToolSpec, Callable[..., dict[str, Any]]]] = {
                     "time_from": {
                         "type": "string",
                         "description": (
-                            "Earliest salon-local start time, HH:MM, inclusive. Both bounds "
-                            "are within one day and time_from must be before time_to; for "
-                            "two separate windows, call the tool twice."
+                            "Earliest salon-local start time, 24-hour HH:MM, inclusive. Both "
+                            "bounds are within one day and time_from must be before time_to; "
+                            "for two separate windows, call the tool twice."
                         ),
                     },
                     "time_to": {
                         "type": "string",
                         "description": (
-                            "Salon-local start time limit, HH:MM, exclusive. Must be after "
+                            "Salon-local start time limit, 24-hour HH:MM, exclusive. Must be after "
                             "time_from, within the same day."
                         ),
                     },

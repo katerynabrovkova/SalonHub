@@ -643,9 +643,11 @@ within a salon is a conflict. The email language a customer receives is their st
 language if the salon has enabled it, otherwise the salon's main language: for an account
 holder `Account.language` (set at registration, changed only by their own choice), for a
 guest `Customer.preferred_language` (set at booking); names in emails and in the assistant fall back to the main
-language like every field. Date rendering for emails
-lives in `core/formatting.py`, with English and Ukrainian weekday/month tables (never
-OS-locale dependent).
+language like every field. Date, time and price rendering for emails and the
+assistant lives in `core/formatting.py`, with English and Ukrainian weekday/month tables
+(never OS-locale dependent). The price format is one rule implemented twice, in
+`core/formatting.py` and the frontend's `formatPrice`, held together by one shared set
+of test cases (`shared/formatting/price_cases.json`) that both test suites read.
 
 Out of scope: frontend UI-string translation (a separate frontend i18n concern) and
 any staff/admin interface language. Full contract: `docs/DECISIONS.md`

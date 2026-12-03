@@ -26,6 +26,8 @@
  * the strip.
  */
 import { Link } from "@/i18n/navigation";
+import { formatClock } from "@/lib/datetime/formatClock";
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import { useNavigatingRouter } from "@/lib/navigation/useNavigatingRouter";
 import { useState } from "react";
 
@@ -110,6 +112,7 @@ export default function DateTimeSelectionGrid({
   slotTaken = false,
 }: DateTimeSelectionGridProps) {
   const router = useNavigatingRouter();
+  const language = usePageLanguage();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   const days = Array.from({ length: WINDOW_DAYS }, (_, i) => addDays(dateFrom, i));
@@ -168,7 +171,7 @@ export default function DateTimeSelectionGrid({
               onClick={() => handleSelectSlot(slot)}
               className="rounded border border-zinc-200 px-3 py-2 dark:border-zinc-700"
             >
-              {slot.slice(11, 16)}
+              {formatClock(slot.slice(11, 16), language)}
             </button>
           ))}
         </div>

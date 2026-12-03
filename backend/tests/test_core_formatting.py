@@ -11,8 +11,9 @@ same two-step-red shape as test_guest_token_derive.py's own docstring
 describes.
 
 The formatter converts a timezone-aware UTC datetime into a salon's local
-timezone and renders it as "Fri, 26 Sep 2026, 14:00" — abbreviated weekday,
-day, abbreviated month, full year, comma, 24-hour HH:MM. The English
+timezone and renders it as "Sat, 26 Sep 2026, 2:00 PM" — abbreviated weekday,
+day, abbreviated month, full year, comma, the time (12-hour with AM/PM in
+English, 24-hour HH:MM in Ukrainian; changed 03.12.2026). The English
 weekday/month abbreviations must not depend on the server's system locale —
 a naive strftime("%a, %d %b %Y, %H:%M") would silently localize on a
 non-English-locale server, so that is pinned explicitly here
@@ -36,20 +37,23 @@ from core.formatting import (
 # 2026-09-26 is a Saturday. Kyiv is still on EEST (+03:00) in September —
 # DST doesn't end until the last Sunday of October.
 WHEN = dt.datetime(2026, 9, 26, 11, 0, tzinfo=dt.UTC)
+ENGLISH = "Sat, 26 Sep 2026, 2:00 PM"
 
 
 def test_formats_utc_datetime_in_salon_timezone():
     result = format_datetime_for_salon(WHEN, "Europe/Kyiv")
 
-    assert result == "Sat, 26 Sep 2026, 14:00"
+    assert result == ENGLISH
 
 
-def test_uses_24_hour_clock():
-    result = format_datetime_for_salon(WHEN, "Europe/Kyiv")
+def test_english_uses_the_12_hour_clock_and_ukrainian_the_24_hour_clock():
+    english = format_datetime_for_salon(WHEN, "Europe/Kyiv")
+    ukrainian = format_datetime_for_salon(WHEN, "Europe/Kyiv", lang="uk")
 
-    assert "14:00" in result
-    assert "PM" not in result
-    assert "AM" not in result
+    assert english.endswith("2:00 PM")
+    assert ukrainian.endswith("14:00")
+    assert "PM" not in ukrainian
+    assert "AM" not in ukrainian
 
 
 def test_different_timezone_shifts_the_local_time():
@@ -57,8 +61,8 @@ def test_different_timezone_shifts_the_local_time():
     in_utc = format_datetime_for_salon(WHEN, "UTC")
 
     assert in_kyiv != in_utc
-    assert "14:00" in in_kyiv
-    assert "11:00" in in_utc
+    assert "2:00 PM" in in_kyiv
+    assert "11:00 AM" in in_utc
 
 
 def test_english_names_regardless_of_locale():
@@ -73,7 +77,7 @@ def test_english_names_regardless_of_locale():
     finally:
         locale.setlocale(locale.LC_TIME, original)
 
-    assert result == "Sat, 26 Sep 2026, 14:00"
+    assert result == ENGLISH
     assert "Sep" in result
 
 
@@ -88,7 +92,7 @@ def test_none_and_unsupported_lang_fall_back_to_english():
 
     assert format_datetime_for_salon(WHEN, "Europe/Kyiv", lang=None) == english
     assert format_datetime_for_salon(WHEN, "Europe/Kyiv", lang="fr") == english
-    assert english == "Sat, 26 Sep 2026, 14:00"
+    assert english == ENGLISH
 
 
 # TEMPORARY until the translation step at the end of Stage 20

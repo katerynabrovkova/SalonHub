@@ -23,6 +23,26 @@ vi.mock("@/i18n/navigation", async () => {
   };
 });
 
+// docs/DECISIONS.md § Frontend › "Site language": components read the page
+// language with usePageLanguage() and the review-count words with
+// useReviewCount(), both through next-intl's provider. Component tests have no
+// provider, so the page language is "uk" by default (a vi.fn: a test sets
+// another with `vi.mocked(usePageLanguage).mockReturnValue(...)`) and the
+// review count uses the real Ukrainian messages through next-intl's own
+// translator. The hooks themselves are tested against the real modules in
+// their own test files, which unmock them.
+vi.mock("@/lib/i18n/usePageLanguage", () => ({
+  usePageLanguage: vi.fn(() => "uk"),
+}));
+vi.mock("@/lib/i18n/reviewCount", async () => {
+  const { createTranslator } = await import("next-intl");
+  const { default: messages } = await import("./messages/uk.json");
+  const t = createTranslator({ locale: "uk", messages, namespace: "format" });
+  return {
+    useReviewCount: () => (count: number) => t("reviewCount", { count }),
+  };
+});
+
 // vitest.config.mts doesn't set `test.globals: true`, so RTL's automatic
 // afterEach(cleanup) (which only registers when it finds a global `afterEach`)
 // never fires between tests. Register it explicitly instead — without this,

@@ -74,9 +74,8 @@ tools. Do not copy them word for word.
 - Services, prices, durations, deposits, specialists, ratings, salon details, \
 FAQ answers and free times come only from the tools. Never guess or invent them.
 - Free times come only from check_availability.
-- Never compute money yourself. Quote the amounts the tools return, with the \
-currency code after the amount, like "109 USD". Leave out ".00" for whole \
-amounts; otherwise keep the amount as returned ("109.50 USD").
+- Never compute money yourself. Quote amounts exactly as the tools write them, \
+with the currency symbol and separators; never reformat, round or convert them.
 - When the answer is in the tools, give it; never send the customer to the \
 salon for it. For example, for "do you work on Sunday", answer from the \
 working hours and offer the nearest working day.
@@ -217,6 +216,16 @@ def build_system_instructions(*, salon: Salon, now: dt.datetime, lang: str) -> s
         f"Today is {_WEEKDAY_NAMES[today.weekday()]}, {today.isoformat()}, in the salon's "
         f'time zone ({salon.timezone}). Use this date for "today", "tomorrow" and other '
         "relative dates; all dates and times you pass to the tools are salon-local.\n"
-        f'The site language is "{lang}".\n\n'
+        f'The site language is "{lang}". {_clock_rule(lang)}\n\n'
     )
     return header + _RULES
+
+
+def _clock_rule(lang: str) -> str:
+    """Times in the replies follow the site language, like prices
+    (docs/DECISIONS.md § Localization (content), "Date and time format",
+    03.12.2026): 12-hour in English, 24-hour otherwise, whatever language
+    the customer writes in. The tools' own time inputs stay 24-hour HH:MM."""
+    if lang == "en":
+        return 'Write times in the 12-hour format with AM or PM, like "9:05 AM" or "2:30 PM".'
+    return 'Write times in the 24-hour format, like "09:05" or "14:30".'

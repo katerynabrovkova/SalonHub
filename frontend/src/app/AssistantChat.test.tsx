@@ -1114,11 +1114,13 @@ describe("AssistantChat proposal card", () => {
   it("test_money_lines_with_the_deposit_bold", async () => {
     await renderCard(proposalCard());
 
-    const price = await screen.findByText(textPattern(`Вартість ${formatPrice("500.00", "UAH")}`));
-    const deposit = screen.getByText(
-      textPattern(`Передоплата онлайн ${formatPrice("100.00", "UAH")}`),
+    const price = await screen.findByText(
+      textPattern(`Вартість ${formatPrice("500.00", "UAH", "uk")}`),
     );
-    const due = screen.getByText(textPattern(`На місці ${formatPrice("400.00", "UAH")}`));
+    const deposit = screen.getByText(
+      textPattern(`Передоплата онлайн ${formatPrice("100.00", "UAH", "uk")}`),
+    );
+    const due = screen.getByText(textPattern(`На місці ${formatPrice("400.00", "UAH", "uk")}`));
     expect(deposit.closest("strong, b")).not.toBeNull();
     expect(price.closest("strong, b")).toBeNull();
     expect(due.closest("strong, b")).toBeNull();

@@ -15,6 +15,7 @@
 import { useNavigatingRouter } from "@/lib/navigation/useNavigatingRouter";
 import { useState } from "react";
 
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
 
 import ServiceInfoPopover from "./ServiceInfoPopover";
@@ -49,6 +50,7 @@ export default function ServiceSelectionGrid({
   currency,
 }: ServiceSelectionGridProps) {
   const router = useNavigatingRouter();
+  const language = usePageLanguage();
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   function handleConfirm() {
@@ -97,7 +99,7 @@ export default function ServiceSelectionGrid({
               {service.duration_minutes} хв
             </p>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              {formatPrice(service.price, currency)}
+              {formatPrice(service.price, currency, language)}
             </p>
           </div>
         ))}

@@ -108,11 +108,12 @@ describe("PaymentStatus", () => {
 
     await user.click(await screen.findByRole("button", { name: "Оплатити" }));
 
+    // The amount in the price format of the page language ("uk" in tests,
+    // docs/DECISIONS.md § Localization (content), "Price format"); \s for
+    // the U+00A0 (CLAUDE.md).
     expect(
-      await screen.findByText("Очікуємо підтвердження оплати. Сума до сплати: 100.00 UAH."),
+      await screen.findByText(/^Очікуємо підтвердження оплати\. Сума до сплати: 100\s₴\.$/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/100\.00/)).toBeInTheDocument();
-    expect(screen.getByText(/UAH/)).toBeInTheDocument();
     expect(guestApiRequestMock).toHaveBeenLastCalledWith(
       "bella-demo",
       "/guest/appointments/42/pay/",
@@ -134,11 +135,9 @@ describe("PaymentStatus", () => {
 
     await user.click(await screen.findByRole("button", { name: "Оплатити" }));
 
-    const link = await screen.findByRole("link", { name: "Перейти до оплати (100.00 UAH)" });
+    const link = await screen.findByRole("link", { name: /^Перейти до оплати \(100\s₴\)$/ });
     expect(link).toHaveAttribute("href", "https://secure.wayforpay.com/invoice/abc123");
     expect(screen.queryByText("Очікуємо підтвердження оплати.")).not.toBeInTheDocument();
-    expect(screen.getByText(/100\.00/)).toBeInTheDocument();
-    expect(screen.getByText(/UAH/)).toBeInTheDocument();
   });
 
   it("test_failed_detail_fetch_renders_invalid_link_message", async () => {

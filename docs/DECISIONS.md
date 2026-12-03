@@ -139,35 +139,10 @@ When an item is done, delete its line here and update its topic section.
 
 - Design system on variables (colours, fonts, button shape, light/dark).
   [Frontend, Salon look]
-- Languages frontend (decided 30.11.2026): dates, plurals and prices
-  formatted in the page language; the
-  shared formatting helpers in translation files (next-intl is in place with
-  no messages yet; all interface text is still hardcoded Ukrainian).
-  [Localization, Frontend: site language]
-- Languages sub-step order (decided 30.11.2026), each its own RED/GREEN
-  cycle; steps 2 and 5 need approval before the model change: 1 salon
-  language fields and migration; 2 `ka`/`ru` with the new constraints; 3
-  the main-language fallback and request-language rule (may split into 3a
-  helpers, API and admin, 3b notifications and assistant); 4 the
-  completeness check; 5 `Service.description` to JSON; 6 the account
-  holder's language; 9 switcher and remembered choice;
-  10 formatting: dates and plurals in the frontend, and prices by one rule
-  (a Python helper for emails and the assistant, the frontend `formatPrice`
-  following the same rule, kept in step by the same set of test cases in
-  both test suites; how they are shared is decided in step 10's plan).
-  Step 7 (backend email texts) is not part of Stage 18 (decided
-  01.12.2026): the email texts will still change (the decided button and
-  text changes, HTML emails) and translations are done once, when the texts
-  are final, so it moved to the translation step at the end of Stage 20;
-  steps 8, 9 and 10 keep their numbers. [Localization]
 - Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
   and "Записатися знову" buttons, the cabinet line removed, and the
   specialist label per the salon's specialist wording (decided 28.11.2026).
   [Notifications]
-- `formatPrice` gives ISO codes for USD/EUR but "₴" for UAH and always ",00"
-  for whole amounts; booking emails and the assistant write "109 UAH". All
-  three move to the price format decided on 30.11.2026 in step 10, by one
-  rule (see the sub-step order above). [Localization]
 
 ### Stage 19 (salon content backend)
 
@@ -222,7 +197,16 @@ When an item is done, delete its line here and update its topic section.
 - Every Stage 20 page written on translation files from the start; at the
   end of the stage a test fails if Cyrillic appears in frontend source
   outside translation files; then the `en`, `ka`, `ru` translations are
-  AI-drafted from the final texts (decided 30.11.2026). [Localization]
+  AI-drafted from the final texts (decided 30.11.2026), into
+  `frontend/messages/{en,ka,ru}.json` with a missing-key test, which removes
+  the guard that gives those languages the Ukrainian messages
+  (`src/i18n/request.ts`). [Localization]
+- Rating number in the page language (decided 03.12.2026): `toFixed(1)`
+  prints "4.9" in every language, the design shows "4,9" (SpecialistCard,
+  the assistant card). [Frontend: site language]
+- Check the booking calendar's time buttons and other tight places in
+  English (decided 03.12.2026): "2:30 PM" is wider than "14:30".
+  [Localization]
 - Email texts in that same translation step (moved from Stage 18 step 7,
   decided 01.12.2026): the account emails (verification, password reset,
   email change, password changed) as per-language dicts chosen by
@@ -458,6 +442,9 @@ When an item is done, delete its line here and update its topic section.
   automatically). [Ops]
 - Measure whether the proxy's per-page-view lookup of the salon's languages
   needs caching. [Frontend: site language]
+- CI must provide the repository's `shared/` folder to both test suites at
+  `/shared` (the price format cases); the production images do not need it
+  (decided 03.12.2026). [Localization]
 - Once the site is deployed, repeat the email-link check in Firefox and in
   Safari on a phone: the five links with a `#` token (manage, pay,
   reset-password, verify-email, confirm-email-change) opened without a
@@ -1572,10 +1559,13 @@ functions touch the ORM and need tenant context.
   <link>` is a button, and `<Майстриня|Майстер>` follows the salon's
   specialist wording (see "Salon look").
 - **Texts of `BOOKING_CONFIRMED` and `APPOINTMENT_REMINDER`** (decided
-  10.11.2026). Amounts follow the price format in Localization (decided
-  30.11.2026; today they use the currency code, "24 UAH", "24.50 UAH", see
-  register), the same rule as the assistant's replies; the day of the month has no leading zero, the hour
-  has one ("6 листопада 2026, 09:00"); the weekday of the Ukrainian
+  10.11.2026). Amounts follow the price format in Localization in the
+  email's language ("24 ₴", "24,50 ₴"; English "₴24"), the same rule as the
+  assistant's replies; the day of the month has no leading zero; times
+  follow the date and time format in Localization (Ukrainian with a
+  leading zero, "6 листопада 2026, 09:00"; English 12-hour, "6 November
+  2026, 9:00 AM", "until 2:00 PM on Friday, 13 November"); the weekday of
+  the Ukrainian
   refund-deadline sentence is in the genitive ("до 14:00 п'ятниці, 13
   листопада"); the greeting uses
   `Customer.name` exactly as entered, not declined; the `<phone> · <address>`
@@ -1684,7 +1674,8 @@ functions touch the ORM and need tenant context.
   a `booking.amounts` function computed from the same breakdown as
   `compute_deposit_amount` (no second formula); `amount_due_at_visit` keeps
   its meaning (a succeeded payment only) for the dashboard. The hold time is
-  `hold_expires_at` in salon-local `HH:MM`. The money line of the
+  `hold_expires_at` in salon-local time, in the email language's clock
+  format ("11:15", "11:15 AM"). The money line of the
   cancellation email is decided from
   `Payment.refund_due`, never from the Payment status (which can be
   `SUCCEEDED`, `REFUND_PENDING` or `REFUNDED` by the time the email is
@@ -1973,8 +1964,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   translation step at the end of Stage 20, moved there from Stage 18 step 7
   on 01.12.2026): `ka` and `ru` are supported languages but have no email texts
   or formatting tables yet, so an email or date in a language without them
-  is rendered in English instead of failing the send: English texts and
-  dates, and names in English where the salon has them, otherwise the
+  is rendered in English instead of failing the send: English texts, dates,
+  times and prices ("₾64", "2:00 PM"), and names in English where the salon
+  has them, otherwise the
   main-language fallback like any field (with its warning; for a `ka`-main
   salon with only Georgian names, English text with Georgian names). That
   translation step adds the `ka` and `ru` texts and tables, its missing-key
@@ -2060,9 +2052,13 @@ Language decisions dated 13.11.2026 unless marked otherwise.
 - **Platform texts in translation files** (30.11.2026): Stage 18 builds the
   mechanism (library, prefix, redirects, switcher logic, formatting,
   plurals) and moves only the frontend's shared formatting helpers into
-  translation files. Stage 20 pages are written on translation files from
-  the start; at the end of Stage 20 a test fails if Cyrillic appears in
-  frontend source outside translation files.
+  translation files: since step 10 that is the review-count plural,
+  `format.reviewCount` (ICU plural) in `frontend/messages/uk.json`. Until
+  the translation step at the end of Stage 20 only Ukrainian has a file, and
+  every other language gets the Ukrainian messages (agreed 03.12.2026); that
+  step adds the other files and removes the guard. Stage 20 pages are
+  written on translation files from the start; at the end of Stage 20 a test
+  fails if Cyrillic appears in frontend source outside translation files.
 - **Email texts are per-language Python dicts** (30.11.2026), all of them,
   account emails included, with `ka` and `ru` added and a test that fails if
   any language is missing a key. Rejected: gettext `.po` files, JSON shared
@@ -2076,13 +2072,33 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   are checked by the operator, Georgian is reviewed by a native speaker in
   Stage 22, before the first pilot salon. Whether legal texts (privacy
   policy) need a professional translator is decided closer to launch.
-- **Price format** (30.11.2026): the short currency symbol (₾, ₴, $, €);
-  whole amounts without decimals; separators and the symbol's position
-  follow the page language. The assistant and emails write prices the same
-  way.
-- **Date and time format** (30.11.2026): 24-hour time in every language,
+- **Price format** (30.11.2026; the exact rule agreed 03.12.2026): the
+  short currency symbol (₾, ₴, $, €) in every language; whole amounts
+  without decimals, others with two; groups of three digits always, also
+  for four-digit amounts in Georgian. `uk`, `ka`, `ru`: "1 234,50 ₾" (group
+  and symbol separated by U+00A0, decimal comma, symbol after); `en`:
+  "₾1,234.50". A currency without a symbol shows its ISO code ("1 234 JPY",
+  "JPY 1,234"). The frontend writes prices in the page language, emails in
+  the email's language, the assistant in the site language (never the
+  language the customer writes in). One rule, written twice by hand:
+  `core.formatting.format_price` and the frontend's `formatPrice`, both
+  checked against the same cases in `shared/formatting/price_cases.json`,
+  mounted read-only at `/shared` in both containers (tests only). Rejected:
+  `Intl.NumberFormat` (CLDR gives Russian "ლ" for the lari, leaves Georgian
+  four-digit amounts ungrouped, and an ICU update could change a price
+  silently) and Babel for Python (no narrow symbols: "GEL", "US$", "UAH" in
+  several of our languages; a second CLDR version to drift).
+- **Date and time format** (30.11.2026; English times changed 03.12.2026):
   always the salon's local time; month and weekday names follow the page
-  language.
+  language. English shows 12-hour times with AM/PM ("9:05 AM", "2:30 PM");
+  `uk`, `ru` and `ka` 24-hour ("09:05", "14:30"). The same rule everywhere a
+  time is shown: the site, the emails (`core/formatting.py`) and the
+  assistant (times in the site language, like prices). English dates use
+  the British day-month order ("14 November", `en-GB` in the frontend), the
+  same as the emails. Built by hand on both sides (`format_clock`,
+  `formatClock`), not with Intl (`en-GB` writes "am"/"pm"). The space before
+  AM/PM is U+00A0, so "PM" never wraps away from its digits (agreed
+  03.12.2026).
 - The language in the page address: see "Frontend > Site language".
 
 ---
@@ -2421,9 +2437,23 @@ generated OpenAPI client). Pins: see "Dependency pins".
   a prefix goes to the browser language if it is a platform language,
   otherwise `uk`. One warning is logged with the slug and the reason only.
 - **Dates, plurals and prices are formatted in the page language** (decided
-  30.11.2026, formats in Localization): the hardcoded `"uk-UA"` locales and
-  `Intl.PluralRules("uk")` in `lib/i18n/reviewCount.ts` are replaced in
-  Stage 18.
+  30.11.2026, formats in Localization). The formatters take the language as
+  an argument (`formatPrice`, `formatSalonDateTime`, `formatSlotForSummary`,
+  `formatClock`); the review count is `useReviewCount()` over next-intl's
+  `useTranslations`. A test fails if production code hardcodes a formatting
+  locale (`"uk-UA"`, `Intl.PluralRules("…")`, an Intl formatter with
+  `"uk"`). The proposal card never capitalises a Georgian weekday:
+  uppercasing Mkhedruli gives Mtavruli ("Შაბ").
+- **The language at render time is next-intl's `useLocale()`** (agreed
+  03.12.2026), through `usePageLanguage()` in `lib/i18n/usePageLanguage.ts`:
+  the `[locale]` segment in the browser, the request config's
+  `getServerSiteLanguage()` on the server, so the page address stays the
+  single source. Not `getSiteLanguage()`, which throws during the server
+  render of a client component, and not `getServerSiteLanguage()`, which is
+  async and cannot be read in a component that renders on both sides
+  (`SpecialistCard`). Those two stay for code outside rendering (requests,
+  the switch). Component tests get `usePageLanguage` as a `vi.fn` returning
+  `uk` and `useReviewCount` over the real `uk.json` from `vitest.setup.ts`.
 
 ### Routing and hosts
 
@@ -2467,8 +2497,9 @@ generated OpenAPI client). Pins: see "Dependency pins".
   (assigning it in a test stays allowed), the same kind of guard as the
   `useRouter` rule.
 - Frontend never computes money: it formats backend amounts with
-  `formatPrice(price, currency)` (`Intl.NumberFormat`) in the price format
-  set in Localization (today with the fixed locale `uk-UA`, see register).
+  `formatPrice(price, currency, language)` in the price format set in
+  Localization, reading the decimal string as text, never as a float; a
+  string that is not a backend amount throws.
 
 ### Navigation
 
@@ -2676,20 +2707,30 @@ Plain functions with `ToolSpec` definitions and a registry. The salon comes
 only from the bound tenant context (each tool also checks it explicitly);
 `now` and the site language are passed by the orchestrator, never the model.
 Bad model input never raises: it returns `{"error": code}`, and an unknown
-or other-salon id gives the same `not_found`. Output is JSON-serializable;
-money is a string with the salon currency.
+or other-salon id gives the same `not_found`. Output is JSON-serializable.
+Money is already written in the site language's price format
+(`format_price`, "300 ₴" / "₴300", agreed 03.12.2026), so the model quotes
+it as it is. Clock times meant for the reply (working hours, the
+`outside_hours` ranges and last start) are in the site language's clock
+format (`format_clock`, "9:00 AM" in English); slot times stay ISO 8601,
+because the model passes them back to `propose_booking`, and the tools'
+time inputs stay 24-hour `HH:MM`. The tools format the clock times people
+read themselves, rather than only telling the model the format (agreed
+03.12.2026).
 
 - **`list_services`:** active services with name, category, description,
   duration, price, deposit and amount due at the visit (from the shared money
-  helper; `ai_assistant` contains no money formula). The description is in
+  helper; `ai_assistant` contains no money formula), each a formatted price;
+  no separate `currency`. The description is in
   the site language, like a specialist's bio, never the customer's name
   language; `""` when there is none.
 - **`get_specialist_info`:** without an id, all active specialists of the
   salon (the description says the list is complete); their active services,
   average rating and review count (no review texts), and weekly working
   hours per weekday (`{"monday": [{"start", "end"}], ...}`, Monday to
-  Sunday, ranges as stored, `{}` when none). Time off is not included; a
-  specific date goes through `check_availability`.
+  Sunday, ranges as stored, the times in the site language's clock format,
+  `{}` when none). Time off is not included; a specific date goes through
+  `check_availability`.
 - **`get_salon_info`:** name, timezone, currency, deposit percentage, the
   cancellation rule from `REFUND_ELIGIBILITY_CUTOFF`, contacts.
 - **`get_faq`:** active items in order.
@@ -2778,9 +2819,11 @@ money is a string with the salon currency.
 - Never greet (the widget greets); a bare "Привіт" gets a short line like
   "Чим можу допомогти?".
 - Speak as the salon ("у нашому салоні"), never about "data" or internals;
-  no Markdown; prices in the price format set in Localization (today whole
-  amounts without ".00" and the currency code after the amount, see
-  register).
+  no Markdown; prices quoted exactly as the tools write them (the price
+  format in Localization, in the site language); times in the site
+  language's clock format, which the instructions state per message (12-hour
+  with AM/PM in English, 24-hour otherwise), whatever language the reply is
+  in.
 - A "no" starts with "На жаль" and comes with a concrete next step.
 - Requested day and time are soft by default: with no free slots, offer the
   nearest other days and times at once, explaining the reason the way the

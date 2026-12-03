@@ -145,12 +145,31 @@ def test_list_services_money_comes_from_the_deposit_breakdown(salon, service_cat
     with tenant_context(salon.id):
         result = list_services(lang="en")
 
-    assert result["currency"] == "EUR"
+    # Written in the price format of the site language (docs/DECISIONS.md §
+    # AI assistant: backend, "Tools"), so the model quotes them as they are.
+    assert "currency" not in result
     item = next(item for item in result["services"] if item["id"] == priced.id)
-    assert item["price"] == "42.50"
-    assert item["deposit"] == "9.00"
-    assert item["due_at_visit"] == "33.50"
+    assert item["price"] == "€42.50"
+    assert item["deposit"] == "€9"
+    assert item["due_at_visit"] == "€33.50"
     assert item["duration_minutes"] == 45
+
+
+def test_list_services_writes_money_in_the_site_language(salon, service_category):
+    salon.currency = "GEL"
+    salon.save(update_fields=["currency"])
+    priced = _make_service(salon, service_category, name={"en": "Brows"}, price="1242.50")
+
+    with tenant_context(salon.id):
+        english = list_services(lang="en")
+        ukrainian = list_services(lang="uk")
+
+    def money(result):
+        item = next(item for item in result["services"] if item["id"] == priced.id)
+        return item["price"], item["deposit"], item["due_at_visit"]
+
+    assert money(english) == ("₾1,242.50", "₾249", "₾993.50")
+    assert money(ukrainian) == ("1 242,50 ₾", "249 ₾", "993,50 ₾")
 
 
 @pytest.mark.parametrize("tool_name", sorted(TOOLS))

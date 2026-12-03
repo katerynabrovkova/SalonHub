@@ -15,6 +15,7 @@
  */
 import { useRef, useState } from "react";
 
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
 
 interface ServiceInfoPopoverProps {
@@ -29,6 +30,7 @@ interface ServiceInfoPopoverProps {
 }
 
 export default function ServiceInfoPopover({ service, currency }: ServiceInfoPopoverProps) {
+  const language = usePageLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -81,7 +83,7 @@ export default function ServiceInfoPopover({ service, currency }: ServiceInfoPop
               {service.duration_minutes} хв
             </p>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              {formatPrice(service.price, currency)}
+              {formatPrice(service.price, currency, language)}
             </p>
             {service.category !== undefined ? (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">{service.category.name}</p>

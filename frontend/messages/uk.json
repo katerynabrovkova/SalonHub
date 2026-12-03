@@ -1,0 +1,5 @@
+{
+  "format": {
+    "reviewCount": "{count, plural, one {# відгук} few {# відгуки} many {# відгуків} other {# відгуків}}"
+  }
+}

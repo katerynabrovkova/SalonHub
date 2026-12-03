@@ -286,8 +286,9 @@ describe("ClientDashboardPage", () => {
 
   // --- 3a. Price and prepayment (docs/DECISIONS.md § "Price and prepayment on
   // dashboard cards", points 2-5) ----------------------------------------
-  // Expected amounts are the literal strings formatPrice produces (uk-UA:
-  // "120,00 USD", "24,00 EUR"), matched through looseText because the
+  // Expected amounts are the literal strings formatPrice produces in the
+  // tests' page language "uk" ("120 $", "24 €"; docs/DECISIONS.md §
+  // Localization (content), "Price format"), matched through loose() because the
   // separator before the currency is U+00A0 (CLAUDE.md). The "no price"
   // cards use amounts (777.00 / 155.00 / 622.00) that cannot occur in a
   // rendered date, so their absence is checked on the card's whole text.
@@ -346,7 +347,7 @@ describe("ClientDashboardPage", () => {
     function expectNoMoney(card: HTMLElement) {
       const text = card.textContent ?? "";
       expect(text).not.toMatch(/777|155|622/);
-      expect(text).not.toMatch(/USD|₴/);
+      expect(text).not.toMatch(/USD|\$|₴/);
       expect(text).not.toMatch(MONEY_TEXT);
     }
 
@@ -380,8 +381,8 @@ describe("ClientDashboardPage", () => {
 
     async function expectControlCardPriced() {
       const card = await findMoneyCard("Контроль");
-      expectPriceInTitleRow(card, { name: "Контроль", price: "120,00 USD", badge: "Очікує оплати" });
-      expectMoneyLine(card, "Передоплата: 24,00 USD");
+      expectPriceInTitleRow(card, { name: "Контроль", price: "120 $", badge: "Очікує оплати" });
+      expectMoneyLine(card, "Передоплата: 24 $");
     }
 
     it("test_pending_payment_card_shows_price_and_prepayment_line", async () => {
@@ -399,8 +400,8 @@ describe("ClientDashboardPage", () => {
       renderDashboard();
 
       const card = await findMoneyCard("Манікюр");
-      expectPriceInTitleRow(card, { name: "Манікюр", price: "120,00 USD", badge: "Очікує оплати" });
-      expectMoneyLine(card, "Передоплата: 24,00 USD");
+      expectPriceInTitleRow(card, { name: "Манікюр", price: "120 $", badge: "Очікує оплати" });
+      expectMoneyLine(card, "Передоплата: 24 $");
     });
 
     it("test_confirmed_card_shows_price_and_amount_due_at_visit", async () => {
@@ -421,8 +422,8 @@ describe("ClientDashboardPage", () => {
       renderDashboard();
 
       const card = await findMoneyCard("Манікюр");
-      expectPriceInTitleRow(card, { name: "Манікюр", price: "120,00 USD", badge: "Підтверджено" });
-      expectMoneyLine(card, "Оплата при візиті: 96,00 USD");
+      expectPriceInTitleRow(card, { name: "Манікюр", price: "120 $", badge: "Підтверджено" });
+      expectMoneyLine(card, "Оплата при візиті: 96 $");
     });
 
     it("test_prepayment_line_is_strong_and_amount_due_line_is_not", async () => {
@@ -450,11 +451,11 @@ describe("ClientDashboardPage", () => {
 
       const pendingLine = moneyLineElement(
         await findMoneyCard("Манікюр"),
-        "Передоплата: 24,00 USD",
+        "Передоплата: 24 $",
       );
       const confirmedLine = moneyLineElement(
         await findMoneyCard("Педикюр"),
-        "Оплата при візиті: 96,00 USD",
+        "Оплата при візиті: 96 $",
       );
       expect(pendingLine).toBeDefined();
       expect(confirmedLine).toBeDefined();
@@ -467,11 +468,11 @@ describe("ClientDashboardPage", () => {
     // deposit_amount as the amount. payment_amount is "31.00" here, so a line
     // built from it instead of deposit_amount ("24.00") cannot pass.
     it.each([
-      ["cancelled", "refund_processing", "refund_pending", "Скасовано", "Повернення обробляється: 24,00 USD"],
-      ["expired", "refund_processing", "succeeded", "Термін минув", "Повернення обробляється: 24,00 USD"],
-      ["cancelled", "refunded", "refunded", "Скасовано", "Повернено: 24,00 USD"],
-      ["expired", "refunded", "refunded", "Термін минув", "Повернено: 24,00 USD"],
-      ["cancelled", "withheld", "succeeded", "Скасовано", "Передоплату утримано: 24,00 USD"],
+      ["cancelled", "refund_processing", "refund_pending", "Скасовано", "Повернення обробляється: 24 $"],
+      ["expired", "refund_processing", "succeeded", "Термін минув", "Повернення обробляється: 24 $"],
+      ["cancelled", "refunded", "refunded", "Скасовано", "Повернено: 24 $"],
+      ["expired", "refunded", "refunded", "Термін минув", "Повернено: 24 $"],
+      ["cancelled", "withheld", "succeeded", "Скасовано", "Передоплату утримано: 24 $"],
     ] as const)(
       "test_%s_card_shows_price_and_line_from_deposit_outcome_(%s_payment_%s)",
       async (status, outcome, paymentStatus, badge, line) => {
@@ -493,7 +494,7 @@ describe("ClientDashboardPage", () => {
         renderDashboard();
 
         const card = await findMoneyCard("Манікюр");
-        expectPriceInTitleRow(card, { name: "Манікюр", price: "120,00 USD", badge });
+        expectPriceInTitleRow(card, { name: "Манікюр", price: "120 $", badge });
         expectMoneyLine(card, line);
       },
     );
@@ -520,8 +521,8 @@ describe("ClientDashboardPage", () => {
       renderDashboard();
 
       const card = await findMoneyCard("Манікюр");
-      expectPriceInTitleRow(card, { name: "Манікюр", price: "120,00 USD", badge: "Скасовано" });
-      expectMoneyLine(card, "Повернення обробляється: 24,00 USD");
+      expectPriceInTitleRow(card, { name: "Манікюр", price: "120 $", badge: "Скасовано" });
+      expectMoneyLine(card, "Повернення обробляється: 24 $");
       expect(card.textContent).not.toMatch(/утримано/);
     });
 
@@ -648,8 +649,8 @@ describe("ClientDashboardPage", () => {
       renderDashboard();
 
       const card = await findMoneyCard("Манікюр");
-      expectPriceInTitleRow(card, { name: "Манікюр", price: "120,00 EUR", badge: "Очікує оплати" });
-      expectMoneyLine(card, "Передоплата: 24,00 EUR");
+      expectPriceInTitleRow(card, { name: "Манікюр", price: "120 €", badge: "Очікує оплати" });
+      expectMoneyLine(card, "Передоплата: 24 €");
       expect(document.body.textContent).not.toContain("₴");
     });
 

@@ -355,8 +355,8 @@ def test_late_payment_email_uses_its_own_payment_when_the_salon_has_two(
     rows = _notifications(salon, trigger_type=_late())
     assert [row.appointment_id for row in rows] == [later.id]
     body_lines = mail.outbox[0].body.splitlines()
-    assert "Сума повернення: 30 UAH" in body_lines
-    assert "Сума повернення: 24.50 UAH" not in body_lines
+    assert "Сума повернення: 30 ₴" in body_lines
+    assert "Сума повернення: 24,50 ₴" not in body_lines
 
 
 # --- 5. an on-time payment ------------------------------------------------------------
@@ -395,7 +395,7 @@ def _uk_body(salon, *, contacts: str) -> str:
         "скасовано), тому ми повертаємо передоплату повністю:",
         "Послуга: Манікюр",
         "Коли: субота, 14 листопада 2026, 14:00",
-        "Сума повернення: 24.50 UAH",
+        "Сума повернення: 24,50 ₴",
         "Гроші повернуться на картку, з якої ви платили. Термін залежить від вашого банку.",
         "Щоб записатися знову, перейдіть на сайт салону:",
         _services_link(salon),
@@ -410,8 +410,8 @@ def _en_body(salon, *, contacts: str) -> str:
         "Your payment arrived when the booking was no longer valid (the time to pay had run "
         "out or the booking had been cancelled), so we are refunding the deposit in full:",
         "Service: Manicure",
-        "When: Saturday, 14 November 2026, 14:00",
-        "Refund amount: 24.50 UAH",
+        "When: Saturday, 14 November 2026, 2:00 PM",
+        "Refund amount: ₴24.50",
         "The money will return to the card you paid with. How long it takes depends on your bank.",
         "To book again, go to the salon's website:",
         _services_link(salon),

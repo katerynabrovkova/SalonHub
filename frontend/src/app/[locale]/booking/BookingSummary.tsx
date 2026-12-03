@@ -1,12 +1,13 @@
 /**
  * Presentational booking-step-4 summary (Stage 15 item 5, Cycle D): service,
  * specialist, and slot, shown above either the guest or account form. No
- * hooks, no fetching -- the caller (booking/page.tsx's step-4 branch) already
+ * fetching, and no hook but the page language -- the caller (booking/page.tsx's step-4 branch) already
  * resolved the service/specialist names and passes them down as plain props,
  * mirroring how DateTimeSelectionGrid/ContactInfoForm receive already-fetched
  * data rather than fetching their own.
  */
 import { formatSlotForSummary } from "@/lib/booking/formatSlotForSummary";
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 
 interface BookingSummaryProps {
   serviceName: string;
@@ -34,11 +35,12 @@ function SummaryRow({ label, value }: SummaryRowProps) {
 }
 
 export default function BookingSummary({ serviceName, specialistName, slot }: BookingSummaryProps) {
+  const language = usePageLanguage();
   return (
     <section className="flex flex-col gap-3 rounded border border-zinc-200 p-4 dark:border-zinc-700">
       <SummaryRow label="Послуга" value={serviceName} />
       <SummaryRow label="Спеціаліст" value={specialistName ?? "Будь-який спеціаліст"} />
-      <SummaryRow label="Дата і час" value={formatSlotForSummary(slot)} />
+      <SummaryRow label="Дата і час" value={formatSlotForSummary(slot, language)} />
     </section>
   );
 }

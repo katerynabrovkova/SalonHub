@@ -10,8 +10,9 @@ own with AttributeError instead of the whole file failing at collection.
 Names this file expects:
 
 - `format_full_datetime_for_salon(when, salon_timezone, lang)`:
-  "субота, 14 листопада 2026, 14:00" / "Saturday, 14 November 2026, 14:00";
-  the day without a leading zero, the hour with one (decided 10.11.2026).
+  "субота, 14 листопада 2026, 14:00" / "Saturday, 14 November 2026, 2:00 PM";
+  the day without a leading zero; the Ukrainian hour with one (decided
+  10.11.2026), the English time 12-hour (changed 03.12.2026).
 - `format_duration(minutes, lang)`: "1 год 30 хв" / "1 h 30 min".
 
 Fixed literal datetimes only, never the real clock.
@@ -36,9 +37,10 @@ def test_full_datetime_in_ukrainian_and_english_in_the_salon_time_zone():
     in_utc = formatting.format_full_datetime_for_salon(SATURDAY_NOON_UTC, "UTC", lang="en")
 
     assert uk == "субота, 14 листопада 2026, 14:00"
-    assert en == "Saturday, 14 November 2026, 14:00"
+    # English times are 12-hour with AM/PM (changed 03.12.2026).
+    assert en == "Saturday, 14 November 2026, 2:00 PM"
     # Same instant, another zone: proves the salon's zone is applied.
-    assert in_utc == "Saturday, 14 November 2026, 12:00"
+    assert in_utc == "Saturday, 14 November 2026, 12:00 PM"
 
 
 # --- 2. Ukrainian months in the genitive --------------------------------------------

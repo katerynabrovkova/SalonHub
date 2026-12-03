@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 
+import { intlDateLocale } from "@/lib/datetime/formatClock";
+import type { Language } from "@/lib/i18n/languages";
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import type { FlatReview } from "@/lib/reviews/getReviews";
 
 // Matches the DRF pagination page size convention used elsewhere
@@ -10,8 +13,12 @@ import type { FlatReview } from "@/lib/reviews/getReviews";
 // the already-fetched, already-sorted array client-side, no new fetch.
 const PAGE_SIZE = 20;
 
-function formatDate(createdAt: string): string {
-  return new Intl.DateTimeFormat("uk-UA", { dateStyle: "long" }).format(new Date(createdAt));
+/** The review's date in the page language ("14 листопада 2026 р.",
+ * "14 November 2026"; docs/DECISIONS.md § Localization (content)). */
+function formatDate(createdAt: string, language: Language): string {
+  return new Intl.DateTimeFormat(intlDateLocale(language), { dateStyle: "long" }).format(
+    new Date(createdAt),
+  );
 }
 
 function StarRating({ rating }: { rating: number }) {
@@ -24,6 +31,7 @@ function StarRating({ rating }: { rating: number }) {
 }
 
 export function ReviewsList({ reviews }: { reviews: FlatReview[] }) {
+  const language = usePageLanguage();
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const visibleReviews = reviews.slice(0, visibleCount);
 
@@ -43,7 +51,7 @@ export function ReviewsList({ reviews }: { reviews: FlatReview[] }) {
               {review.specialist.name} · {review.service.name}
             </p>
             <p className="text-xs text-zinc-500 dark:text-zinc-500">
-              {formatDate(review.created_at)}
+              {formatDate(review.created_at, language)}
             </p>
           </div>
         ))}

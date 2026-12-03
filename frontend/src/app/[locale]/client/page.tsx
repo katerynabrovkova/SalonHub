@@ -48,6 +48,8 @@ import { hasStarted } from "@/lib/booking/hasStarted";
 import { getMyAppointments, type MyAppointment } from "@/lib/booking/getMyAppointments";
 import { payForAppointment } from "@/lib/booking/payForAppointment";
 import { formatSalonDateTime } from "@/lib/datetime/formatSalonDateTime";
+import type { Language } from "@/lib/i18n/languages";
+import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
@@ -107,8 +109,8 @@ interface MoneyLine {
  * withheld deposit or a refund that is owed, and only the backend's persisted
  * decision tells them apart.
  */
-function moneyLine(appointment: MyAppointment): MoneyLine | null {
-  const format = (amount: string) => formatPrice(amount, appointment.currency);
+function moneyLine(appointment: MyAppointment, language: Language): MoneyLine | null {
+  const format = (amount: string) => formatPrice(amount, appointment.currency, language);
   switch (appointment.status) {
     case "pending_payment":
       return appointment.deposit_amount !== null
@@ -205,8 +207,9 @@ function AppointmentCard({
   onPay,
   payState,
 }: AppointmentCardProps) {
+  const language = usePageLanguage();
   const badge = STATUS_BADGES[appointment.status];
-  const line = moneyLine(appointment);
+  const line = moneyLine(appointment, language);
   const cancellable =
     CANCELLABLE_STATUSES.has(appointment.status) &&
     !hasStarted(appointment.start_datetime, asOfMs);
@@ -222,7 +225,7 @@ function AppointmentCard({
           <span className="font-medium">{appointment.service.name}</span>
           {line !== null ? (
             <span className="text-sm text-zinc-600 dark:text-zinc-400">
-              {formatPrice(appointment.service_price_at_booking, appointment.currency)}
+              {formatPrice(appointment.service_price_at_booking, appointment.currency, language)}
             </span>
           ) : null}
         </span>
@@ -232,7 +235,7 @@ function AppointmentCard({
       </div>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{appointment.specialist.name}</p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        {formatSalonDateTime(appointment.start_datetime)}
+        {formatSalonDateTime(appointment.start_datetime, language)}
       </p>
       {line !== null ? (
         <p className="text-sm">{line.bold ? <strong>{line.text}</strong> : line.text}</p>

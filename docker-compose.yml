@@ -30,6 +30,9 @@ services:
     env_file: .env
     volumes:
       - ./backend:/app
+      # Test data shared with the frontend suite (the price format cases);
+      # read-only, tests only, not part of the production image.
+      - ./shared:/shared:ro
     ports:
       - "${HOST_BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -72,6 +75,8 @@ services:
       # Same reason as node_modules: keep the build output container-side so
       # the "node" user can write it (the host .next is owned by another uid).
       - frontend_next_cache:/app/.next
+      # Test data shared with the backend suite (see the backend service).
+      - ./shared:/shared:ro
     ports:
       - "${HOST_FRONTEND_PORT:-3000}:3000"
     depends_on:

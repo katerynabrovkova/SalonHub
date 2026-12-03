@@ -92,8 +92,8 @@ def test_outside_hours_carries_the_days_hours_and_last_start(tbilisi_salon, mani
     assert result["reason"] == "outside_hours"
     assert result["hours"] == {
         "date": SATURDAY,
-        "ranges": [{"start": "09:00", "end": "18:00"}],
-        "last_start": "16:15",
+        "ranges": [{"start": "9:00 AM", "end": "6:00 PM"}],
+        "last_start": "4:15 PM",
     }
     # 17:00-19:00 fits on no day, so only other times on Saturday remain.
     assert result["alternatives"]["relaxed"] == ["time"]
@@ -118,8 +118,8 @@ def test_outside_hours_uses_the_first_requested_day_the_specialist_works(
     assert result["reason"] == "outside_hours"
     assert result["hours"] == {
         "date": FRIDAY,
-        "ranges": [{"start": "09:00", "end": "12:00"}],
-        "last_start": "10:15",
+        "ranges": [{"start": "9:00 AM", "end": "12:00 PM"}],
+        "last_start": "10:15 AM",
     }
 
 

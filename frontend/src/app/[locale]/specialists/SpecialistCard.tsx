@@ -27,7 +27,7 @@
 import { Link } from "@/i18n/navigation";
 
 import { initials } from "@/lib/format/initials";
-import { reviewCount } from "@/lib/i18n/reviewCount";
+import { useReviewCount } from "@/lib/i18n/reviewCount";
 
 export interface SpecialistCardData {
   /** Required for the "list" variant only (enforced by SpecialistCardProps). */
@@ -45,6 +45,7 @@ type SpecialistCardProps =
   | { specialist: SpecialistCardData & { id: number }; variant: "list" };
 
 function RatingLine({ specialist }: { specialist: SpecialistCardData }) {
+  const reviewCount = useReviewCount();
   if (specialist.review_count === 0) {
     return <p className="text-sm text-zinc-500 dark:text-zinc-400">Немає відгуків</p>;
   }
