@@ -270,6 +270,14 @@ When an item is done, delete its line here and update its topic section.
 - Verification banner goes below the shared header, design-system width.
 - Assistant widget visual design: built neutral; styled tooltip for desktop
   header buttons if wanted. [Assistant widget]
+- Assistant widget texts into the translation files with the widget
+  redesign (decided 03.12.2026): the status lines ("Дивлюся послуги…",
+  "Перевіряю вільний час…", "Дивлюся інформацію про майстрів…", "Шукаю
+  відповідь…", "Уточнюю деталі салону…", "Готую пропозицію…"), the hidden
+  "Асистентка пише…" and the rest of the widget's own UI text. They are
+  widget UI, not assistant replies, so they follow the site language once
+  the translations at the end of Stage 20 are in; until then they stay
+  Ukrainian. [Assistant widget, Localization]
 - Desktop design of the assistant hint bubble. [Assistant]
 - Guest manage page: a banner "create an account with this email to see all
   your bookings in one place" (verifying that email links the old guest
