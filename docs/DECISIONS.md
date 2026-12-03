@@ -2509,11 +2509,21 @@ generated OpenAPI client). Pins: see "Dependency pins".
 Decided 03.12.2026 (Stage 18 scope). Colour values, fonts and the other
 presentation constants are in `docs/design/foundations.md`.
 
-- **Stage 18 builds the foundation only:** tokens as CSS variables in
-  `globals.css`, the theme mechanism and the fonts. Existing pages keep
-  their current Tailwind classes until their Stage 20 redesign. Desktop
-  starts at 1024 px (Tailwind `lg`), the breakpoint the assistant panel
-  already uses.
+- **Stage 18 builds the foundation only:** tokens as CSS variables (the
+  colours generated, see below; type scale, radii and button shape in
+  `globals.css`), the theme mechanism and the fonts. Existing pages keep
+  their current Tailwind classes until their Stage 20 redesign, and the
+  page background and text colour of `body` stay as today until then.
+  Desktop starts at 1024 px (Tailwind `lg`), the breakpoint the assistant
+  panel already uses.
+- **Palette values have one source:** `shared/palettes.json`, next to the
+  shared formatting cases. A generator writes the colour variables into a
+  checked-in generated file that `globals.css` imports; a test fails if
+  that file differs from the generator's output, so the CSS and the
+  completeness and contrast tests cannot drift apart. The Stage 20 HTML
+  emails (Python) read the same file. The generated CSS writes each dark
+  value twice, under the device media query and under
+  `[data-theme="dark"]`; CSS `light-dark()` is not used.
 - **Light or dark is the visitor's choice; the salon picks only the
   palette** (one of five). By default the device setting
   (`prefers-color-scheme`), handled in CSS so the page never flashes the
@@ -2524,7 +2534,12 @@ presentation constants are in `docs/design/foundations.md`.
   without a reload; the toggle's look and place are Stage 20's (see
   register). The privacy policy lists the cookie (see register). Tailwind's
   `dark:` variant follows the same rule: dark when `data-theme="dark"`, or
-  when the device is dark and the visitor has not chosen light.
+  when the device is dark and the visitor has not chosen light. Each theme
+  also sets the CSS `color-scheme`, so browser controls follow it.
+- **`site_theme`:** value `light` or `dark`, the same attributes as
+  `site_language` (`Max-Age` one year, `Path=/`, host-only, `SameSite=Lax`,
+  `Secure` on https, not httpOnly). Any other value counts as no choice.
+  The server renders `data-theme` only for a valid value.
 - **The salon's look reaches `<html>` as data attributes set on the
   server:** palette, button shape and heading font. `proxy.ts` passes them
   in request headers, taken from the same salon request that already
@@ -2535,6 +2550,19 @@ presentation constants are in `docs/design/foundations.md`.
   same rule as `x-site-language`. Until Stage 19 adds the model fields the
   defaults are used; the frontend already reads the fields when the API
   returns them.
+- **Names of the look values** (the contract for Stage 19's model and
+  salon-info API): fields `palette`, `button_shape`, `heading_font`.
+  Palettes `bordo-cream` (Бордо і крем), `mocha-powder` (Мокко і пудра),
+  `chocolate-vanilla` (Шоколад і ваніль), `olive-linen` (Олива і льон),
+  `wine-ivory` (Вино і слонова кістка); button shapes `round`, `soft`;
+  heading fonts `yeseva-one`, `playfair-display`, `cormorant-garamond`,
+  `prata`, `lora`, `forum`, `montserrat`, `raleway`. Request headers
+  `x-salon-palette`, `x-salon-button-shape`, `x-salon-heading-font`;
+  attributes on `<html>` `data-palette`, `data-button-shape`,
+  `data-heading-font` (and `data-theme`).
+- **The button-shape setting** applies to buttons, capsules and chips;
+  toggles stay fully round, and the chat input is a field (radius 14,
+  never following the setting).
 - **Fonts** through `next/font`, self-hosted: the 8 heading fonts, Golos
   Text and Noto Sans Georgian. Golos Text becomes the body font and the
   unused Geist fonts are removed. Only the font a page uses is downloaded.
@@ -2542,29 +2570,38 @@ presentation constants are in `docs/design/foundations.md`.
   latin for Noto. On `/ka/` pages all text uses Noto Sans Georgian (the
   Georgian rule in `docs/design/foundations.md`); on other pages Noto is a
   unicode-range fallback after the page's own fonts, downloaded only for
-  stray Georgian text. Open checks for the
-  implementation plan: whether only the salon's heading font can be
-  preloaded, and whether the Noto file contains Mtavruli so
-  `text-transform: uppercase` works (if not, the Georgian heading rule is
-  revisited).
+  stray Georgian text.
+- **Only Golos Text is preloaded;** the 8 heading fonts and Noto use
+  `preload: false`. Reason: next/font decides preloads per layout or page
+  file when the app is built, not per request, so preloading the salon's
+  heading font would preload all eight on every page. On a first visit the
+  heading (and on `/ka/` the Noto text) shows next/font's metric-matched
+  fallback until the file arrives; later visits have it cached.
+- **The Noto Sans Georgian file has Mtavruli** (checked 03.12.2026: the
+  georgian subset that next/font downloads has every assigned code point of
+  U+1C90-U+1CBF), so the Georgian heading rule uses
+  `text-transform: uppercase`.
 - **Token names:** colours by role (bg, card, raised, ink, muted, line,
-  accent, accent text, button text, error, success, glass, shadow); radii and text
-  sizes as role-named tokens that Tailwind turns into classes (for example
+  accent, accent text, button text, error, success); glass and shadows are
+  derived from them and fixed tints, not colour roles. Radii and text sizes
+  are role-named tokens that Tailwind turns into classes (for example
   `rounded-card`); spacing uses Tailwind's default 4 px steps, limited to
-  4/8/12/16/24/32/48. The exact names are proposed in the implementation
-  plan and then written into `docs/design/foundations.md`.
-- **Verification:** a development-only token showcase page (404 in
-  production, with a test) showing all 5 palettes in light and dark,
-  buttons in both shapes, fields with errors, the retry link, cards, the
-  glass capsule, the type scale, the 8 heading fonts and a Georgian sample.
-  Tests: the allowlists and the header stripping; the theme cookie
-  handling; every palette and theme defines every role token; the contrast
-  of every text-on-surface pair (ink, muted, accent text, error and success
-  on bg and card; button text on the accent fill) is at least 4.5 in all 10
-  variants; no
-  hardcoded colours or arbitrary sizes in components, with today's files in
-  an exception list that may only shrink and must be empty at the end of
-  Stage 20 (see register).
+  4/8/12/16/24/32/48. The names are in `docs/design/foundations.md`.
+- **Verification:** a development-only token showcase page at
+  `/[locale]/dev/tokens` (404 in production, with a test) showing all 5
+  palettes in light and dark, buttons in both shapes, fields with errors,
+  the retry link, cards, the glass capsule, the type scale, the 8 heading
+  fonts and a Georgian sample. Tests: the allowlists and the header
+  stripping; the theme cookie handling; every palette and theme defines
+  every role token; the contrast of every text-on-surface pair (ink, muted,
+  accent text, error and success on bg, card and raised; button text on the
+  accent fill) is at least 4.5 in all 10 variants; no hardcoded colours or
+  arbitrary sizes in components, with today's files in an exception list
+  that may only shrink and must be empty at the end of Stage 20 (see
+  register). That test counts hex and rgb literals, arbitrary `[...]`
+  values, Tailwind's palette colours (such as `stone-500`), Tailwind's
+  default text sizes and radii (such as `text-sm`, `rounded-lg`), and
+  spacing outside 4/8/12/16/24/32/48.
 
 ### API client
 

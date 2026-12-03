@@ -10,7 +10,8 @@ The mockups contain many near-identical shadows and glass mixes; code uses only 
 - shadow-window: 0 24px 60px rgba(40,20,14,.28) (windows and sheets, "deep" shadow, no border)
 - glass-window: bg 88%, blur 14px (windows, sheets)
 - glass-float: bg 72%, blur 22px, saturate 1.3, 1px white border at ~60% (capsules, floating buttons, offline plate, chat)
-In the dark theme shadows use rgba(241,231,218) at 0.45 of the light opacity (see foundations.md).
+In the dark theme shadow-card and shadow-menu use rgba(241,231,218) at 0.45 of the light opacity; shadow-window (rgb(40,20,14)) and shadow-float (pure black) stay as recorded in both themes (see foundations.md).
+In the dark theme windows and bottom sheets also get a light top edge and a soft light glow, added to shadow-window (decided 03.12.2026): edge inset 0 1px 0 rgba(241,231,218,.24) plus inset 0 0 0 1px rgba(241,231,218,.07); glow 0 0 44px 2px rgba(241,231,218,.11). Their glass-window surface and the overlay stay as recorded; the light theme has neither.
 
 ## Buttons
 Size depends on role, not on the page. Touch target is at least 44 everywhere.
@@ -27,7 +28,7 @@ Size depends on role, not on the page. Touch target is at least 44 everywhere.
 - Label above the field, 13, with 8 to the field.
 - Every field that can fail has a reserved line underneath so nothing shifts. The field itself does not change on error (no red border or fill). The hint line under the field (e.g. "Щонайменше 8 символів.") turns into the error text in the error colour, weight 500; nothing shifts. (decided 16.11.2026)
 - Exception: the service search line keeps its own simpler style (thin border, own "Очистити" cross instead of the browser one; hide the browser's search cross).
-- Exception: the chat input is a glass capsule, fully round, with the send button inside (not the thin-border style); it grows up to 5 lines, then scrolls (assistant.md).
+- Exception: the chat input is a glass field with radius 14 (never fully round and never following the button shape; decided 22.11.2026), with the send button inside (not the thin-border style); it grows up to 5 lines, then scrolls (assistant.md).
 - Every input closes the keyboard easily: Enter / "Пошук" / the keyboard check either closes it or moves to the next field; scrolling a search result list also closes it. Never rely on "tap an empty area".
 - A button inside a field (clear cross, show-password eye) must not be inside the <label>.
 

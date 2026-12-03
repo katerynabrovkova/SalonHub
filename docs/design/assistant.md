@@ -33,7 +33,7 @@ Sizes phone / desktop where they differ; everything else from foundations.md and
 - The offer-card logic stays as recorded in Stage 17; only the look changes: 1 slot is one "Записатися на …" button, 0 slots only "Обрати час", 2-3 slots are time buttons grouped by day, and the deposit lines stay.
 - "Попередня розмова завершилась": a thin line with the text in the middle.
 - A "↓" glass circle centred above the input, only when there is more conversation below.
-- Input: a glass capsule with the round send button inside, placeholder "Напишіть питання"; grows up to 5 lines, then scrolls. Send button: accent circle; when sending is not possible (empty or not allowed) pale but visible on glass (accent 30% on white).
+- Input: a glass field with radius 14 (never fully round and never following the button shape; decided 22.11.2026) with the round send button inside, placeholder "Напишіть питання"; grows up to 5 lines, then scrolls. Send button: accent circle; when sending is not possible (empty or not allowed) pale but visible on glass (accent 30% on white).
 
 ## Errors in the chat
 - Glass card without an icon, shadow-float, the content behind slightly darkened (components.md); the same on phone, desktop and dark theme.
