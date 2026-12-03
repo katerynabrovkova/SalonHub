@@ -7,12 +7,13 @@ by the orchestrator (never by the model), plus the arguments the model may
 send. Each returns a JSON-serializable dict. The salon comes only from the
 bound tenant context (core.tenancy.tenant_context); no tool takes a salon
 argument. Money comes only from payments.services.compute_deposit_breakdown,
-written in the site language's price format (core.formatting.format_price,
+written in the reply language's price format (core.formatting.format_price,
 "40 ₴" / "₴40") so the model quotes it as it is; clock times meant for the
-reply (working hours, outside_hours ranges) in its clock format
-(format_clock, "2:30 PM" in English). Slot times stay ISO 8601: the model
-passes them back to propose_booking. An unknown or another salon's id
-returns NOT_FOUND; tools never raise on bad model input.
+reply (working hours, outside_hours ranges, and `times` for every listed
+slot) in its clock format (format_clock, "2:30 PM" in English). Slot times
+themselves stay ISO 8601: the model passes them back to propose_booking.
+An unknown or another salon's id returns NOT_FOUND; tools never raise on bad
+model input.
 
 check_availability (4c) also takes `now` from the orchestrator and reads
 availability only from scheduling.services. Sub-step 10c (docs/DECISIONS.md
@@ -22,9 +23,11 @@ with any; an empty result adds the reason and alternatives found by
 relaxing the customer's soft wishes.
 
 Stage 17.8: list_services, get_specialist_info and check_availability take
-`name_lang`, the customer's language the model may send as `lang`; service,
-category and specialist names use it when the salon has enabled it, falling
-back to the site language, then the salon's main language (Stage 18).
+`reply_lang`, the language of the model's reply, which it may send as
+`lang`; service, category and specialist names use it when the salon has
+enabled it, falling back to the site language, then the salon's main
+language (Stage 18). Prices and times use it whenever it is a platform
+language, enabled or not (agreed 03.12.2026), otherwise the site language.
 For specialist "any", check_availability also returns free_specialists.
 
 TOOLS maps each tool name to its ToolSpec (what the model sees) and its
@@ -72,14 +75,14 @@ _TIME_PATTERN = re.compile(r"[0-9]{2}:[0-9]{2}")
 
 _NO_PARAMETERS: dict[str, Any] = {"type": "object", "properties": {}, "additionalProperties": False}
 
-# Stage 17.8: the model may pass the customer's language for names; the
-# orchestrator hands it to the tool as `name_lang`.
+# Stage 17.8: the model may pass the language it replies in; the orchestrator
+# hands it to the tool as `reply_lang`.
 _LANG_PARAMETER: dict[str, Any] = {
     "type": "string",
     "enum": SUPPORTED_LANGUAGES,
     "description": (
-        "Language of the customer's latest message, for service, category and "
-        "specialist names. Omit to use the site language."
+        "Language of your reply (the customer's latest message), for names, prices "
+        "and times. Omit to use the site language."
     ),
 }
 
@@ -129,26 +132,40 @@ def _parse_time(value: object) -> dt.time | None:
 
 
 def _name(
-    salon: Salon, obj: Service | ServiceCategory | Specialist, *, lang: str, name_lang: object
+    salon: Salon, obj: Service | ServiceCategory | Specialist, *, lang: str, reply_lang: object
 ) -> str:
     """
     A service, category or specialist name (Stage 17.8, Stage 18 sub-step
-    3b): in `name_lang` (the customer's language, from the model) when the
-    salon has enabled it and the name is filled in it; otherwise in the site
+    3b): in `reply_lang` (the language the model replies in) when the salon
+    has enabled it and the name is filled in it; otherwise in the site
     language `lang` (already resolved by the view), falling back to the
     salon's main language with a warning, then "" (docs/DECISIONS.md §
     Localization (content); § AI assistant: backend, "Names in the
     customer's language"). Bad model input falls back, never raises.
     """
-    if isinstance(name_lang, str) and name_lang in salon.enabled_languages:
-        translated = obj.name.get(name_lang)
+    if isinstance(reply_lang, str) and reply_lang in salon.enabled_languages:
+        translated = obj.name.get(reply_lang)
         if isinstance(translated, str) and translated != "":
             return translated
     return resolve_for_salon(salon, obj, "name", lang)
 
 
-def list_services(*, lang: str, name_lang: object = None) -> dict[str, Any]:
+def _format_lang(reply_lang: object, lang: str) -> str:
+    """
+    The language prices and times are written in (docs/DECISIONS.md § AI
+    assistant: backend, "Tools", agreed 03.12.2026): `reply_lang` when it is
+    one of the platform languages, whether or not the salon has enabled it
+    (formatting needs no salon content); otherwise the site language. Unlike
+    _name, which needs an enabled language.
+    """
+    if isinstance(reply_lang, str) and reply_lang in SUPPORTED_LANGUAGES:
+        return reply_lang
+    return lang
+
+
+def list_services(*, lang: str, reply_lang: object = None) -> dict[str, Any]:
     salon = _current_salon()
+    format_lang = _format_lang(reply_lang, lang)
     services = Service.objects.filter(is_active=True).select_related("category")
     items = []
     for service in services:
@@ -158,16 +175,15 @@ def list_services(*, lang: str, name_lang: object = None) -> dict[str, Any]:
         items.append(
             {
                 "id": service.id,
-                "name": _name(salon, service, lang=lang, name_lang=name_lang),
-                "category": _name(salon, service.category, lang=lang, name_lang=name_lang),
+                "name": _name(salon, service, lang=lang, reply_lang=reply_lang),
+                "category": _name(salon, service.category, lang=lang, reply_lang=reply_lang),
                 # The site language, like a specialist's bio; "" for none.
                 "description": resolve_for_salon(salon, service, "description", lang),
                 "duration_minutes": service.duration_minutes,
-                # In the site language's price format (docs/DECISIONS.md §
-                # AI assistant: backend, "Tools"), never the customer's.
-                "price": format_price(service.price, salon.currency, lang),
-                "deposit": format_price(breakdown.deposit, salon.currency, lang),
-                "due_at_visit": format_price(breakdown.due_at_visit, salon.currency, lang),
+                # In the reply language's price format (_format_lang).
+                "price": format_price(service.price, salon.currency, format_lang),
+                "deposit": format_price(breakdown.deposit, salon.currency, format_lang),
+                "due_at_visit": format_price(breakdown.due_at_visit, salon.currency, format_lang),
             }
         )
     return {"services": items}
@@ -177,9 +193,10 @@ def _weekly_hours(specialist: Specialist, lang: str) -> dict[str, list[dict[str,
     """
     The specialist's weekly WorkingHours (sub-step 10d): {"monday": [{"start":
     "09:00", "end": "18:00"}], ...} in weekday order, each day's ranges by
-    start, the times in the site language's clock format ("9:00 AM" in
-    English); days without hours are absent. Reads the prefetched, already
-    ordered rows. Time off is not reflected.
+    start, the times in `lang`'s clock format ("9:00 AM" in English; the
+    caller passes the reply language, _format_lang); days without hours are
+    absent. Reads the prefetched, already ordered rows. Time off is not
+    reflected.
     """
     hours: dict[str, list[dict[str, str]]] = {}
     for row in specialist.working_hours.all():
@@ -190,9 +207,10 @@ def _weekly_hours(specialist: Specialist, lang: str) -> dict[str, list[dict[str,
 
 
 def get_specialist_info(
-    *, lang: str, name_lang: object = None, specialist_id: int | str | None = None
+    *, lang: str, reply_lang: object = None, specialist_id: int | str | None = None
 ) -> dict[str, Any]:
     salon = _current_salon()
+    format_lang = _format_lang(reply_lang, lang)
     specialists = annotate_rating(
         Specialist.objects.filter(is_active=True).prefetch_related(
             Prefetch("services", queryset=Service.objects.filter(is_active=True)),
@@ -210,15 +228,15 @@ def get_specialist_info(
     items = [
         {
             "id": specialist.id,
-            "name": _name(salon, specialist, lang=lang, name_lang=name_lang),
+            "name": _name(salon, specialist, lang=lang, reply_lang=reply_lang),
             "bio": resolve_for_salon(salon, specialist, "bio", lang),
             "services": [
-                {"id": service.id, "name": _name(salon, service, lang=lang, name_lang=name_lang)}
+                {"id": service.id, "name": _name(salon, service, lang=lang, reply_lang=reply_lang)}
                 for service in specialist.services.all()
             ],
             "average_rating": specialist.average_rating,  # type: ignore[attr-defined]
             "review_count": specialist.review_count,  # type: ignore[attr-defined]
-            "working_hours": _weekly_hours(specialist, lang),
+            "working_hours": _weekly_hours(specialist, format_lang),
         }
         for specialist in specialists
     ]
@@ -266,9 +284,10 @@ def check_availability(
     time_from: str | None = None,
     time_to: str | None = None,
     hard: list[str] | None = None,
-    name_lang: object = None,
+    reply_lang: object = None,
 ) -> dict[str, Any]:
     salon = _current_salon()
+    format_lang = _format_lang(reply_lang, lang)
 
     start_date = _parse_date(date_from)
     end_date = _parse_date(date_to)
@@ -337,12 +356,21 @@ def check_availability(
     salon_tz = ZoneInfo(salon.timezone)
     starts = sorted(candidate.astimezone(salon_tz) for candidate in candidates)
 
-    def with_free_specialists(result: dict[str, Any], listed: list[dt.datetime]) -> dict[str, Any]:
-        """For "any", adds who is free at each listed start, by id."""
+    def finished(result: dict[str, Any], listed: list[dt.datetime]) -> dict[str, Any]:
+        """
+        Adds `times`, each listed start (slots or the alternatives' slots)
+        written for people in the reply language's clock format, for the
+        model to quote (the ISO value stays for propose_booking), when there
+        is any; and for "any", who is free at each listed start, by id.
+        """
+        if listed:
+            result["times"] = {
+                start.isoformat(): format_clock(start.time(), format_lang) for start in listed
+            }
         if free_at is not None:
             result["free_specialists"] = {
                 start.isoformat(): [
-                    {"id": free.id, "name": _name(salon, free, lang=lang, name_lang=name_lang)}
+                    {"id": free.id, "name": _name(salon, free, lang=lang, reply_lang=reply_lang)}
                     for free in sorted(free_at[start], key=lambda free: free.id)
                 ]
                 for start in listed
@@ -369,7 +397,7 @@ def check_availability(
     matches = matching(date_to=end_date, weekdays=weekday_numbers, use_time=True)
     if matches:
         shown = _spread(matches)
-        return with_free_specialists(
+        return finished(
             {
                 "slots": [start.isoformat() for start in shown],
                 "has_more": len(matches) > len(shown),
@@ -426,10 +454,10 @@ def check_availability(
             date_from=start_date,
             date_to=end_date,
             weekdays=weekday_numbers,
-            lang=lang,
+            lang=format_lang,
         )
     empty["alternatives"] = alternatives
-    return with_free_specialists(empty, alternative_starts)
+    return finished(empty, alternative_starts)
 
 
 def _first_working_day_hours(
@@ -443,8 +471,8 @@ def _first_working_day_hours(
     lang: str,
 ) -> dict[str, Any] | None:
     """For `outside_hours` (sub-step 10e): the first requested day someone
-    works, with its ranges and last possible start, the times in the site
-    language's clock format."""
+    works, with its ranges and last possible start, the times in `lang`'s
+    clock format (the caller passes the reply language, _format_lang)."""
 
     def _clock(value: dt.time) -> str:
         return format_clock(value, lang)
@@ -587,6 +615,10 @@ TOOLS: dict[str, tuple[ToolSpec, Callable[..., dict[str, Any]]]] = {
                 "service) and alternatives: the nearest free times "
                 "within 14 days of date_from, with relaxed naming the wishes that "
                 "were dropped (day, time). Wishes listed in hard are never dropped. "
+                "With any returned time it also returns times: each returned time "
+                "(slots, or the alternatives' slots) written for people in your reply "
+                "language; quote those in the reply and pass the ISO times to "
+                "propose_booking. "
                 'With specialist "any" it also returns free_specialists: for each '
                 "returned time (slots, or the alternatives' slots), the specialists "
                 "free then, with id and name."

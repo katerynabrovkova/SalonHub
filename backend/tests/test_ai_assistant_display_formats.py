@@ -1,9 +1,10 @@
 """
-Prices and times in the assistant's replies follow the site language
+Prices and times in the assistant's replies follow the reply language
 (docs/DECISIONS.md § AI assistant: backend, "Behaviour rules"; § Localization
 (content), "Price format" and "Date and time format", 03.12.2026): the tools
-write prices already formatted, and the instructions give the clock format of
-the site language (12-hour with AM/PM in English, 24-hour otherwise).
+write them already formatted for the language the model passes as `lang`, and
+the instructions only tell the model to quote them. There is no clock rule per
+site language in the instructions.
 """
 
 import datetime as dt
@@ -16,23 +17,32 @@ pytestmark = pytest.mark.django_db
 
 NOW = dt.datetime(2026, 11, 10, 9, 0, tzinfo=dt.UTC)
 
-TWELVE_HOUR = 'Write times in the 12-hour format with AM or PM, like "9:05 AM" or "2:30 PM".'
-TWENTY_FOUR_HOUR = 'Write times in the 24-hour format, like "09:05" or "14:30".'
 
-
-def test_english_site_gets_the_12_hour_clock(salon):
-    system = build_system_instructions(salon=salon, now=NOW, lang="en")
-
-    assert TWELVE_HOUR in system
-    assert TWENTY_FOUR_HOUR not in system
-
-
-@pytest.mark.parametrize("lang", ["uk", "ka", "ru"])
-def test_other_site_languages_get_the_24_hour_clock(salon, lang):
+@pytest.mark.parametrize("lang", ["en", "uk"])
+def test_instructions_carry_no_clock_rule_for_the_site_language(salon, lang):
     system = build_system_instructions(salon=salon, now=NOW, lang=lang)
 
-    assert TWENTY_FOUR_HOUR in system
-    assert TWELVE_HOUR not in system
+    assert "12-hour" not in system
+    assert "24-hour format" not in system
+
+
+def test_free_times_are_quoted_from_times(salon):
+    system = build_system_instructions(salon=salon, now=NOW, lang="uk")
+
+    assert (
+        "Write each free time exactly as check_availability writes it in times, never "
+        "from the ISO value; write working hours exactly as the tools write them." in system
+    )
+
+
+def test_the_reply_language_goes_to_the_tools_for_names_prices_and_times(salon):
+    system = build_system_instructions(salon=salon, now=NOW, lang="uk")
+
+    assert (
+        "Pass that language as lang to list_services, get_specialist_info and "
+        "check_availability when they accept it: names, prices and times come back "
+        "written for your reply." in system
+    )
 
 
 def test_prices_are_quoted_as_the_tools_write_them(salon):

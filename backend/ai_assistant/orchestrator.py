@@ -125,11 +125,13 @@ def _run_tool(call: ToolCall, *, lang: str, now: dt.datetime) -> dict[str, Any]:
     spec, function = entry
     if not _matches_schema(spec, call.arguments):
         return INVALID_TOOL_CALL
-    # The model's optional `lang` is the customer's language for names
-    # (Stage 17.8); the site language always comes from the request.
+    # The model's optional `lang` is the language it replies in: for names
+    # (Stage 17.8) and for prices and times (agreed 03.12.2026). The site
+    # language always comes from the request; propose_booking never gets the
+    # reply language, so the card stays in the site language.
     kwargs: dict[str, Any] = {**call.arguments, "lang": lang}
     if "lang" in call.arguments:
-        kwargs["name_lang"] = call.arguments["lang"]
+        kwargs["reply_lang"] = call.arguments["lang"]
     if call.name in _TOOLS_TAKING_NOW:
         kwargs["now"] = now
     return function(**kwargs)

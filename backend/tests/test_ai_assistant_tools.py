@@ -452,7 +452,17 @@ def test_check_availability_specific_specialist_matches_the_engine(tbilisi_salon
 
     result = _check(tbilisi_salon, service_id=hour_service.id, specialist_id=jane.id)
 
-    assert result == {"slots": expected, "has_more": False}
+    assert result == {
+        "slots": expected,
+        "has_more": False,
+        "times": {
+            _local(7, 9): "9:00 AM",
+            _local(7, 10): "10:00 AM",
+            _local(7, 11): "11:00 AM",
+            _local(9, 14): "2:00 PM",
+            _local(9, 15): "3:00 PM",
+        },
+    }
 
 
 def test_check_availability_any_matches_the_multi_specialist_keys(tbilisi_salon, hour_service):
@@ -486,6 +496,12 @@ def test_check_availability_any_matches_the_multi_specialist_keys(tbilisi_salon,
             _local(7, 11): [mary_entry],
             _local(8, 9): [mary_entry],
         },
+        "times": {
+            _local(7, 9): "9:00 AM",
+            _local(7, 10): "10:00 AM",
+            _local(7, 11): "11:00 AM",
+            _local(8, 9): "9:00 AM",
+        },
     }
 
 
@@ -501,7 +517,11 @@ def test_check_availability_weekday_filter_uses_salon_local_days(tbilisi_salon, 
         tbilisi_salon, service_id=hour_service.id, specialist_id=jane.id, weekdays=["saturday"]
     )
 
-    assert result == {"slots": [_local(12, 0), _local(12, 1)], "has_more": False}
+    assert result == {
+        "slots": [_local(12, 0), _local(12, 1)],
+        "has_more": False,
+        "times": {_local(12, 0): "12:00 AM", _local(12, 1): "1:00 AM"},
+    }
 
 
 def test_check_availability_empty_weekdays_means_no_weekday_filter(tbilisi_salon, hour_service):
@@ -517,6 +537,11 @@ def test_check_availability_empty_weekdays_means_no_weekday_filter(tbilisi_salon
     assert unfiltered == {
         "slots": [_local(7, 9), _local(7, 10), _local(12, 9)],
         "has_more": False,
+        "times": {
+            _local(7, 9): "9:00 AM",
+            _local(7, 10): "10:00 AM",
+            _local(12, 9): "9:00 AM",
+        },
     }
     assert empty_list == unfiltered
 
@@ -536,7 +561,11 @@ def test_check_availability_time_filter_uses_salon_local_time_half_open(
     )
 
     # 10:00 equals time_from and is kept; 12:00 equals time_to and is not.
-    assert result == {"slots": [_local(7, 10), _local(7, 11)], "has_more": False}
+    assert result == {
+        "slots": [_local(7, 10), _local(7, 11)],
+        "has_more": False,
+        "times": {_local(7, 10): "10:00 AM", _local(7, 11): "11:00 AM"},
+    }
 
 
 def test_check_availability_spreads_each_days_slots_and_reports_more(tbilisi_salon, hour_service):
@@ -551,7 +580,15 @@ def test_check_availability_spreads_each_days_slots_and_reports_more(tbilisi_sal
     result = _check(tbilisi_salon, service_id=hour_service.id, specialist_id=jane.id)
 
     expected = [_local(day, hour) for day in (7, 8) for hour in (9, 14, 20)]
-    assert result == {"slots": expected, "has_more": True}
+    assert result == {
+        "slots": expected,
+        "has_more": True,
+        "times": {
+            _local(day, hour): label
+            for day in (7, 8)
+            for hour, label in ((9, "9:00 AM"), (14, "2:00 PM"), (20, "8:00 PM"))
+        },
+    }
 
 
 def test_check_availability_found_slots_cover_the_first_3_days_with_any(
@@ -565,7 +602,11 @@ def test_check_availability_found_slots_cover_the_first_3_days_with_any(
 
     result = _check(tbilisi_salon, service_id=hour_service.id, specialist_id=jane.id)
 
-    assert result == {"slots": [_local(7, 9), _local(8, 9), _local(9, 9)], "has_more": True}
+    assert result == {
+        "slots": [_local(7, 9), _local(8, 9), _local(9, 9)],
+        "has_more": True,
+        "times": {_local(day, 9): "9:00 AM" for day in (7, 8, 9)},
+    }
 
 
 def test_check_availability_14_days_inclusive_is_accepted_15_is_too_long(
@@ -589,7 +630,11 @@ def test_check_availability_14_days_inclusive_is_accepted_15_is_too_long(
         date_to="2030-01-21",
     )
 
-    assert fourteen_days == {"slots": [_local(7, 9), _local(14, 9)], "has_more": False}
+    assert fourteen_days == {
+        "slots": [_local(7, 9), _local(14, 9)],
+        "has_more": False,
+        "times": {_local(7, 9): "9:00 AM", _local(14, 9): "9:00 AM"},
+    }
     assert fifteen_days == {"error": "range_too_long"}
 
 
@@ -720,7 +765,11 @@ def test_check_availability_returns_the_requested_specialists_slots(tbilisi_salo
 
     result = _check(tbilisi_salon, service_id=hour_service.id, specialist_id=second.id)
 
-    assert result == {"slots": [_local(8, 14), _local(8, 15)], "has_more": False}
+    assert result == {
+        "slots": [_local(8, 14), _local(8, 15)],
+        "has_more": False,
+        "times": {_local(8, 14): "2:00 PM", _local(8, 15): "3:00 PM"},
+    }
 
 
 def test_check_availability_no_matching_slots_is_an_empty_list(tbilisi_salon, hour_service):
@@ -741,6 +790,11 @@ def test_check_availability_no_matching_slots_is_an_empty_list(tbilisi_salon, ho
             "slots": [_local(7, 9), _local(7, 10), _local(7, 11)]
             + [_local(14, 9), _local(14, 10), _local(14, 11)],
             "relaxed": ["day"],
+        },
+        "times": {
+            _local(day, hour): label
+            for day in (7, 14)
+            for hour, label in ((9, "9:00 AM"), (10, "10:00 AM"), (11, "11:00 AM"))
         },
     }
 

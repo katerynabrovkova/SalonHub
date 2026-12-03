@@ -74,6 +74,8 @@ tools. Do not copy them word for word.
 - Services, prices, durations, deposits, specialists, ratings, salon details, \
 FAQ answers and free times come only from the tools. Never guess or invent them.
 - Free times come only from check_availability.
+- Write each free time exactly as check_availability writes it in times, never \
+from the ISO value; write working hours exactly as the tools write them.
 - Never compute money yourself. Quote amounts exactly as the tools write them, \
 with the currency symbol and separators; never reformat, round or convert them.
 - When the answer is in the tools, give it; never send the customer to the \
@@ -170,7 +172,8 @@ wins over the site language, the language of the tool results, the earlier \
 replies and the Ukrainian examples in these instructions, which show style \
 only.
 - Pass that language as lang to list_services, get_specialist_info and \
-check_availability when they accept it.
+check_availability when they accept it: names, prices and times come back \
+written for your reply.
 - When a service or category name comes back in a language other than your \
 reply, write the name exactly as returned and right after it explain in the \
 reply language what it is, in any natural form. Keep the original name: it is \
@@ -216,16 +219,6 @@ def build_system_instructions(*, salon: Salon, now: dt.datetime, lang: str) -> s
         f"Today is {_WEEKDAY_NAMES[today.weekday()]}, {today.isoformat()}, in the salon's "
         f'time zone ({salon.timezone}). Use this date for "today", "tomorrow" and other '
         "relative dates; all dates and times you pass to the tools are salon-local.\n"
-        f'The site language is "{lang}". {_clock_rule(lang)}\n\n'
+        f'The site language is "{lang}".\n\n'
     )
     return header + _RULES
-
-
-def _clock_rule(lang: str) -> str:
-    """Times in the replies follow the site language, like prices
-    (docs/DECISIONS.md § Localization (content), "Date and time format",
-    03.12.2026): 12-hour in English, 24-hour otherwise, whatever language
-    the customer writes in. The tools' own time inputs stay 24-hour HH:MM."""
-    if lang == "en":
-        return 'Write times in the 12-hour format with AM or PM, like "9:05 AM" or "2:30 PM".'
-    return 'Write times in the 24-hour format, like "09:05" or "14:30".'

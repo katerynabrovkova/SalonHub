@@ -2079,8 +2079,10 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   and symbol separated by U+00A0, decimal comma, symbol after); `en`:
   "₾1,234.50". A currency without a symbol shows its ISO code ("1 234 JPY",
   "JPY 1,234"). The frontend writes prices in the page language, emails in
-  the email's language, the assistant in the site language (never the
-  language the customer writes in). One rule, written twice by hand:
+  the email's language, the assistant's reply text in the language it
+  replies in (agreed 03.12.2026: a customer writing in English sees "$15"
+  even on a `uk` site), while its proposal card stays in the site language
+  like the booking form. One rule, written twice by hand:
   `core.formatting.format_price` and the frontend's `formatPrice`, both
   checked against the same cases in `shared/formatting/price_cases.json`,
   mounted read-only at `/shared` in both containers (tests only). Rejected:
@@ -2093,7 +2095,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   language. English shows 12-hour times with AM/PM ("9:05 AM", "2:30 PM");
   `uk`, `ru` and `ka` 24-hour ("09:05", "14:30"). The same rule everywhere a
   time is shown: the site, the emails (`core/formatting.py`) and the
-  assistant (times in the site language, like prices). English dates use
+  assistant (in its reply text, times in the language it replies in, like
+  prices, agreed 03.12.2026: "2:30 PM" for a customer writing in English on
+  a `uk` site; the card stays in the site language). English dates use
   the British day-month order ("14 November", `en-GB` in the frontend), the
   same as the emails. Built by hand on both sides (`format_clock`,
   `formatClock`), not with Intl (`en-GB` writes "am"/"pm"). The space before
@@ -2708,15 +2712,23 @@ only from the bound tenant context (each tool also checks it explicitly);
 `now` and the site language are passed by the orchestrator, never the model.
 Bad model input never raises: it returns `{"error": code}`, and an unknown
 or other-salon id gives the same `not_found`. Output is JSON-serializable.
-Money is already written in the site language's price format
-(`format_price`, "300 ₴" / "₴300", agreed 03.12.2026), so the model quotes
-it as it is. Clock times meant for the reply (working hours, the
-`outside_hours` ranges and last start) are in the site language's clock
-format (`format_clock`, "9:00 AM" in English); slot times stay ISO 8601,
-because the model passes them back to `propose_booking`, and the tools'
-time inputs stay 24-hour `HH:MM`. The tools format the clock times people
-read themselves, rather than only telling the model the format (agreed
-03.12.2026).
+
+Prices and times are written for the reply (agreed 03.12.2026). The model
+passes the language it replies in as the optional `lang` of
+`list_services`, `get_specialist_info` and `check_availability`; the
+orchestrator hands it to the tool as `reply_lang`. Prices and times use it
+whenever it is one of the four platform languages, even one the salon has
+not enabled (formatting needs no salon content); without it, or with any
+other value, the site language. Money is already written in that price
+format (`format_price`, "300 ₴" / "₴300"), so the model quotes it as it
+is. Clock times meant for the reply (working hours, the `outside_hours`
+ranges and last start, `times` for slots) are in that clock format
+(`format_clock`, "9:00 AM" in English). Slot times stay ISO 8601, because
+the model passes them back to `propose_booking`, and the tools' time inputs
+stay 24-hour `HH:MM`. The tools format what people read themselves, rather
+than the instructions telling the model a format (agreed 03.12.2026).
+`propose_booking` never gets the reply language: the card stays in the site
+language.
 
 - **`list_services`:** active services with name, category, description,
   duration, price, deposit and amount due at the visit (from the shared money
@@ -2728,17 +2740,19 @@ read themselves, rather than only telling the model the format (agreed
   salon (the description says the list is complete); their active services,
   average rating and review count (no review texts), and weekly working
   hours per weekday (`{"monday": [{"start", "end"}], ...}`, Monday to
-  Sunday, ranges as stored, the times in the site language's clock format,
-  `{}` when none). Time off is not included; a specific date goes through
+  Sunday, ranges as stored, the times in the reply's clock format, `{}`
+  when none). Time off is not included; a specific date goes through
   `check_availability`.
 - **`get_salon_info`:** name, timezone, currency, deposit percentage, the
   cancellation rule from `REFUND_ELIGIBILITY_CUTOFF`, contacts.
 - **`get_faq`:** active items in order.
 - **Names in the customer's language:** tools give service, category and
-  specialist names in the language the model passes when the salon has
-  enabled it and the name is filled; otherwise in the site language, then
-  the salon's main language (the fallback rule in Localization). The card
-  and the booking form stay in the site language.
+  specialist names in the language the model passes (`reply_lang`) only when
+  the salon has enabled it and the name is filled; otherwise in the site
+  language, then the salon's main language (the fallback rule in
+  Localization). Unlike prices and times, names need an enabled language,
+  because they are salon content. The card and the booking form stay in the
+  site language.
 - **`check_availability`:** `service_id`; `specialist_id` (id or `any`);
   salon-local `date_from`/`date_to` (`YYYY-MM-DD`, at most 14 days); optional
   `weekdays` (lowercase English names); optional `time_from`/`time_to`
@@ -2754,6 +2768,10 @@ read themselves, rather than only telling the model the format (agreed
     prefer a whole hour, then a half hour, then the earlier one). Close
     slots appear only for a narrow window or an almost full day. Slots come
     in time order; `has_more` says free slots exist that were not returned.
+  - **`times`** (agreed 03.12.2026): whenever any time is returned (slots,
+    or the alternatives' slots), a map from each ISO time to the time
+    written for the reply ("2:30 PM", "14:30"); the model quotes it and
+    passes the ISO time to `propose_booking`.
   - **When empty:** `reason` is `day_off` (the specialist does not work that
     day, also when time off covers the whole day; with a range, on none of
     the requested days), `outside_hours` (works that day but no start fits;
@@ -2819,11 +2837,10 @@ read themselves, rather than only telling the model the format (agreed
 - Never greet (the widget greets); a bare "Привіт" gets a short line like
   "Чим можу допомогти?".
 - Speak as the salon ("у нашому салоні"), never about "data" or internals;
-  no Markdown; prices quoted exactly as the tools write them (the price
-  format in Localization, in the site language); times in the site
-  language's clock format, which the instructions state per message (12-hour
-  with AM/PM in English, 24-hour otherwise), whatever language the reply is
-  in.
+  no Markdown; prices, working hours and free times quoted exactly as the
+  tools write them for the reply language (a free time from
+  `check_availability`'s `times`, never from the ISO value); the
+  instructions carry no clock format of their own.
 - A "no" starts with "На жаль" and comes with a concrete next step.
 - Requested day and time are soft by default: with no free slots, offer the
   nearest other days and times at once, explaining the reason the way the

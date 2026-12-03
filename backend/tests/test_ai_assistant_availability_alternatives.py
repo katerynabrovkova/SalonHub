@@ -138,7 +138,11 @@ def test_found_slots_keep_the_original_shape(tbilisi_salon, hour_service):
 
     result = _check(tbilisi_salon, service_id=hour_service.id, specialist_id=jane.id)
 
-    assert result == {"slots": [_local(12, 9), _local(12, 10)], "has_more": False}
+    assert result == {
+        "slots": [_local(12, 9), _local(12, 10)],
+        "has_more": False,
+        "times": {_local(12, 9): "9:00 AM", _local(12, 10): "10:00 AM"},
+    }
 
 
 def test_empty_result_carries_reason_and_alternatives(tbilisi_salon, hour_service):
@@ -154,6 +158,15 @@ def test_empty_result_carries_reason_and_alternatives(tbilisi_salon, hour_servic
         "alternatives": {
             "slots": [_local(day, hour) for day in (14, 15, 16) for hour in (18, 19, 20)],
             "relaxed": ["day"],
+        },
+        "times": {
+            _local(day, hour): label
+            for day in (14, 15, 16)
+            for hour, label in (
+                (18, "6:00 PM"),
+                (19, "7:00 PM"),
+                (20, "8:00 PM"),
+            )
         },
     }
     json.dumps(result)
@@ -529,6 +542,11 @@ def test_spread_only_three_free_slots_are_all_chosen(quarter_salon, hour_service
     assert result == {
         "slots": [_quarter(7, 9), _quarter(7, 9, 15), _quarter(7, 9, 30)],
         "has_more": False,
+        "times": {
+            _quarter(7, 9): "9:00 AM",
+            _quarter(7, 9, 15): "9:15 AM",
+            _quarter(7, 9, 30): "9:30 AM",
+        },
     }
 
 
@@ -582,6 +600,7 @@ def test_any_ignores_another_salons_specialists(tbilisi_salon, other_salon, hour
             _local(14, 9): [{"id": jane.id, "name": "Jane"}],
             _local(21, 9): [{"id": jane.id, "name": "Jane"}],
         },
+        "times": {_local(14, 9): "9:00 AM", _local(21, 9): "9:00 AM"},
     }
 
 
@@ -601,4 +620,5 @@ def test_another_specialist_does_not_change_the_requested_specialists_result(
         "has_more": False,
         "reason": "day_off",
         "alternatives": {"slots": [_local(14, 9), _local(21, 9)], "relaxed": ["day"]},
+        "times": {_local(14, 9): "9:00 AM", _local(21, 9): "9:00 AM"},
     }

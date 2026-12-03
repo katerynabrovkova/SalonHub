@@ -1,11 +1,12 @@
 """
 Stage 17.8 — names follow the customer's language. The model may pass an
 optional `lang` to list_services, get_specialist_info and check_availability;
-the orchestrator hands it to the tool as `name_lang`. Service, category and
+the orchestrator hands it to the tool as `reply_lang`. Service, category and
 specialist names use it when the salon has enabled it and the name is filled
 in it, otherwise the site language, then the salon's main language (Stage 18
 sub-step 3b). Descriptions and bios follow the site language; FAQ and the
-proposal card stay as they are.
+proposal card stay as they are. Prices and times follow `reply_lang` even when
+the salon has not enabled it: test_ai_assistant_reply_language_formats.py.
 """
 
 import datetime as dt
@@ -77,13 +78,13 @@ def _by_id(result: dict[str, Any]) -> dict[int, dict[str, Any]]:
 # --- Tools -----------------------------------------------------------------
 
 
-def test_list_services_names_follow_name_lang_and_description_stays(salon, nails):
+def test_list_services_names_follow_reply_lang_and_description_stays(salon, nails):
     # The description follows the site language, like a specialist's bio
     # (Stage 18 sub-step 5), not the customer's name language.
     manicure = _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
 
     with tenant_context(salon.id):
-        result = list_services(lang="uk", name_lang="en")
+        result = list_services(lang="uk", reply_lang="en")
 
     item = _by_id(result)[manicure.id]
     assert item["name"] == "Manicure"
@@ -100,25 +101,25 @@ def test_list_services_gives_an_empty_string_for_no_description(salon, nails):
     assert _by_id(result)[manicure.id]["description"] == ""
 
 
-def test_list_services_unsupported_name_lang_falls_back_to_the_site_language(salon, nails):
+def test_list_services_unsupported_reply_lang_falls_back_to_the_site_language(salon, nails):
     manicure = _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
 
     with tenant_context(salon.id):
-        results = [list_services(lang="uk", name_lang=bad) for bad in ("xx", "", 5, None, ["en"])]
+        results = [list_services(lang="uk", reply_lang=bad) for bad in ("xx", "", 5, None, ["en"])]
 
     for result in results:
         assert _by_id(result)[manicure.id]["name"] == "Манікюр"
         assert _by_id(result)[manicure.id]["category"] == "Нігті"
 
 
-def test_name_missing_in_name_lang_falls_back_to_the_site_language(salon, nails):
+def test_name_missing_in_reply_lang_falls_back_to_the_site_language(salon, nails):
     pedicure = _service(salon, nails, {"en": "Pedicure", "uk": "Педикюр"})
     with tenant_context(salon.id):
         category = ServiceCategory.objects.create(salon=salon, name={"uk": "Брови"})
     brows = _service(salon, category, {"uk": "Брови"})
 
     with tenant_context(salon.id):
-        result = list_services(lang="uk", name_lang="en")
+        result = list_services(lang="uk", reply_lang="en")
 
     assert _by_id(result)[pedicure.id]["name"] == "Pedicure"
     assert _by_id(result)[brows.id]["name"] == "Брови"
@@ -132,12 +133,12 @@ def test_name_missing_in_the_requested_and_main_languages_is_empty(salon, nails)
     only_uk = _service(salon, nails, {"uk": "Лише українською"})
 
     with tenant_context(salon.id):
-        result = list_services(lang="en", name_lang="en")
+        result = list_services(lang="en", reply_lang="en")
 
     assert _by_id(result)[only_uk.id]["name"] == ""
 
 
-def test_get_specialist_info_names_follow_name_lang_and_bio_stays(salon, nails):
+def test_get_specialist_info_names_follow_reply_lang_and_bio_stays(salon, nails):
     manicure = _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
     olena = _specialist(
         salon,
@@ -147,8 +148,8 @@ def test_get_specialist_info_names_follow_name_lang_and_bio_stays(salon, nails):
     )
 
     with tenant_context(salon.id):
-        result = get_specialist_info(lang="uk", name_lang="en")
-        one = get_specialist_info(lang="uk", name_lang="en", specialist_id=olena.id)
+        result = get_specialist_info(lang="uk", reply_lang="en")
+        one = get_specialist_info(lang="uk", reply_lang="en", specialist_id=olena.id)
 
     for listed in (result, one):
         [item] = listed["specialists"]
@@ -157,7 +158,7 @@ def test_get_specialist_info_names_follow_name_lang_and_bio_stays(salon, nails):
         assert item["bio"] == "Біографія"
 
 
-def test_check_availability_free_specialist_names_follow_name_lang(salon, nails):
+def test_check_availability_free_specialist_names_follow_reply_lang(salon, nails):
     salon.timezone = "Asia/Tbilisi"
     salon.save(update_fields=["timezone"])
     manicure = _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
@@ -173,7 +174,7 @@ def test_check_availability_free_specialist_names_follow_name_lang(salon, nails)
     with tenant_context(salon.id):
         english = check_availability(
             lang="uk",
-            name_lang="en",
+            reply_lang="en",
             now=NOW,
             service_id=manicure.id,
             specialist_id="any",
@@ -241,7 +242,7 @@ def _finish() -> Finish:
     return Finish(input_tokens=1, output_tokens=1)
 
 
-def test_the_models_lang_reaches_the_tool_as_name_lang_and_the_site_lang_stays(
+def test_the_models_lang_reaches_the_tool_as_reply_lang_and_the_site_lang_stays(
     monkeypatch, salon, nails
 ):
     _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
@@ -264,7 +265,7 @@ def test_the_models_lang_reaches_the_tool_as_name_lang_and_the_site_lang_stays(
     )
 
     assert received["lang"] == "uk"
-    assert received["name_lang"] == "en"
+    assert received["reply_lang"] == "en"
     [message] = [m for m in provider.calls[1]["messages"] if m.role == "tool"]
     assert "Manicure" in message.content
     assert "Манікюр" not in message.content
@@ -300,14 +301,12 @@ def _ka_main(salon) -> None:
     salon.save(update_fields=["name", "main_language", "enabled_languages"])
 
 
-def test_a_supported_name_lang_the_salon_has_not_enabled_falls_back_to_the_site_language(
-    salon, nails
-):
+def test_a_supported_reply_lang_the_salon_has_not_enabled_gives_site_language_names(salon, nails):
     # The fixture salon is `en` / `[en]`: `uk` is supported but not enabled.
     manicure = _service(salon, nails, {"en": "Manicure", "uk": "Манікюр"})
 
     with tenant_context(salon.id):
-        result = list_services(lang="en", name_lang="uk")
+        result = list_services(lang="en", reply_lang="uk")
 
     assert _by_id(result)[manicure.id]["name"] == "Manicure"
     assert _by_id(result)[manicure.id]["category"] == "Nails"
