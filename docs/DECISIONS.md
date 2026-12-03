@@ -112,9 +112,9 @@ gallery, `/booking`, `/client`, the assistant widget) with the per-salon look
 settings; the owner dashboard (Stage 21) and the one-page marketing site
 (Stage 22) are built on the same design system. The page-level scope of
 Stage 20 is decided when it starts, using the salon-site visual references.
-Until Stage 18, pages use plain Tailwind; until their Stage 20 redesign,
-existing pages keep their Ukrainian copy in the code (decided 30.11.2026, see
-Localization).
+Until their Stage 20 redesign, existing pages keep their current Tailwind
+classes (decided 03.12.2026, see "Frontend: Design system") and their
+Ukrainian copy in the code (decided 30.11.2026, see Localization).
 
 **Later features** (after the product is complete, not in a numbered stage):
 
@@ -137,12 +137,16 @@ When an item is done, delete its line here and update its topic section.
 
 ### Stage 18 (languages and design foundation)
 
-- Design system on variables (colours, fonts, button shape, light/dark).
-  [Frontend, Salon look]
-- Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
-  and "Записатися знову" buttons, the cabinet line removed, and the
-  specialist label per the salon's specialist wording (decided 28.11.2026).
-  [Notifications]
+- Design system foundation (decided 03.12.2026): tokens as CSS variables in
+  `globals.css`, the theme mechanism, fonts, the development-only token
+  showcase page and its tests. [Frontend: Design system, Salon look]
+- Palette set revisited (to be settled before the Stage 18 design-system
+  code starts): the five palettes are too similar (same light warm bg +
+  dark muted accent). Explore more distinct palettes and a secondary colour
+  role for large areas (60-30-10: bg / secondary / accent). If a secondary
+  role is added, it joins the colour roles before the token completeness
+  and contrast tests are built. Palette values are tokens, so changing them
+  later does not touch components. [Frontend: Design system, Salon look]
 
 ### Stage 19 (salon content backend)
 
@@ -153,8 +157,8 @@ When an item is done, delete its line here and update its topic section.
   second "before" photo, a "show on home page" flag (at most 6), added by
   the operator through the import command. [Salon look]
 - Per-salon look settings fields for the pilot template (palette (one of
-  five keys), logo, cover, category and specialist photos, light or dark
-  background, heading font from a curated set, button shape (round | soft),
+  five keys), logo, cover, category and specialist photos, heading font
+  from a curated set, button shape (round | soft),
   shown sections, home page headline (at most 60 characters), headline
   placement (A | B), empty works and reviews blocks (hidden | caption),
   specialist wording (feminine | general)). [Salon look]
@@ -297,6 +301,16 @@ When an item is done, delete its line here and update its topic section.
   can be shown and "Залишити відгук" hidden. [Reviews]
 - HTML email templates (multipart, card, button, heading font) instead of
   plain text. [Notifications]
+- Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
+  and "Записатися знову" buttons, the cabinet line removed, and the
+  specialist label per the salon's specialist wording (decided 28.11.2026).
+  Moved here from Stage 18 (03.12.2026): the buttons need the HTML emails,
+  and the specialist wording field arrives in Stage 19. [Notifications]
+- Theme toggle (decided 03.12.2026: Stage 18 builds only the mechanism):
+  its look and place are designed and built here. [Frontend: Design system]
+- The exception list of the "no hardcoded colours or arbitrary sizes in
+  components" test is empty at the end of the stage (decided 03.12.2026).
+  [Frontend: Design system]
 - Cabinet pay route for account bookings: opens the bank payment directly,
   login first if needed, the same error screens as "Мої записи"; the
   `BOOKING_CREATED` and `PAYMENT_FAILED` account links point to it (decided
@@ -381,8 +395,8 @@ When an item is done, delete its line here and update its topic section.
 - Privacy policy page: one policy per salon from a template filled with the
   salon's data; the salon is the controller, SalonHub the processor
   (decided 15.11.2026). It must mention the `safety_identifier` sent to OpenAI,
-  and it lists every cookie (including `site_language` and the marker
-  `site_language_pending`, decided 03.12.2026).
+  and it lists every cookie (including `site_language`, the marker
+  `site_language_pending` and `site_theme`, decided 03.12.2026).
   The chat's ⓘ popover links to `/privacy` (404 until then).
   The assistant is not enabled for real customers without it. [Assistant]
 - Whether legal texts (privacy policy) need a professional translator.
@@ -1003,9 +1017,9 @@ Decided 13.11.2026.
   one of five fixed palettes, each with a light and a dark variant (Бордо і
   крем (default), Мокко і пудра, Шоколад і ваніль, Олива і льон, Вино і
   слонова кістка; the salon does not pick a free colour; decided
-  15.11.2026), logo, photos
-  (cover, categories, specialists), light or dark background, heading font
-  from a small curated set, button shape (fully round (default) or softly
+  15.11.2026; light or dark is the visitor's choice, not a salon setting,
+  decided 03.12.2026, see "Frontend: Design system"), logo, photos
+  (cover, categories, specialists), heading font from a small curated set, button shape (fully round (default) or softly
   rounded; decided 23.11.2026, square dropped), which site sections are
   shown (reviews, gallery, team), the home page headline placement (A, the
   first line in the glass card on the cover, default; or B, large heading
@@ -1047,8 +1061,8 @@ Decided 13.11.2026.
   the large view is hidden when the service is disabled. Gallery photos go through
   the same upload pipeline as all photos; for the pilot the operator adds
   them through the import command.
-- **The design system is built on variables** (colour, font, light/dark,
-  button shape), so the per-salon settings plug into every page and further
+- **The design system is built on variables** (colour, font, button shape,
+  and the visitor's light/dark), so the per-salon settings plug into every page and further
   templates can be added later without reworking the pages.
 - **After the pilot:** templates 2 and 3, the order of blocks on the home
   page, a look editor in the owner's dashboard, and the paid
@@ -2432,7 +2446,8 @@ generated OpenAPI client). Pins: see "Dependency pins".
   that hangs does not hang every page view (decided 02.12.2026). It runs
   before the page language is known, so its `lang` is the address prefix,
   otherwise the browser language if it is a platform language, otherwise
-  `uk` (decided 02.12.2026); the two fields it reads ignore `lang`.
+  `uk` (decided 02.12.2026); the fields it reads (these two, and the look
+  settings, see "Design system") ignore `lang`.
 - **The browser language** (decided 02.12.2026) is the first entry of the
   `Accept-Language` header, in preference order, whose base language (`ru`
   for `ru-RU`) is enabled; `*` and `q=0` entries never count. Only an exact
@@ -2486,6 +2501,68 @@ generated OpenAPI client). Pins: see "Dependency pins".
   Compose service name), never a `NEXT_PUBLIC_*` value, and send no cookies.
 - **Open for production:** whether the API shares each tenant's hostname
   (see register).
+
+### Design system
+
+Decided 03.12.2026 (Stage 18 scope). Colour values, fonts and the other
+presentation constants are in `docs/design/foundations.md`.
+
+- **Stage 18 builds the foundation only:** tokens as CSS variables in
+  `globals.css`, the theme mechanism and the fonts. Existing pages keep
+  their current Tailwind classes until their Stage 20 redesign. Desktop
+  starts at 1024 px (Tailwind `lg`), the breakpoint the assistant panel
+  already uses.
+- **Light or dark is the visitor's choice; the salon picks only the
+  palette** (one of five). By default the device setting
+  (`prefers-color-scheme`), handled in CSS so the page never flashes the
+  other theme. A visitor toggle with two states (light / dark) overrides the
+  device setting; the choice is stored in the `site_theme` cookie so the
+  server can render it. Stage 18 builds the mechanism: the cookie read,
+  `data-theme` on `<html>`, and a small client function that switches
+  without a reload; the toggle's look and place are Stage 20's (see
+  register). The privacy policy lists the cookie (see register). Tailwind's
+  `dark:` variant follows the same rule: dark when `data-theme="dark"`, or
+  when the device is dark and the visitor has not chosen light.
+- **The salon's look reaches `<html>` as data attributes set on the
+  server:** palette, button shape and heading font. `proxy.ts` passes them
+  in request headers, taken from the same salon request that already
+  fetches the languages (no extra request, see "Site language"). Values are
+  accepted only from allowlists (the 5 palettes, `round` | `soft`, the 8
+  heading fonts); anything else falls back to the default (Бордо і крем,
+  `round`, Yeseva One). Client-sent copies of these headers are deleted, the
+  same rule as `x-site-language`. Until Stage 19 adds the model fields the
+  defaults are used; the frontend already reads the fields when the API
+  returns them.
+- **Fonts** through `next/font`, self-hosted: the 8 heading fonts, Golos
+  Text and Noto Sans Georgian. Golos Text becomes the body font and the
+  unused Geist fonts are removed. Only the font a page uses is downloaded.
+  Subsets: latin + cyrillic for the 8 heading fonts and Golos, georgian +
+  latin for Noto. On `/ka/` pages all text uses Noto Sans Georgian (the
+  Georgian rule in `docs/design/foundations.md`); on other pages Noto is a
+  unicode-range fallback after the page's own fonts, downloaded only for
+  stray Georgian text. Open checks for the
+  implementation plan: whether only the salon's heading font can be
+  preloaded, and whether the Noto file contains Mtavruli so
+  `text-transform: uppercase` works (if not, the Georgian heading rule is
+  revisited).
+- **Token names:** colours by role (bg, card, raised, ink, muted, line,
+  accent, accent text, button text, error, success, glass, shadow); radii and text
+  sizes as role-named tokens that Tailwind turns into classes (for example
+  `rounded-card`); spacing uses Tailwind's default 4 px steps, limited to
+  4/8/12/16/24/32/48. The exact names are proposed in the implementation
+  plan and then written into `docs/design/foundations.md`.
+- **Verification:** a development-only token showcase page (404 in
+  production, with a test) showing all 5 palettes in light and dark,
+  buttons in both shapes, fields with errors, the retry link, cards, the
+  glass capsule, the type scale, the 8 heading fonts and a Georgian sample.
+  Tests: the allowlists and the header stripping; the theme cookie
+  handling; every palette and theme defines every role token; the contrast
+  of every text-on-surface pair (ink, muted, accent text, error and success
+  on bg and card; button text on the accent fill) is at least 4.5 in all 10
+  variants; no
+  hardcoded colours or arbitrary sizes in components, with today's files in
+  an exception list that may only shrink and must be empty at the end of
+  Stage 20 (see register).
 
 ### API client
 
