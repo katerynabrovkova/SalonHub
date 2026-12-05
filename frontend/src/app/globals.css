@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Palette colours, generated from shared/palettes.json (see the file). */
+@import "./palettes.generated.css";
 
 :root {
   --background: #ffffff;
