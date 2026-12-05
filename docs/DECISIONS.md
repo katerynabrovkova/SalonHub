@@ -475,6 +475,8 @@ When an item is done, delete its line here and update its topic section.
   language prefix must redirect to the prefixed page and keep the token
   (checked only in Chrome, 02.12.2026). [Frontend: site language, Guest
   token]
+- If a shared cache (CDN) is ever put in front of HTML pages, it must not
+  share a page across different `site_theme` cookie values (decided 06.12.2026). [Frontend: Design system]
 
 ### Stage 25 (pilot launch)
 
@@ -2512,8 +2514,8 @@ presentation constants are in `docs/design/foundations.md`.
 - **Stage 18 builds the foundation only:** tokens as CSS variables (the
   colours generated, see below; type scale, radii and button shape in
   `globals.css`), the theme mechanism and the fonts. Existing pages keep
-  their current Tailwind classes until their Stage 20 redesign, and the
-  page background and text colour of `body` stay as today until then.
+  their current Tailwind classes until their Stage 20 redesign, and `body`
+  keeps today's background and text colours until then, gaining only the visitor's theme choice (the rule below).
   Desktop starts at 1024 px (Tailwind `lg`), the breakpoint the assistant
   panel already uses.
 - **Palette values have one source:** `shared/palettes.json`, next to the
@@ -2528,14 +2530,13 @@ presentation constants are in `docs/design/foundations.md`.
   palette** (one of five). By default the device setting
   (`prefers-color-scheme`), handled in CSS so the page never flashes the
   other theme. A visitor toggle with two states (light / dark) overrides the
-  device setting; the choice is stored in the `site_theme` cookie so the
-  server can render it. Stage 18 builds the mechanism: the cookie read,
+  device setting until the cookie expires (one year) or is cleared; there is no "follow the device" state. The choice is stored in the `site_theme` cookie so the
+  server can render it. Stage 18 builds the mechanism: the cookie read by the root layout with `cookies()` through a server helper (the proxy does not touch the theme),
   `data-theme` on `<html>`, and a small client function that switches
   without a reload; the toggle's look and place are Stage 20's (see
   register). The privacy policy lists the cookie (see register). Tailwind's
-  `dark:` variant follows the same rule: dark when `data-theme="dark"`, or
-  when the device is dark and the visitor has not chosen light. Each theme
-  also sets the CSS `color-scheme`, so browser controls follow it.
+  `dark:` variant, `body`'s `--background`/`--foreground` block and the CSS `color-scheme` (so browser controls follow the theme) use the same selectors as the colour tokens: dark when `data-theme="dark"`, or
+  when the device is dark and `data-theme` is not `light`. `color-scheme` is hand-written in `globals.css`, not generated.
 - **`site_theme`:** value `light` or `dark`, the same attributes as
   `site_language` (`Max-Age` one year, `Path=/`, host-only, `SameSite=Lax`,
   `Secure` on https, not httpOnly). Any other value counts as no choice.
