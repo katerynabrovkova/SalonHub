@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import "../globals.css";
 
 import { isSupportedLanguage } from "@/lib/i18n/languages";
+import { getServerTheme } from "@/lib/theme/serverTheme";
 
 import AssistantWidgetLoader from "../AssistantWidgetLoader";
 import { AuthProvider } from "../AuthContext";
@@ -34,16 +35,22 @@ export const metadata: Metadata = {
  * NextIntlClientProvider is not a Suspense boundary, so the guest-token
  * scripts still reach the browser before hydration (see "Booking > Guest
  * token").
+ *
+ * `data-theme` is the visitor's light / dark choice from the `site_theme`
+ * cookie, rendered only for a valid value (docs/DECISIONS.md § Frontend ›
+ * "Design system"); without it the device setting applies, in CSS.
  */
 export default async function RootLayout({ children, params }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
   if (!isSupportedLanguage(locale)) {
     notFound();
   }
+  const theme = await getServerTheme();
 
   return (
     <html
       lang={locale}
+      data-theme={theme ?? undefined}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">

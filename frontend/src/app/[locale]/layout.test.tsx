@@ -1,7 +1,7 @@
 import { useLocale } from "next-intl";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SUPPORTED_LANGUAGES } from "@/lib/i18n/languages";
 
@@ -17,6 +17,22 @@ vi.mock("next/font/google", () => ({
   Geist: () => ({ variable: "font-sans" }),
   Geist_Mono: () => ({ variable: "font-mono" }),
 }));
+
+// The request's `site_theme` cookie (docs/DECISIONS.md § Frontend › "Design
+// system"); none unless a test sets it.
+const request = vi.hoisted(() => ({ themeCookie: undefined as string | undefined }));
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => ({
+    get: (name: string) =>
+      name === "site_theme" && request.themeCookie !== undefined
+        ? { name, value: request.themeCookie }
+        : undefined,
+  })),
+}));
+
+beforeEach(() => {
+  request.themeCookie = undefined;
+});
 
 vi.mock("../AssistantWidgetLoader", () => ({ default: () => null }));
 vi.mock("../NavigationProgress", () => ({ default: () => null }));
@@ -54,5 +70,33 @@ describe("RootLayout", () => {
 
   it("test_pages_get_the_intl_provider_in_the_address_language", async () => {
     expect(await renderLayout("ka", <ShowLocale />)).toContain("locale=ka");
+  });
+
+  // The visitor's theme choice reaches <html> from the server, so the first
+  // paint already has it; without a valid choice there is no attribute and
+  // the device setting applies (in CSS).
+  it.each(["light", "dark"])("test_html_data_theme_is_the_site_theme_cookie_(%s)", async (theme) => {
+    request.themeCookie = theme;
+
+    expect(await renderLayout("uk")).toMatch(new RegExp(`^<html[^>]*\\sdata-theme="${theme}"`));
+  });
+
+  it("test_no_site_theme_cookie_renders_no_data_theme", async () => {
+    expect(await renderLayout("uk")).not.toMatch(/^<html[^>]*\sdata-theme=/);
+  });
+
+  it.each(["auto", "Dark"])("test_an_invalid_site_theme_renders_no_data_theme_(%s)", async (value) => {
+    request.themeCookie = value;
+
+    expect(await renderLayout("uk")).not.toMatch(/^<html[^>]*\sdata-theme=/);
+  });
+
+  it("test_an_injected_site_theme_renders_no_data_theme_and_never_reaches_the_markup", async () => {
+    const value = '"><script>';
+    request.themeCookie = value;
+
+    const markup = await renderLayout("uk");
+    expect(markup).not.toMatch(/^<html[^>]*\sdata-theme=/);
+    expect(markup).not.toContain(value);
   });
 });

@@ -2,9 +2,28 @@
 /* Palette colours, generated from shared/palettes.json (see the file). */
 @import "./palettes.generated.css";
 
+/* The theme rule (docs/DECISIONS.md § Frontend › "Design system"), the same
+   selectors as the colour tokens: dark when the visitor chose dark
+   (data-theme="dark"), or when the device is dark and the visitor did not
+   choose light. Tailwind's dark: variant, body's colours (today's values
+   until the Stage 20 redesign) and color-scheme (browser controls) follow
+   it. */
+@custom-variant dark {
+  &:where(:root[data-theme="dark"], :root[data-theme="dark"] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -15,10 +34,17 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --background: #0a0a0a;
     --foreground: #ededed;
+    color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  color-scheme: dark;
 }
 
 /* Tailwind v4's preflight dropped the pointer cursor on buttons; restore it
