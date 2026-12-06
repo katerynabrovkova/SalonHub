@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getSalonLanguages, SALON_LANGUAGES_TIMEOUT_MS } from "./getSalonLanguages";
+import { getSalonSite, SALON_LANGUAGES_TIMEOUT_MS } from "./getSalonSite";
 
 // docs/DECISIONS.md § Frontend › "Site language": the proxy fetches the
 // salon's languages per page view with no cache; a failure must never throw,
@@ -32,13 +32,13 @@ afterEach(() => {
   warn.mockRestore();
 });
 
-describe("getSalonLanguages", () => {
+describe("getSalonSite", () => {
   it("test_returns_the_main_and_enabled_languages", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ name: "Bella", main_language: "ka", enabled_languages: ["ka", "en"] }),
     );
 
-    const result = await getSalonLanguages("bella-demo", "en");
+    const result = await getSalonSite("bella-demo", "en");
 
     expect(result?.languages).toEqual({ main: "ka", enabled: ["ka", "en"] });
     expect(warn).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ describe("getSalonLanguages", () => {
       }),
     );
 
-    const result = await getSalonLanguages("bella-demo", "uk");
+    const result = await getSalonSite("bella-demo", "uk");
 
     expect(result?.look).toEqual({
       palette: "olive-linen",
@@ -70,7 +70,7 @@ describe("getSalonLanguages", () => {
       jsonResponse({ main_language: "uk", enabled_languages: ["uk"] }),
     );
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toEqual({
+    await expect(getSalonSite("bella-demo", "uk")).resolves.toEqual({
       languages: { main: "uk", enabled: ["uk"] },
       look: {},
     });
@@ -81,7 +81,7 @@ describe("getSalonLanguages", () => {
       jsonResponse({ main_language: "de", enabled_languages: ["de"], palette: "wine-ivory" }),
     );
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toEqual({
+    await expect(getSalonSite("bella-demo", "uk")).resolves.toEqual({
       languages: null,
       look: { palette: "wine-ivory" },
     });
@@ -95,7 +95,7 @@ describe("getSalonLanguages", () => {
       jsonResponse({ main_language: "uk", enabled_languages: ["uk"] }),
     );
 
-    await getSalonLanguages("bella-demo", "ru");
+    await getSalonSite("bella-demo", "ru");
 
     const [url, init] = vi.mocked(fetch).mock.calls[0];
     expect(url).toBe(`${API_BASE}/api/v1/salons/bella-demo/?lang=ru`);
@@ -108,7 +108,7 @@ describe("getSalonLanguages", () => {
       jsonResponse({ main_language: "uk", enabled_languages: ["uk"] }),
     );
 
-    await getSalonLanguages("bella-demo", "uk");
+    await getSalonSite("bella-demo", "uk");
 
     expect(timeout).toHaveBeenCalledWith(SALON_LANGUAGES_TIMEOUT_MS);
     const [, init] = vi.mocked(fetch).mock.calls[0];
@@ -127,7 +127,7 @@ describe("getSalonLanguages", () => {
   ])("test_a_non_2xx_answer_gives_null_($name)", async ({ status, reason }) => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({}, status));
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toBeNull();
+    await expect(getSalonSite("bella-demo", "uk")).resolves.toBeNull();
     expect(warn).toHaveBeenCalledWith(`Salon languages unavailable: slug=bella-demo reason=${reason}`);
   });
 
@@ -141,7 +141,7 @@ describe("getSalonLanguages", () => {
   ])("test_a_failed_request_gives_null_and_never_throws_($name)", async ({ error, reason }) => {
     vi.mocked(fetch).mockRejectedValueOnce(error);
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toBeNull();
+    await expect(getSalonSite("bella-demo", "uk")).resolves.toBeNull();
     expect(warn).toHaveBeenCalledWith(`Salon languages unavailable: slug=bella-demo reason=${reason}`);
   });
 
@@ -154,7 +154,7 @@ describe("getSalonLanguages", () => {
       },
     } as unknown as Response);
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toBeNull();
+    await expect(getSalonSite("bella-demo", "uk")).resolves.toBeNull();
     expect(warn).toHaveBeenCalledWith(
       "Salon languages unavailable: slug=bella-demo reason=invalid body (SyntaxError)",
     );
@@ -163,7 +163,7 @@ describe("getSalonLanguages", () => {
   it("test_a_body_that_is_not_an_object_gives_null", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(null));
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toBeNull();
+    await expect(getSalonSite("bella-demo", "uk")).resolves.toBeNull();
     expect(warn).toHaveBeenCalledWith(
       "Salon languages unavailable: slug=bella-demo reason=invalid languages",
     );
@@ -179,7 +179,7 @@ describe("getSalonLanguages", () => {
   ])("test_invalid_languages_give_no_languages_($name)", async ({ body }) => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body));
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toEqual({
+    await expect(getSalonSite("bella-demo", "uk")).resolves.toEqual({
       languages: null,
       look: {},
     });
@@ -193,7 +193,7 @@ describe("getSalonLanguages", () => {
       new TypeError("fetch failed: http://backend:8000/api/v1/salons/bella-demo/?lang=uk"),
     );
 
-    await getSalonLanguages("bella-demo", "uk");
+    await getSalonSite("bella-demo", "uk");
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]).toHaveLength(1);

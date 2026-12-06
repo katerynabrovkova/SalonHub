@@ -1,12 +1,12 @@
 import { NextRequest, type NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/tenants/getSalonLanguages", () => ({
-  getSalonLanguages: vi.fn(),
+vi.mock("@/lib/tenants/getSalonSite", () => ({
+  getSalonSite: vi.fn(),
 }));
 
 import type { SiteLanguages } from "@/lib/i18n/localeRoute";
-import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
+import { getSalonSite } from "@/lib/tenants/getSalonSite";
 
 import { config, proxy, SALON_SLUG_HEADER, SITE_LANGUAGE_HEADER } from "./proxy";
 
@@ -66,8 +66,8 @@ function site(languages: SiteLanguages | null, look: Record<string, unknown> = {
 }
 
 beforeEach(() => {
-  vi.mocked(getSalonLanguages).mockReset();
-  vi.mocked(getSalonLanguages).mockResolvedValue(site({ main: "uk", enabled: ["uk"] }));
+  vi.mocked(getSalonSite).mockReset();
+  vi.mocked(getSalonSite).mockResolvedValue(site({ main: "uk", enabled: ["uk"] }));
 });
 
 describe("proxy: salon header", () => {
@@ -152,7 +152,7 @@ describe("proxy: redirects", () => {
   });
 
   it("test_no_prefix_goes_to_the_browser_language_the_salon_enabled", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(site({ main: "ka", enabled: ["ka", "en"] }));
+    vi.mocked(getSalonSite).mockResolvedValue(site({ main: "ka", enabled: ["ka", "en"] }));
     const req = request(SALON_HOST, "/services", { "accept-language": "ru-RU,ru;q=0.9,en;q=0.8" });
 
     expect(redirectTarget(req, await proxy(req))).toBe("/en/services");
@@ -161,7 +161,7 @@ describe("proxy: redirects", () => {
 
 describe("proxy: the remembered choice", () => {
   beforeEach(() => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(site({ main: "ka", enabled: ["ka", "en"] }));
+    vi.mocked(getSalonSite).mockResolvedValue(site({ main: "ka", enabled: ["ka", "en"] }));
   });
 
   it("test_no_prefix_goes_to_the_remembered_language_the_salon_enabled", async () => {
@@ -223,7 +223,7 @@ describe("proxy: where the languages come from", () => {
 
     await proxy(request(SALON_HOST, path, headers));
 
-    expect(getSalonLanguages).toHaveBeenCalledWith("bella-demo", lang);
+    expect(getSalonSite).toHaveBeenCalledWith("bella-demo", lang);
   });
 
   it("test_the_apex_never_fetches_and_falls_back_to_english", async () => {
@@ -231,7 +231,7 @@ describe("proxy: where the languages come from", () => {
 
     const response = await proxy(req);
 
-    expect(getSalonLanguages).not.toHaveBeenCalled();
+    expect(getSalonSite).not.toHaveBeenCalled();
     expect(redirectTarget(req, response)).toBe("/en");
   });
 
@@ -242,7 +242,7 @@ describe("proxy: where the languages come from", () => {
   });
 
   it("test_when_the_languages_are_unavailable_a_platform_prefix_is_served", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(null);
+    vi.mocked(getSalonSite).mockResolvedValue(null);
     const req = request(SALON_HOST, "/ru/services");
 
     const response = await proxy(req);
@@ -258,7 +258,7 @@ describe("proxy: where the languages come from", () => {
   ])(
     "test_when_the_languages_are_unavailable_no_prefix_goes_to_the_browser_language_or_uk_($name)",
     async ({ accept, target }) => {
-      vi.mocked(getSalonLanguages).mockResolvedValue(null);
+      vi.mocked(getSalonSite).mockResolvedValue(null);
       const req = request(SALON_HOST, "/services", { "accept-language": accept });
 
       expect(redirectTarget(req, await proxy(req))).toBe(target);
@@ -283,7 +283,7 @@ const SALON_LOOK = { palette: "olive-linen", buttonShape: "round", headingFont: 
 
 describe("proxy: the salon look", () => {
   it("test_a_salon_page_gets_the_salon_look", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(
+    vi.mocked(getSalonSite).mockResolvedValue(
       site({ main: "uk", enabled: ["uk"] }, SALON_LOOK),
     );
     const req = request(SALON_HOST, "/uk/services");
@@ -320,7 +320,7 @@ describe("proxy: the salon look", () => {
   );
 
   it("test_the_salon_look_replaces_client_sent_copies", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(
+    vi.mocked(getSalonSite).mockResolvedValue(
       site({ main: "uk", enabled: ["uk"] }, SALON_LOOK),
     );
     const req = request(SALON_HOST, "/uk/services", CLIENT_LOOK);
@@ -333,7 +333,7 @@ describe("proxy: the salon look", () => {
   });
 
   it("test_a_look_value_off_the_allowlist_is_not_forwarded", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(
+    vi.mocked(getSalonSite).mockResolvedValue(
       site(
         { main: "uk", enabled: ["uk"] },
         { palette: "red", buttonShape: "soft", headingFont: "Lora" },
@@ -349,7 +349,7 @@ describe("proxy: the salon look", () => {
   });
 
   it("test_when_the_salon_is_unavailable_no_look_header_is_forwarded", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(null);
+    vi.mocked(getSalonSite).mockResolvedValue(null);
     const req = request(SALON_HOST, "/uk/services", CLIENT_LOOK);
 
     const response = await proxy(req);
@@ -365,7 +365,7 @@ describe("proxy: the salon look", () => {
   // forwarded, and the languages fall back as when the salon is unavailable
   // (docs/DECISIONS.md § Frontend › "Site language").
   it("test_invalid_languages_keep_the_salon_look", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(site(null, SALON_LOOK));
+    vi.mocked(getSalonSite).mockResolvedValue(site(null, SALON_LOOK));
     const req = request(SALON_HOST, "/ru/services");
 
     const response = await proxy(req);
@@ -379,7 +379,7 @@ describe("proxy: the salon look", () => {
   });
 
   it("test_invalid_languages_fall_back_to_the_browser_language_or_uk", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(site(null, SALON_LOOK));
+    vi.mocked(getSalonSite).mockResolvedValue(site(null, SALON_LOOK));
     const req = request(SALON_HOST, "/services", { "accept-language": "de" });
 
     expect(redirectTarget(req, await proxy(req))).toBe("/uk/services");
@@ -388,14 +388,14 @@ describe("proxy: the salon look", () => {
   // Guard: the look needs no request of its own (docs/DECISIONS.md § Frontend
   // › "Site language": one backend request per page view).
   it("test_the_look_needs_no_request_of_its_own", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue(
+    vi.mocked(getSalonSite).mockResolvedValue(
       site({ main: "uk", enabled: ["uk"] }, SALON_LOOK),
     );
     vi.stubGlobal("fetch", vi.fn());
     try {
       await proxy(request(SALON_HOST, "/uk/services"));
 
-      expect(getSalonLanguages).toHaveBeenCalledTimes(1);
+      expect(getSalonSite).toHaveBeenCalledTimes(1);
       expect(fetch).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

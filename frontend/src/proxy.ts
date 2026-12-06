@@ -10,7 +10,7 @@ import {
 import { REMEMBERED_LANGUAGE_COOKIE } from "@/lib/i18n/rememberedLanguage";
 import { SITE_LANGUAGE_HEADER } from "@/lib/i18n/siteLanguageHeader";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
-import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
+import { getSalonSite } from "@/lib/tenants/getSalonSite";
 import { parseSalonLook, SALON_LOOK_HEADERS } from "@/lib/theme/salonLook";
 
 // The proxy runs server-side (Node.js runtime), so a plain server env var would
@@ -61,7 +61,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // One salon request per page view gives the languages and the look. The
   // apex has no salon and fetches nothing.
   const site =
-    slug === null ? null : await getSalonLanguages(slug, requestLanguage(pathname, acceptLanguage));
+    slug === null ? null : await getSalonSite(slug, requestLanguage(pathname, acceptLanguage));
   const languages =
     slug === null ? APEX_LANGUAGES : (site?.languages ?? LANGUAGES_WHEN_UNAVAILABLE);
   // The remembered manual choice: read only, never written here (the switch
