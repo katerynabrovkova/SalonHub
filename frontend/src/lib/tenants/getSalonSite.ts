@@ -34,7 +34,7 @@ const LOOK_FIELDS: Record<keyof SalonLookInput, string> = {
 export const SALON_LANGUAGES_TIMEOUT_MS = 2000;
 
 /** `lang` is required by the request rule (every backend request carries a
- * language); the two fields read here ignore it. */
+ * language); the fields read here (the languages and the look) ignore it. */
 export async function getSalonSite(
   slug: string,
   lang: Language,
