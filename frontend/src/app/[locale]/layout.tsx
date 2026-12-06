@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import "../globals.css";
 
 import { isSupportedLanguage } from "@/lib/i18n/languages";
+import { getServerSalonLook } from "@/lib/theme/serverSalonLook";
 import { getServerTheme } from "@/lib/theme/serverTheme";
 
 import AssistantWidgetLoader from "../AssistantWidgetLoader";
@@ -39,6 +40,9 @@ export const metadata: Metadata = {
  * `data-theme` is the visitor's light / dark choice from the `site_theme`
  * cookie, rendered only for a valid value (docs/DECISIONS.md § Frontend ›
  * "Design system"); without it the device setting applies, in CSS.
+ * `data-palette`, `data-button-shape` and `data-heading-font` are the salon's
+ * look from the proxy's headers, checked against the allowlists again; all
+ * three are always rendered, a missing or unknown value as its default.
  */
 export default async function RootLayout({ children, params }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
@@ -46,11 +50,15 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     notFound();
   }
   const theme = await getServerTheme();
+  const look = await getServerSalonLook();
 
   return (
     <html
       lang={locale}
       data-theme={theme ?? undefined}
+      data-palette={look.palette}
+      data-button-shape={look.buttonShape}
+      data-heading-font={look.headingFont}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">

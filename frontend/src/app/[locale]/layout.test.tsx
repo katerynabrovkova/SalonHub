@@ -18,9 +18,13 @@ vi.mock("next/font/google", () => ({
   Geist_Mono: () => ({ variable: "font-mono" }),
 }));
 
-// The request's `site_theme` cookie (docs/DECISIONS.md § Frontend › "Design
-// system"); none unless a test sets it.
-const request = vi.hoisted(() => ({ themeCookie: undefined as string | undefined }));
+// The request's `site_theme` cookie and the proxy's salon look headers
+// (docs/DECISIONS.md § Frontend › "Design system"); none unless a test sets
+// them.
+const request = vi.hoisted(() => ({
+  themeCookie: undefined as string | undefined,
+  headers: {} as Record<string, string>,
+}));
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
     get: (name: string) =>
@@ -28,10 +32,12 @@ vi.mock("next/headers", () => ({
         ? { name, value: request.themeCookie }
         : undefined,
   })),
+  headers: vi.fn(async () => new Headers(request.headers)),
 }));
 
 beforeEach(() => {
   request.themeCookie = undefined;
+  request.headers = {};
 });
 
 vi.mock("../AssistantWidgetLoader", () => ({ default: () => null }));
@@ -97,6 +103,98 @@ describe("RootLayout", () => {
 
     const markup = await renderLayout("uk");
     expect(markup).not.toMatch(/^<html[^>]*\sdata-theme=/);
+    expect(markup).not.toContain(value);
+  });
+
+  // The salon's look reaches <html> from the proxy's request headers. The
+  // layout checks them against the allowlists again and always renders all
+  // three attributes; a missing or unknown value renders that field's default
+  // (bordo-cream, round, yeseva-one).
+  it("test_html_gets_the_salon_look_from_the_proxy_headers", async () => {
+    request.headers = {
+      "x-salon-palette": "olive-linen",
+      "x-salon-button-shape": "soft",
+      "x-salon-heading-font": "lora",
+    };
+
+    const markup = await renderLayout("uk");
+
+    expect(markup).toMatch(/^<html[^>]*\sdata-palette="olive-linen"/);
+    expect(markup).toMatch(/^<html[^>]*\sdata-button-shape="soft"/);
+    expect(markup).toMatch(/^<html[^>]*\sdata-heading-font="lora"/);
+  });
+
+  it("test_without_look_headers_html_gets_the_default_look", async () => {
+    const markup = await renderLayout("uk");
+
+    expect(markup).toMatch(/^<html[^>]*\sdata-palette="bordo-cream"/);
+    expect(markup).toMatch(/^<html[^>]*\sdata-button-shape="round"/);
+    expect(markup).toMatch(/^<html[^>]*\sdata-heading-font="yeseva-one"/);
+  });
+
+  it.each([
+    {
+      name: "palette",
+      header: "x-salon-palette",
+      bad: "red",
+      attribute: "data-palette",
+      fallback: "bordo-cream",
+    },
+    {
+      name: "button_shape",
+      header: "x-salon-button-shape",
+      bad: "square",
+      attribute: "data-button-shape",
+      fallback: "round",
+    },
+    {
+      name: "heading_font",
+      header: "x-salon-heading-font",
+      bad: "Lora",
+      attribute: "data-heading-font",
+      fallback: "yeseva-one",
+    },
+  ])(
+    "test_an_unknown_look_value_renders_that_default_($name)",
+    async ({ header, bad, attribute, fallback }) => {
+      request.headers = {
+        "x-salon-palette": "olive-linen",
+        "x-salon-button-shape": "soft",
+        "x-salon-heading-font": "lora",
+        [header]: bad,
+      };
+
+      const markup = await renderLayout("uk");
+
+      expect(markup).toMatch(new RegExp(`^<html[^>]*\\s${attribute}="${fallback}"`));
+      expect(markup).not.toMatch(new RegExp(`^<html[^>]*\\s${attribute}="${bad}"`));
+      // The other two keep the salon's values.
+      const others = {
+        "data-palette": "olive-linen",
+        "data-button-shape": "soft",
+        "data-heading-font": "lora",
+      };
+      for (const [other, value] of Object.entries(others)) {
+        if (other !== attribute) {
+          expect(markup).toMatch(new RegExp(`^<html[^>]*\\s${other}="${value}"`));
+        }
+      }
+    },
+  );
+
+  it("test_an_injected_look_value_renders_the_defaults_and_never_reaches_the_markup", async () => {
+    const value = '"><script>';
+    request.headers = {
+      "x-salon-palette": value,
+      "x-salon-button-shape": value,
+      "x-salon-heading-font": value,
+    };
+
+    const markup = await renderLayout("uk");
+
+    expect(markup).toMatch(/^<html[^>]*\sdata-palette="bordo-cream"/);
+    expect(markup).toMatch(/^<html[^>]*\sdata-button-shape="round"/);
+    expect(markup).toMatch(/^<html[^>]*\sdata-heading-font="yeseva-one"/);
     expect(markup).not.toContain(value);
   });
 });

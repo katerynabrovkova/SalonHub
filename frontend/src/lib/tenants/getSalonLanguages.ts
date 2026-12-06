@@ -1,17 +1,34 @@
 /**
  * The salon's main and enabled languages, for the proxy's language redirects
- * (docs/DECISIONS.md § Frontend › "Site language"). A plain backend request
- * per page view, never cached, read from the public salon-info endpoint,
- * where both fields are raw codes that do not depend on `?lang=`.
+ * (docs/DECISIONS.md § Frontend › "Site language"), and its look settings
+ * from the same response (§ "Design system"). A plain backend request per
+ * page view, never cached, read from the public salon-info endpoint, where
+ * these fields are raw values that do not depend on `?lang=`.
  *
  * Never throws: any failure (network error, timeout, non-2xx including an
- * unknown salon's 404, a body that is not valid JSON or not valid languages)
- * gives null and logs one warning with the slug and the reason only, so the
- * proxy can fall back and the page still loads.
+ * unknown salon's 404, a body that is not valid JSON or not an object) gives
+ * null and logs one warning with the slug and the reason only, so the proxy
+ * can fall back and the page still loads. The look is read independently of
+ * the languages: invalid languages give `languages: null` (with the same
+ * warning) and keep the look. The look values are passed unchecked; the
+ * proxy checks them against the allowlists.
  */
 import { buildInternalApiUrl } from "@/lib/api/internalApiUrl";
 import { isSupportedLanguage, type Language } from "@/lib/i18n/languages";
 import type { SiteLanguages } from "@/lib/i18n/localeRoute";
+import type { SalonLookInput } from "@/lib/theme/salonLook";
+
+export interface SalonSite {
+  languages: SiteLanguages | null;
+  look: SalonLookInput;
+}
+
+/** The salon-info field each look value is read from. */
+const LOOK_FIELDS: Record<keyof SalonLookInput, string> = {
+  palette: "palette",
+  buttonShape: "button_shape",
+  headingFont: "heading_font",
+};
 
 /** A backend that hangs must not hang every page view. */
 export const SALON_LANGUAGES_TIMEOUT_MS = 2000;
@@ -21,7 +38,7 @@ export const SALON_LANGUAGES_TIMEOUT_MS = 2000;
 export async function getSalonLanguages(
   slug: string,
   lang: Language,
-): Promise<SiteLanguages | null> {
+): Promise<SalonSite | null> {
   let response: Response;
   try {
     response = await fetch(buildInternalApiUrl(slug, "/", {}, lang), {
@@ -42,18 +59,32 @@ export async function getSalonLanguages(
     return unavailable(slug, `invalid body (${errorName(error)})`);
   }
 
-  const languages = parseLanguages(body);
-  if (languages === null) {
+  // A body that is not an object has neither languages nor a look (logged
+  // as invalid languages, the reason it has always had).
+  if (typeof body !== "object" || body === null) {
     return unavailable(slug, "invalid languages");
   }
-  return languages;
+  const fields = body as Record<string, unknown>;
+  const languages = parseLanguages(fields);
+  if (languages === null) {
+    // The look is still returned, so this only logs.
+    warnUnavailable(slug, "invalid languages");
+  }
+  return { languages, look: readLook(fields) };
 }
 
-function parseLanguages(body: unknown): SiteLanguages | null {
-  if (typeof body !== "object" || body === null) {
-    return null;
+function readLook(fields: Record<string, unknown>): SalonLookInput {
+  const look: SalonLookInput = {};
+  for (const [key, field] of Object.entries(LOOK_FIELDS) as [keyof SalonLookInput, string][]) {
+    if (fields[field] !== undefined) {
+      look[key] = fields[field];
+    }
   }
-  const { main_language: main, enabled_languages: enabled } = body as Record<string, unknown>;
+  return look;
+}
+
+function parseLanguages(fields: Record<string, unknown>): SiteLanguages | null {
+  const { main_language: main, enabled_languages: enabled } = fields;
   if (typeof main !== "string" || !isSupportedLanguage(main)) {
     return null;
   }
@@ -81,6 +112,10 @@ function errorName(error: unknown): string {
 }
 
 function unavailable(slug: string, reason: string): null {
-  console.warn(`Salon languages unavailable: slug=${slug} reason=${reason}`);
+  warnUnavailable(slug, reason);
   return null;
+}
+
+function warnUnavailable(slug: string, reason: string): void {
+  console.warn(`Salon languages unavailable: slug=${slug} reason=${reason}`);
 }

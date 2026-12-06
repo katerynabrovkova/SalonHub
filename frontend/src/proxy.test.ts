@@ -5,6 +5,7 @@ vi.mock("@/lib/tenants/getSalonLanguages", () => ({
   getSalonLanguages: vi.fn(),
 }));
 
+import type { SiteLanguages } from "@/lib/i18n/localeRoute";
 import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
 
 import { config, proxy, SALON_SLUG_HEADER, SITE_LANGUAGE_HEADER } from "./proxy";
@@ -58,9 +59,15 @@ function redirectTarget(req: NextRequest, response: NextResponse): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** The salon lookup's answer: its languages (null when invalid) and the look
+ * fields as the salon info returned them, which the proxy checks. */
+function site(languages: SiteLanguages | null, look: Record<string, unknown> = {}) {
+  return { languages, look };
+}
+
 beforeEach(() => {
   vi.mocked(getSalonLanguages).mockReset();
-  vi.mocked(getSalonLanguages).mockResolvedValue({ main: "uk", enabled: ["uk"] });
+  vi.mocked(getSalonLanguages).mockResolvedValue(site({ main: "uk", enabled: ["uk"] }));
 });
 
 describe("proxy: salon header", () => {
@@ -145,7 +152,7 @@ describe("proxy: redirects", () => {
   });
 
   it("test_no_prefix_goes_to_the_browser_language_the_salon_enabled", async () => {
-    vi.mocked(getSalonLanguages).mockResolvedValue({ main: "ka", enabled: ["ka", "en"] });
+    vi.mocked(getSalonLanguages).mockResolvedValue(site({ main: "ka", enabled: ["ka", "en"] }));
     const req = request(SALON_HOST, "/services", { "accept-language": "ru-RU,ru;q=0.9,en;q=0.8" });
 
     expect(redirectTarget(req, await proxy(req))).toBe("/en/services");
@@ -154,7 +161,7 @@ describe("proxy: redirects", () => {
 
 describe("proxy: the remembered choice", () => {
   beforeEach(() => {
-    vi.mocked(getSalonLanguages).mockResolvedValue({ main: "ka", enabled: ["ka", "en"] });
+    vi.mocked(getSalonLanguages).mockResolvedValue(site({ main: "ka", enabled: ["ka", "en"] }));
   });
 
   it("test_no_prefix_goes_to_the_remembered_language_the_salon_enabled", async () => {
@@ -257,6 +264,143 @@ describe("proxy: where the languages come from", () => {
       expect(redirectTarget(req, await proxy(req))).toBe(target);
     },
   );
+});
+
+// docs/DECISIONS.md § Frontend › "Design system": the salon's look travels in
+// three request headers, taken from the same salon request as the languages.
+// Only allowlisted values are forwarded; client-sent copies are always
+// deleted; a failed lookup and the apex forward none (the layout renders the
+// defaults). Header names are the recorded contract, written out here.
+const LOOK_HEADERS = [
+  { name: "palette", header: "x-salon-palette", clientValue: "wine-ivory" },
+  { name: "button_shape", header: "x-salon-button-shape", clientValue: "soft" },
+  { name: "heading_font", header: "x-salon-heading-font", clientValue: "lora" },
+];
+const CLIENT_LOOK = Object.fromEntries(
+  LOOK_HEADERS.map(({ header, clientValue }) => [header, clientValue]),
+);
+const SALON_LOOK = { palette: "olive-linen", buttonShape: "round", headingFont: "prata" };
+
+describe("proxy: the salon look", () => {
+  it("test_a_salon_page_gets_the_salon_look", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(
+      site({ main: "uk", enabled: ["uk"] }, SALON_LOOK),
+    );
+    const req = request(SALON_HOST, "/uk/services");
+
+    const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+    expect(forwarded.get("x-salon-palette")).toBe("olive-linen");
+    expect(forwarded.get("x-salon-button-shape")).toBe("round");
+    expect(forwarded.get("x-salon-heading-font")).toBe("prata");
+  });
+
+  it.each(LOOK_HEADERS)(
+    "test_a_client_sent_look_header_is_dropped_when_the_salon_has_no_look_($name)",
+    async ({ header, clientValue }) => {
+      const req = request(SALON_HOST, "/uk/services", { [header]: clientValue });
+
+      const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+      expect(forwarded.get(header)).toBeNull();
+      expect(forwarded.get(SITE_LANGUAGE_HEADER)).toBe("uk");
+    },
+  );
+
+  it.each(LOOK_HEADERS)(
+    "test_a_client_sent_look_header_is_dropped_on_the_apex_($name)",
+    async ({ header, clientValue }) => {
+      const req = request(APEX_HOST, "/en", { [header]: clientValue });
+
+      const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+      expect(forwarded.get(header)).toBeNull();
+      expect(forwarded.get(SITE_LANGUAGE_HEADER)).toBe("en");
+    },
+  );
+
+  it("test_the_salon_look_replaces_client_sent_copies", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(
+      site({ main: "uk", enabled: ["uk"] }, SALON_LOOK),
+    );
+    const req = request(SALON_HOST, "/uk/services", CLIENT_LOOK);
+
+    const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+    expect(forwarded.get("x-salon-palette")).toBe("olive-linen");
+    expect(forwarded.get("x-salon-button-shape")).toBe("round");
+    expect(forwarded.get("x-salon-heading-font")).toBe("prata");
+  });
+
+  it("test_a_look_value_off_the_allowlist_is_not_forwarded", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(
+      site(
+        { main: "uk", enabled: ["uk"] },
+        { palette: "red", buttonShape: "soft", headingFont: "Lora" },
+      ),
+    );
+    const req = request(SALON_HOST, "/uk/services");
+
+    const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+    expect(forwarded.get("x-salon-palette")).toBeNull();
+    expect(forwarded.get("x-salon-button-shape")).toBe("soft");
+    expect(forwarded.get("x-salon-heading-font")).toBeNull();
+  });
+
+  it("test_when_the_salon_is_unavailable_no_look_header_is_forwarded", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(null);
+    const req = request(SALON_HOST, "/uk/services", CLIENT_LOOK);
+
+    const response = await proxy(req);
+
+    expect(response.headers.get("location")).toBeNull();
+    const forwarded = forwardedRequestHeaders(req, response);
+    for (const { header } of LOOK_HEADERS) {
+      expect(forwarded.get(header)).toBeNull();
+    }
+  });
+
+  // The lookup answered but its languages are invalid: the look is still
+  // forwarded, and the languages fall back as when the salon is unavailable
+  // (docs/DECISIONS.md § Frontend › "Site language").
+  it("test_invalid_languages_keep_the_salon_look", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(site(null, SALON_LOOK));
+    const req = request(SALON_HOST, "/ru/services");
+
+    const response = await proxy(req);
+
+    expect(response.headers.get("location")).toBeNull();
+    const forwarded = forwardedRequestHeaders(req, response);
+    expect(forwarded.get(SITE_LANGUAGE_HEADER)).toBe("ru");
+    expect(forwarded.get("x-salon-palette")).toBe("olive-linen");
+    expect(forwarded.get("x-salon-button-shape")).toBe("round");
+    expect(forwarded.get("x-salon-heading-font")).toBe("prata");
+  });
+
+  it("test_invalid_languages_fall_back_to_the_browser_language_or_uk", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(site(null, SALON_LOOK));
+    const req = request(SALON_HOST, "/services", { "accept-language": "de" });
+
+    expect(redirectTarget(req, await proxy(req))).toBe("/uk/services");
+  });
+
+  // Guard: the look needs no request of its own (docs/DECISIONS.md § Frontend
+  // › "Site language": one backend request per page view).
+  it("test_the_look_needs_no_request_of_its_own", async () => {
+    vi.mocked(getSalonLanguages).mockResolvedValue(
+      site({ main: "uk", enabled: ["uk"] }, SALON_LOOK),
+    );
+    vi.stubGlobal("fetch", vi.fn());
+    try {
+      await proxy(request(SALON_HOST, "/uk/services"));
+
+      expect(getSalonLanguages).toHaveBeenCalledTimes(1);
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("proxy: matcher", () => {

@@ -6,12 +6,12 @@ import {
   decideLocaleRoute,
   LANGUAGES_WHEN_UNAVAILABLE,
   pickBrowserLanguage,
-  type SiteLanguages,
 } from "@/lib/i18n/localeRoute";
 import { REMEMBERED_LANGUAGE_COOKIE } from "@/lib/i18n/rememberedLanguage";
 import { SITE_LANGUAGE_HEADER } from "@/lib/i18n/siteLanguageHeader";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 import { getSalonLanguages } from "@/lib/tenants/getSalonLanguages";
+import { parseSalonLook, SALON_LOOK_HEADERS } from "@/lib/theme/salonLook";
 
 // The proxy runs server-side (Node.js runtime), so a plain server env var would
 // work here. We use the NEXT_PUBLIC_ name because the active salon slug is also
@@ -46,6 +46,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // the salon or the language (docs/DECISIONS.md § "Stage 17 sub-step order",
   // 17.3a).
   requestHeaders.delete(SITE_LANGUAGE_HEADER);
+  // The same for the salon's look (docs/DECISIONS.md § Frontend › "Design
+  // system"), on every host.
+  for (const header of Object.values(SALON_LOOK_HEADERS)) {
+    requestHeaders.delete(header);
+  }
   if (slug === null) {
     // Apex / www / unrecognized host — no salon.
     requestHeaders.delete(SALON_SLUG_HEADER);
@@ -53,7 +58,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     requestHeaders.set(SALON_SLUG_HEADER, slug);
   }
 
-  const languages = await languagesFor(slug, pathname, acceptLanguage);
+  // One salon request per page view gives the languages and the look. The
+  // apex has no salon and fetches nothing.
+  const site =
+    slug === null ? null : await getSalonLanguages(slug, requestLanguage(pathname, acceptLanguage));
+  const languages =
+    slug === null ? APEX_LANGUAGES : (site?.languages ?? LANGUAGES_WHEN_UNAVAILABLE);
   // The remembered manual choice: read only, never written here (the switch
   // in the browser writes it).
   const remembered = request.cookies.get(REMEMBERED_LANGUAGE_COOKIE)?.value ?? null;
@@ -71,21 +81,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   requestHeaders.set(SITE_LANGUAGE_HEADER, route.language);
-  return NextResponse.next({ request: { headers: requestHeaders } });
-}
-
-async function languagesFor(
-  slug: string | null,
-  pathname: string,
-  acceptLanguage: string | null,
-): Promise<SiteLanguages> {
-  if (slug === null) {
-    return APEX_LANGUAGES;
+  // Only allowlisted values; a missing one is left to the layout's default
+  // (as is the whole look on the apex and when the salon request failed).
+  const look = parseSalonLook(site?.look ?? {});
+  for (const [key, value] of Object.entries(look) as [keyof typeof look, string][]) {
+    requestHeaders.set(SALON_LOOK_HEADERS[key], value);
   }
-  return (
-    (await getSalonLanguages(slug, requestLanguage(pathname, acceptLanguage))) ??
-    LANGUAGES_WHEN_UNAVAILABLE
-  );
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 /** The `lang` of the languages request, which runs before the page language

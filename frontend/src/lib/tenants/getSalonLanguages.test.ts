@@ -5,6 +5,10 @@ import { getSalonLanguages, SALON_LANGUAGES_TIMEOUT_MS } from "./getSalonLanguag
 // docs/DECISIONS.md § Frontend › "Site language": the proxy fetches the
 // salon's languages per page view with no cache; a failure must never throw,
 // so the page still loads, and logs the slug and the reason only.
+// docs/DECISIONS.md § Frontend › "Design system": the same request gives the
+// salon's look (palette, button shape, heading font), parsed independently of
+// the languages; the proxy checks its values against the allowlists. A failed
+// request gives null, and the page gets the default look.
 
 const API_BASE = "http://backend:8000";
 
@@ -34,11 +38,56 @@ describe("getSalonLanguages", () => {
       jsonResponse({ name: "Bella", main_language: "ka", enabled_languages: ["ka", "en"] }),
     );
 
-    await expect(getSalonLanguages("bella-demo", "en")).resolves.toEqual({
-      main: "ka",
-      enabled: ["ka", "en"],
-    });
+    const result = await getSalonLanguages("bella-demo", "en");
+
+    expect(result?.languages).toEqual({ main: "ka", enabled: ["ka", "en"] });
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("test_returns_the_look_fields_from_the_same_response", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        main_language: "uk",
+        enabled_languages: ["uk"],
+        palette: "olive-linen",
+        button_shape: "soft",
+        heading_font: "lora",
+      }),
+    );
+
+    const result = await getSalonLanguages("bella-demo", "uk");
+
+    expect(result?.look).toEqual({
+      palette: "olive-linen",
+      buttonShape: "soft",
+      headingFont: "lora",
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("test_a_body_without_look_fields_gives_an_empty_look", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ main_language: "uk", enabled_languages: ["uk"] }),
+    );
+
+    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toEqual({
+      languages: { main: "uk", enabled: ["uk"] },
+      look: {},
+    });
+  });
+
+  it("test_invalid_languages_keep_a_valid_look", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ main_language: "de", enabled_languages: ["de"], palette: "wine-ivory" }),
+    );
+
+    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toEqual({
+      languages: null,
+      look: { palette: "wine-ivory" },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      "Salon languages unavailable: slug=bella-demo reason=invalid languages",
+    );
   });
 
   it("test_requests_the_salon_info_with_the_given_language_uncached", async () => {
@@ -111,18 +160,29 @@ describe("getSalonLanguages", () => {
     );
   });
 
+  it("test_a_body_that_is_not_an_object_gives_null", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(null));
+
+    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      "Salon languages unavailable: slug=bella-demo reason=invalid languages",
+    );
+  });
+
   it.each([
-    { name: "not_an_object", body: null },
     { name: "fields_missing", body: { name: "Bella" } },
     { name: "unsupported_main", body: { main_language: "de", enabled_languages: ["de"] } },
     { name: "empty_enabled", body: { main_language: "uk", enabled_languages: [] } },
     { name: "enabled_not_a_list", body: { main_language: "uk", enabled_languages: "uk" } },
     { name: "unsupported_enabled", body: { main_language: "uk", enabled_languages: ["uk", "de"] } },
     { name: "main_not_enabled", body: { main_language: "ka", enabled_languages: ["uk"] } },
-  ])("test_invalid_languages_give_null_($name)", async ({ body }) => {
+  ])("test_invalid_languages_give_no_languages_($name)", async ({ body }) => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body));
 
-    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toBeNull();
+    await expect(getSalonLanguages("bella-demo", "uk")).resolves.toEqual({
+      languages: null,
+      look: {},
+    });
     expect(warn).toHaveBeenCalledWith(
       "Salon languages unavailable: slug=bella-demo reason=invalid languages",
     );
