@@ -424,7 +424,13 @@ When an item is done, delete its line here and update its topic section.
 - On the apex (no salon) `AuthProvider` still calls `auth/me/` with an
   empty slug (`salons//auth/me/`, a 404 the browser blocks by CORS), since
   18.09.2026: the marketing site's layout mounts no salon-only provider
-  without a salon. [Frontend: routing and hosts]
+  without a salon. Nine more client files fall back to an empty slug with
+  `?? ""` and send a request only on a user action on the apex:
+  `client/page.tsx`, `VerificationBanner.tsx`, `EditProfileField.tsx`,
+  `ChangeEmailForm.tsx`, `ChangePasswordForm.tsx`, `ForgotPasswordForm.tsx`,
+  `login/page.tsx`, `register/page.tsx`, `switchLanguage.ts`. The apex
+  origin is deliberately not in the backend's CORS allowlist.
+  [Frontend: routing and hosts]
 - At the end of the stage, before the marketing site and the demo are shown
   to owners: Georgian platform texts reviewed by a native speaker.
   [Localization]
