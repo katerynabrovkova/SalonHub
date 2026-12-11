@@ -145,8 +145,10 @@ When an item is done, delete its line here and update its topic section.
   after the proxy dot-path fix (decided 06.12.2026), as its own step with a
   short plan first. That fix is built: the matcher skips only `/_next`,
   `/.well-known/` and top-level paths with a dot, and the two numeric `[id]`
-  routes accept only digits. This entry is deleted once the slug step is
-  built.
+  routes accept only digits. Right after the slug step, as a separate
+  refactor commit, the 10 client files' own platform domain constants move
+  onto the shared one (decided 11.12.2026). This entry is deleted once both
+  are built.
   [Frontend: Site language, Routing and hosts]
 
 ### Stage 19 (salon content backend)
@@ -458,6 +460,13 @@ When an item is done, delete its line here and update its topic section.
 - Production hosting layout: same hostname for API and each tenant frontend,
   or a separate API host; a shared API host makes salon A's cookie answer 401
   on salon B's public endpoints; CORS origins for production. [Hosting]
+- With the hosting layout (decided 11.12.2026): the reverse proxy passes the
+  original `Host` and accepts only the apex and `*.<platform domain>`;
+  `X-Forwarded-Host` stays untrusted unless the reverse proxy always
+  replaces it and Next is reachable only through it; decide whether the
+  `<label>.localhost` rule is limited to development or covered by that
+  host allowlist; the frontend and backend platform domain values must
+  match (a manual check today). [Frontend: Routing and hosts]
 - Streaming-capable production server (threaded workers, no proxy
   buffering); Redis persistence decision (snapshots could hold conversation
   text). [Assistant]
@@ -2434,7 +2443,7 @@ generated OpenAPI client). Pins: see "Dependency pins".
 - **The redirects are our own proxy's, not next-intl's middleware**
   (decided 02.12.2026, after the Stage 18 step 8 spike): `proxy.ts` decides
   every language redirect and passes the language to the app in its own
-  request header, next to `x-salon-slug`; next-intl is used for the request
+  request header; next-intl is used for the request
   config, the client provider and its navigation helpers only. Reason:
   next-intl's middleware treats a language the salon has not enabled as an
   ordinary path segment, so `/en/other` on a salon with only `uk` enabled
@@ -2443,8 +2452,8 @@ generated OpenAPI client). Pins: see "Dependency pins".
   decided it.
 - **How the proxy answers** (02.12.2026): a page it serves gets the
   accepted prefix in the `x-site-language` request header; any incoming
-  `x-site-language` is deleted, the same rule as `x-salon-slug` (see
-  "Routing and hosts"). A redirect is a 307 with `Cache-Control: no-store`
+  `x-site-language` is deleted, as is any client copy of `x-salon-slug`
+  (see "Routing and hosts"). A redirect is a 307 with `Cache-Control: no-store`
   and `Vary: Accept-Language, Cookie` (the answer depends on the browser, the
   remembered choice and the salon's settings) and a location of path and
   query only, so the browser
@@ -2506,9 +2515,20 @@ generated OpenAPI client). Pins: see "Dependency pins".
 - **Each salon is its own subdomain:** `<slug>.salonhub.com` in production,
   `<slug>.localhost:3000` in dev (no hosts-file edit needed). The apex domain
   serves a placeholder until the marketing site exists.
-- **The salon is resolved from the host only.** `proxy.ts` sets the
-  `x-salon-slug` request header for a resolved salon and **deletes any
-  incoming one** otherwise, so a client can never choose the salon.
+- **The salon is resolved from the host only** (decided 11.12.2026): the
+  proxy and server code read `Host` and resolve it with the same
+  `resolveSlugFromHost`, server code through one helper; never from
+  `x-salon-slug` or `X-Forwarded-Host`. The proxy does not set
+  `x-salon-slug` but **deletes any client copy** (the constant is private to
+  `proxy.ts`), so a client can never choose the salon.
+- **Host rules** (decided 11.12.2026): a trailing `:<port>` is stripped; the
+  slug is one DNS label before `.localhost` or `.<platform domain>`; hosts
+  are matched in lowercase only; `www` counts as the apex; IP addresses,
+  trailing-dot hosts and any other host give the apex.
+- **The platform domain has one source** (decided 11.12.2026):
+  `NEXT_PUBLIC_PLATFORM_DOMAIN` (default `salonhub.com`) through one shared
+  constant; the proxy has no server-only `PLATFORM_DOMAIN` fallback. It
+  must match the backend's `PLATFORM_DOMAIN` (see register).
 - **Browser credentialed calls (`apiRequest`)** build their base URL from
   `window.location.hostname` plus `NEXT_PUBLIC_API_PORT`, so the API is
   always same-site with the page and `SameSite=Lax` cookies flow. A fixed
