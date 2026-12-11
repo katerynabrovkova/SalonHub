@@ -16,6 +16,7 @@
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { hasSessionHint } from "@/lib/api/sessionHint";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
 import { replaceLocation } from "./hardNavigate";
@@ -23,10 +24,6 @@ import { pathWithoutLanguage } from "./languagePath";
 import type { Language } from "./languages";
 import { markLanguageChoicePending, rememberLanguage } from "./rememberedLanguage";
 import { getSiteLanguage } from "./siteLanguage";
-
-// Client-side, only `NEXT_PUBLIC_*` variables reach the bundle; the same
-// resolution as AuthContext.
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 /** The longest the switch waits for the account save before loading the page. */
 export const SWITCH_SAVE_WAIT_MS = 2000;

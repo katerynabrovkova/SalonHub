@@ -25,10 +25,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/app/AuthContext";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
-
-// Same client-side PLATFORM_DOMAIN resolution as register/page.tsx.
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 const THROTTLED_MESSAGE = "Забагато спроб. Спробуйте пізніше.";
 const CONNECTION_MESSAGE = "Не вдалося з'єднатися. Перевірте інтернет і спробуйте ще раз.";

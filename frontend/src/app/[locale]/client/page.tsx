@@ -51,12 +51,10 @@ import { formatSalonDateTime } from "@/lib/datetime/formatSalonDateTime";
 import type { Language } from "@/lib/i18n/languages";
 import { usePageLanguage } from "@/lib/i18n/usePageLanguage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
 import ClientAvatarMenu from "./ClientAvatarMenu";
-
-// Mirrors AuthContext.tsx/login/page.tsx's PLATFORM_DOMAIN resolution.
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 const STATUS_BADGES: Record<string, { text: string; className: string }> = {
   confirmed: {

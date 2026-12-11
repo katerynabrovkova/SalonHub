@@ -19,10 +19,8 @@ import { useState, type FormEvent } from "react";
 
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
-
-// Mirrors AuthContext.tsx/login/page.tsx's PLATFORM_DOMAIN resolution.
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 /** Which back link to show (docs/DECISIONS.md § "Item 11 decisions (forgot
  * password)", point 8, changed 20.10.2026). page.tsx maps the `from` query

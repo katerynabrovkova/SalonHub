@@ -27,13 +27,8 @@ import {
   hasPendingLanguageChoice,
   readRememberedLanguage,
 } from "@/lib/i18n/rememberedLanguage";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
-
-// Mirrors proxy.ts's PLATFORM_DOMAIN resolution, but client-side only
-// `NEXT_PUBLIC_*` env vars are ever inlined into the browser bundle
-// (docs/DECISIONS.md § "Frontend routing: subdomain-based") — same pattern
-// app/login/page.tsx used before this refactor.
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 interface AuthContextValue {
   me: Me | null;

@@ -10,14 +10,10 @@ import { readCookie } from "@/lib/api/browserContext";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { consumeReturnPath, isSafeReturnPath } from "@/lib/auth/returnPath";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 
 const GENERIC_ERROR = "Щось пішло не так. Спробуйте ще раз.";
-
-// Mirrors proxy.ts's PLATFORM_DOMAIN resolution, but client-side only
-// `NEXT_PUBLIC_*` env vars are ever inlined into the browser bundle
-// (docs/DECISIONS.md § "Frontend routing: subdomain-based").
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 // Shown after a password change ends the session (docs/DECISIONS.md § "Item
 // 9 decisions (change password): ending sessions", "Frontend details,

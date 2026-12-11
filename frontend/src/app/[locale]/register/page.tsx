@@ -7,13 +7,8 @@ import PasswordField from "@/app/PasswordField";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { getSiteLanguage } from "@/lib/i18n/siteLanguage";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
-
-// Mirrors proxy.ts's PLATFORM_DOMAIN resolution, but client-side only
-// `NEXT_PUBLIC_*` env vars are ever inlined into the browser bundle
-// (docs/DECISIONS.md § "Frontend routing: subdomain-based") — same pattern
-// login/page.tsx uses.
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 const CHECK_EMAIL_MESSAGE =
   "Якщо ви реєструєтесь уперше, лист із посиланням для підтвердження вже у вашій поштовій скриньці.";

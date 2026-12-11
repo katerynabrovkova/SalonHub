@@ -25,10 +25,8 @@ import { useAuth } from "@/app/AuthContext";
 import PasswordField from "@/app/PasswordField";
 import { apiRequest } from "@/lib/api/client";
 import { ApiError, RenewalUnsureError } from "@/lib/api/errors";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
-
-// Mirrors AuthContext.tsx/login/page.tsx's PLATFORM_DOMAIN resolution.
-const PLATFORM_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? "salonhub.com";
 
 const PROFILE_PATH = "/client/profile";
 const SUCCESS_PATH = "/login?notice=password_changed";
