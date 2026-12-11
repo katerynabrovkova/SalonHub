@@ -103,7 +103,13 @@ function requestLanguage(pathname: string, acceptLanguage: string | null): Langu
 
 export const config = {
   // Every page goes through the proxy; nothing under /_next (assets, images,
-  // dev HMR, data) and no path with a dot (favicon.ico, robots.txt, images)
-  // does, so none of them is ever redirected.
-  matcher: ["/((?!_next|.*\\..*).*)"],
+  // dev HMR, data) or /.well-known/ (security.txt, the DevTools probe) and no
+  // top-level path with a dot (favicon.ico, robots.txt, top-level public/
+  // files) does, so none of them is ever redirected. Only top-level public/
+  // files skip it: a file in a public/ subfolder would go through the proxy
+  // and be redirected, which the public/ test in proxyMatcher.test.ts
+  // catches. A dot deeper in the path (/uk/specialists/1.0) does not skip it,
+  // so client-sent headers are stripped there too (docs/DECISIONS.md §
+  // Frontend › "Site language").
+  matcher: ["/((?!_next|\\.well-known/|[^/]*\\.[^/]*$).*)"],
 };

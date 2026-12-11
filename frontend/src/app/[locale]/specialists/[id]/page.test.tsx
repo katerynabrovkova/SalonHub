@@ -75,6 +75,32 @@ describe("SpecialistDetailPage", () => {
     expect(mockedGetSpecialistDetailPage).not.toHaveBeenCalled();
   });
 
+  // docs/DECISIONS.md § Frontend › "Site language", "How the proxy answers"
+  // (decided 06.12.2026): the id accepts only digits, anything else is a 404,
+  // even a value Number() reads as an integer.
+  it("test_plain_integer_id_fetches_that_specialist_and_renders", async () => {
+    mockedGetSpecialistDetailPage.mockResolvedValueOnce(specialist({ id: 7 }));
+
+    const element = await SpecialistDetailPage({ params: paramsOf("7") });
+    render(element);
+
+    expect(mockedGetSpecialistDetailPage).toHaveBeenCalledWith("bella-demo", 7);
+    expect(screen.getByRole("img", { name: "Olena" })).toBeInTheDocument();
+  });
+
+  it.each(["1.0", "1e0", "-1", "+1", " 1", "", " "])(
+    "test_non_digit_id_calls_not_found_(%j)",
+    async (id) => {
+      mockedGetSpecialistDetailPage.mockResolvedValue(specialist());
+
+      await expect(SpecialistDetailPage({ params: paramsOf(id) })).rejects.toThrow(
+        "NEXT_NOT_FOUND",
+      );
+
+      expect(mockedGetSpecialistDetailPage).not.toHaveBeenCalled();
+    },
+  );
+
   it("test_null_specialist_calls_not_found", async () => {
     mockedGetSpecialistDetailPage.mockResolvedValueOnce(null);
 

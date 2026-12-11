@@ -12,6 +12,7 @@
  */
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 
 import FragmentTokenScript from "@/app/FragmentTokenScript";
 import { manageTokenScriptConfig } from "@/lib/security/fragmentTokenScript";
@@ -38,16 +39,17 @@ export default async function ManageAppointmentPage({ params }: ManageAppointmen
   }
 
   const { id } = await params;
+  // Digits only (docs/DECISIONS.md § Frontend › "Site language").
+  if (!/^\d+$/.test(id)) {
+    notFound();
+  }
   const appointmentId = Number(id);
 
   return (
     <main className="flex flex-col gap-6 p-8">
       {/* Before the component, so the token is out of the URL before Next.js
-          reads it (docs/DECISIONS.md "Booking > Guest token"). Only for a
-          real id: the key is built from it. */}
-      {Number.isInteger(appointmentId) ? (
-        <FragmentTokenScript config={manageTokenScriptConfig(appointmentId)} />
-      ) : null}
+          reads it (docs/DECISIONS.md "Booking > Guest token"). */}
+      <FragmentTokenScript config={manageTokenScriptConfig(appointmentId)} />
       <ManageAppointment slug={slug} appointmentId={appointmentId} />
     </main>
   );

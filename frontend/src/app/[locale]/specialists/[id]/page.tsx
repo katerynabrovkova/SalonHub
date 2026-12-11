@@ -22,10 +22,13 @@ export default async function SpecialistDetailPage({ params }: SpecialistDetailP
     );
   }
 
-  const id = Number((await params).id);
-  if (Number.isNaN(id)) {
+  // Digits only (docs/DECISIONS.md § Frontend › "Site language"): Number()
+  // also reads "1.0", "1e0", "+1", " 1" and "" as integers.
+  const rawId = (await params).id;
+  if (!/^\d+$/.test(rawId)) {
     notFound();
   }
+  const id = Number(rawId);
 
   const specialist = await getSpecialistDetailPage(slug, id);
   if (specialist === null) {
