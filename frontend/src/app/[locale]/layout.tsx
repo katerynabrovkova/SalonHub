@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { Suspense } from "react";
@@ -11,17 +10,8 @@ import { getServerTheme } from "@/lib/theme/serverTheme";
 
 import AssistantWidgetLoader from "../AssistantWidgetLoader";
 import { AuthProvider } from "../AuthContext";
+import { FONT_VARIABLE_CLASSES } from "../fonts";
 import NavigationProgress from "../NavigationProgress";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "SalonHub",
@@ -43,6 +33,8 @@ export const metadata: Metadata = {
  * `data-palette`, `data-button-shape` and `data-heading-font` are the salon's
  * look from the proxy's headers, checked against the allowlists again; all
  * three are always rendered, a missing or unknown value as its default.
+ * The class defines every font's CSS variable (`../fonts`), so globals.css can
+ * pick the heading font by `data-heading-font` and the stacks by `:lang(ka)`.
  */
 export default async function RootLayout({ children, params }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
@@ -59,7 +51,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
       data-palette={look.palette}
       data-button-shape={look.buttonShape}
       data-heading-font={look.headingFont}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${FONT_VARIABLE_CLASSES} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider locale={locale}>

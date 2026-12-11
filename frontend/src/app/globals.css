@@ -24,13 +24,97 @@
   --background: #ffffff;
   --foreground: #171717;
   color-scheme: light;
+  /* The heading weight's default, Yeseva One's 400 (the default heading
+     font); the data-heading-font rules below set each font's own. */
+  --heading-weight: 400;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+}
+
+/* Fonts (docs/DECISIONS.md § Frontend › "Design system", Fonts and Token
+   names bullets). The font variables (--font-golos, --font-noto-georgian,
+   --font-<heading font>) come from next/font's classes on <html>
+   (src/app/fonts.ts). --font-sans is the body stack, --font-heading the
+   heading stack; Noto Sans Georgian follows the page's own font, so it is
+   downloaded only for stray Georgian text. A plain (static) @theme, never
+   inline: inline would copy these values into the font-sans / font-heading
+   utilities, and the overrides below on :root would never reach them. Static
+   emits --font-heading although nothing uses it yet. */
+@theme static {
+  --font-sans: var(--font-golos), var(--font-noto-georgian), sans-serif;
+  --font-heading: var(--font-yeseva-one), var(--font-noto-georgian), serif;
+}
+
+/* The salon's heading font (data-heading-font, always rendered by the root
+   layout) and its design weight (docs/design/foundations.md § "Fonts"). The
+   weight is a plain variable: a --font-weight-heading theme token would
+   generate a font-heading utility clashing with the one from --font-heading. */
+:root[data-heading-font="yeseva-one"] {
+  --font-heading: var(--font-yeseva-one), var(--font-noto-georgian), serif;
+  --heading-weight: 400;
+}
+
+:root[data-heading-font="playfair-display"] {
+  --font-heading: var(--font-playfair-display), var(--font-noto-georgian), serif;
+  --heading-weight: 500;
+}
+
+:root[data-heading-font="cormorant-garamond"] {
+  --font-heading: var(--font-cormorant-garamond), var(--font-noto-georgian), serif;
+  --heading-weight: 600;
+}
+
+:root[data-heading-font="prata"] {
+  --font-heading: var(--font-prata), var(--font-noto-georgian), serif;
+  --heading-weight: 400;
+}
+
+:root[data-heading-font="lora"] {
+  --font-heading: var(--font-lora), var(--font-noto-georgian), serif;
+  --heading-weight: 500;
+}
+
+:root[data-heading-font="forum"] {
+  --font-heading: var(--font-forum), var(--font-noto-georgian), serif;
+  --heading-weight: 400;
+}
+
+:root[data-heading-font="montserrat"] {
+  --font-heading: var(--font-montserrat), var(--font-noto-georgian), sans-serif;
+  --heading-weight: 500;
+}
+
+:root[data-heading-font="raleway"] {
+  --font-heading: var(--font-raleway), var(--font-noto-georgian), sans-serif;
+  --heading-weight: 500;
+}
+
+/* /ka/ pages: all text, headings included, in Noto Sans Georgian; what Noto
+   lacks (Cyrillic) falls through to Golos, because --font-noto-georgian has
+   no fallback face of its own (src/app/fonts.ts). Georgian headings are
+   weight 500.
+   This rule must stay after the data-heading-font rules: both match <html>
+   with the same specificity, so the later one wins. */
+:root:lang(ka) {
+  --font-sans: var(--font-noto-georgian), var(--font-golos), sans-serif;
+  --font-heading: var(--font-noto-georgian), var(--font-golos), sans-serif;
+  --heading-weight: 500;
+}
+
+/* Text in the heading font takes the heading weight, and Georgian headings
+   use mtavruli (uppercase), only for :lang(ka) and only on elements with the
+   font-heading class, never body text. Nothing uses the class yet (Stage 20). */
+@layer utilities {
+  .font-heading {
+    font-weight: var(--heading-weight);
+  }
+
+  .font-heading:lang(ka) {
+    text-transform: uppercase;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -59,7 +143,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Assistant side panel (docs/DECISIONS.md § "Stage 17 sub-step order",

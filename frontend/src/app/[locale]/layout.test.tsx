@@ -13,9 +13,28 @@ import { SUPPORTED_LANGUAGES } from "@/lib/i18n/languages";
 // Library: render() mounts into a <div>, where an <html> element is invalid
 // nesting. Everything the layout renders around `children` is mocked.
 
+// next/font/google is a build-time transform; each loader returns its
+// variable class as `variable-<loader>`. The 10 fonts of docs/DECISIONS.md §
+// Frontend › "Design system" (Fonts bullets) are declared in src/app/fonts.ts.
+const FONT_LOADERS = vi.hoisted(() => [
+  "Golos_Text",
+  "Noto_Sans_Georgian",
+  "Yeseva_One",
+  "Playfair_Display",
+  "Cormorant_Garamond",
+  "Prata",
+  "Lora",
+  "Forum",
+  "Montserrat",
+  "Raleway",
+]);
 vi.mock("next/font/google", () => ({
-  Geist: () => ({ variable: "font-sans" }),
-  Geist_Mono: () => ({ variable: "font-mono" }),
+  ...Object.fromEntries(
+    FONT_LOADERS.map((loader) => [
+      loader,
+      () => ({ className: `class-${loader}`, variable: `variable-${loader}` }),
+    ]),
+  ),
 }));
 
 // The request's `site_theme` cookie and the proxy's salon look headers
@@ -181,6 +200,18 @@ describe("RootLayout", () => {
       }
     },
   );
+
+  // Every font's CSS variable is defined on <html>, so the data-heading-font
+  // and :lang(ka) rules in globals.css can pick from all of them; the
+  // browser downloads only the files the rendered text uses.
+  it("test_html_class_has_every_font_variable", async () => {
+    const htmlClass = /^<html[^>]*\sclass="([^"]*)"/.exec(await renderLayout("uk"))?.[1] ?? "";
+
+    const classes = htmlClass.split(/\s+/);
+    for (const loader of FONT_LOADERS) {
+      expect(classes, loader).toContain(`variable-${loader}`);
+    }
+  });
 
   it("test_an_injected_look_value_renders_the_defaults_and_never_reaches_the_markup", async () => {
     const value = '"><script>';
