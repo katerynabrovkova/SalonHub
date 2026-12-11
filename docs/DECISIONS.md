@@ -2625,15 +2625,27 @@ presentation constants are in `docs/design/foundations.md`.
   heading font would preload all eight on every page. On a first visit
   Golos and the heading font show next/font's metric-matched fallback until
   the file arrives; later visits have it cached.
-- **Noto Sans Georgian has no metric-matched fallback**
-  (`adjustFontFallback: false`, decided 11.12.2026). Its generated fallback
-  face is `local(Arial)` with no `unicode-range`, so on `lang="ka"` pages it
-  caught every Cyrillic letter (Noto has no Cyrillic) before Golos, while
-  giving nothing for Georgian (Arial has no Georgian letters). Without it,
-  text Noto lacks falls through to Golos.
+- **Noto Sans Georgian has no fallback face of its own** (decided
+  11.12.2026). next/font's generated fallback face is `local(Arial)` with no
+  `unicode-range`, so on `lang="ka"` pages it caught every Cyrillic letter
+  (Noto has no Cyrillic) before Golos, while giving nothing for Georgian
+  (Arial has no Georgian letters). Turbopack ignores
+  `adjustFontFallback: false` for Google fonts and still emits that face with
+  its metrics (checked in the served CSS with a clean cache, 12.12.2026);
+  an empty manual list, `fallback: []`, removes it, so
+  `--font-noto-georgian` is only `"Noto Sans Georgian"` and text Noto lacks
+  falls through to Golos. `adjustFontFallback: false` stays for the webpack
+  loader, where it drops the face. Golos and the heading fonts keep their
+  metric fallbacks.
 - **The lari sign (U+20BE) is missing from Golos and from all 8 heading
   fonts** (checked 11.12.2026); it is drawn by the next font in the stack
   that has it.
+- **Text in the heading font (`font-heading`) always takes the heading
+  weight** (`--heading-weight`, default 400 on `:root`), winning over weight
+  classes: some heading fonts have only 400, so `font-semibold` on a heading
+  would be a faked bold. The Georgian uppercase applies only to `font-heading`
+  text and cannot be turned off; `font-heading` is not used with variants
+  (decided 12.12.2026).
 - **The Noto Sans Georgian file has Mtavruli** (checked 03.12.2026: the
   georgian subset that next/font downloads has every assigned code point of
   U+1C90-U+1CBF), so the Georgian heading rule uses
