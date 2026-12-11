@@ -45,6 +45,7 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 - Text sizes (Tailwind `--text-*`, phone / desktop): title 32 / 40, window-title 32 / 32, subtitle 24 / 28, card-title 22 / 22, lead (important line) 17 / 18, body 15 / 16, secondary 14 / 14, hint 13 / 13, small 12 / 12, input 16 / 16, rating 40 / 40, logo 20 / 24, tag (the "до / після" exception) 10, state-title (the phone exception for the 404 and "Сайт не відповідає" titles) 28 on the phone.
 - Radii (Tailwind `--radius-*`): Tailwind's own `rounded-full` (fully round), control 14, card 18, window 22, sheet 26, button (fully round or 14, following the salon's button shape).
 - Header height: `--spacing-header` (48 / 72).
+- Fonts (Tailwind `--font-*`): `--font-sans` is the body stack (Tailwind's default family), `--font-heading` the heading stack. Heading weight: the plain CSS variable `--heading-weight`, outside `@theme` (a `--font-weight-heading` token would generate a `font-heading` utility clashing with the one from `--font-heading`).
 
 ## Fonts
 - Headings and logo: Yeseva One 400 (default). The salon can choose another heading font: Playfair Display 500, Cormorant Garamond 600, Prata 400, Lora 500, Forum 400, Montserrat 500, Raleway 500.

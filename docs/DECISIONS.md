@@ -482,6 +482,10 @@ When an item is done, delete its line here and update its topic section.
   language prefix must redirect to the prefixed page and keep the token
   (checked only in Chrome, 02.12.2026). [Frontend: site language, Guest
   token]
+- Run an offline `next build` under Turbopack to see whether a failed font
+  fetch breaks the build, then choose between `next/font/google` and
+  `next/font/local` for production (decided 11.12.2026). [Frontend: Design
+  system]
 - If a shared cache (CDN) is ever put in front of HTML pages, it must not
   share a page across different `site_theme` cookie values (decided 06.12.2026). [Frontend: Design system]
 
@@ -2597,20 +2601,39 @@ presentation constants are in `docs/design/foundations.md`.
 - **The button-shape setting** applies to buttons, capsules and chips;
   toggles stay fully round, and the chat input is a field (radius 14,
   never following the setting).
-- **Fonts** through `next/font`, self-hosted: the 8 heading fonts, Golos
-  Text and Noto Sans Georgian. Golos Text becomes the body font and the
-  unused Geist fonts are removed. Only the font a page uses is downloaded.
-  Subsets: latin + cyrillic for the 8 heading fonts and Golos, georgian +
-  latin for Noto. On `/ka/` pages all text uses Noto Sans Georgian (the
+- **Fonts** through `next/font/google`, self-hosted: the 8 heading fonts,
+  Golos Text and Noto Sans Georgian, all declared in
+  `frontend/src/app/fonts.ts`, which the root layout imports (decided
+  11.12.2026). Golos Text becomes the body font and the unused Geist fonts
+  are removed. Golos and Noto are declared without a weight option, so the
+  whole variable range is available (the same file bytes as 400/500, and
+  the existing `font-semibold` gets a real 600); the design still uses
+  400/500 (decided 11.12.2026). The heading fonts are declared at their
+  design weight. On `/ka/` pages all text uses Noto Sans Georgian (the
   Georgian rule in `docs/design/foundations.md`); on other pages Noto is a
   unicode-range fallback after the page's own fonts, downloaded only for
   stray Georgian text.
+- **Subsets only decide which files are preloaded** (latin + cyrillic for
+  Golos; decided 11.12.2026). next/font emits every subset file of every
+  declared font, each `@font-face` with its `unicode-range`, and the browser
+  downloads only the files the rendered text needs: only the chosen heading
+  font is downloaded, only in the subsets its text uses, and Noto only where
+  Georgian text appears.
 - **Only Golos Text is preloaded;** the 8 heading fonts and Noto use
   `preload: false`. Reason: next/font decides preloads per layout or page
   file when the app is built, not per request, so preloading the salon's
-  heading font would preload all eight on every page. On a first visit the
-  heading (and on `/ka/` the Noto text) shows next/font's metric-matched
-  fallback until the file arrives; later visits have it cached.
+  heading font would preload all eight on every page. On a first visit
+  Golos and the heading font show next/font's metric-matched fallback until
+  the file arrives; later visits have it cached.
+- **Noto Sans Georgian has no metric-matched fallback**
+  (`adjustFontFallback: false`, decided 11.12.2026). Its generated fallback
+  face is `local(Arial)` with no `unicode-range`, so on `lang="ka"` pages it
+  caught every Cyrillic letter (Noto has no Cyrillic) before Golos, while
+  giving nothing for Georgian (Arial has no Georgian letters). Without it,
+  text Noto lacks falls through to Golos.
+- **The lari sign (U+20BE) is missing from Golos and from all 8 heading
+  fonts** (checked 11.12.2026); it is drawn by the next font in the stack
+  that has it.
 - **The Noto Sans Georgian file has Mtavruli** (checked 03.12.2026: the
   georgian subset that next/font downloads has every assigned code point of
   U+1C90-U+1CBF), so the Georgian heading rule uses
@@ -2620,7 +2643,12 @@ presentation constants are in `docs/design/foundations.md`.
   derived from them and fixed tints, not colour roles. Radii and text sizes
   are role-named tokens that Tailwind turns into classes (for example
   `rounded-card`); spacing uses Tailwind's default 4 px steps, limited to
-  4/8/12/16/24/32/48. The names are in `docs/design/foundations.md`.
+  4/8/12/16/24/32/48. Fonts (decided 11.12.2026): `--font-sans` is the body
+  stack (Tailwind's own default family, no separate body token) and
+  `--font-heading` the heading stack. The heading weight is a plain CSS
+  variable `--heading-weight` outside `@theme`: a `--font-weight-heading`
+  theme token would generate a `font-heading` utility that clashes with the
+  one from `--font-heading`. The names are in `docs/design/foundations.md`.
 - **Verification:** a development-only token showcase page at
   `/[locale]/dev/tokens` (404 in production, with a test) showing all 5
   palettes in light and dark, buttons in both shapes, fields with errors,
