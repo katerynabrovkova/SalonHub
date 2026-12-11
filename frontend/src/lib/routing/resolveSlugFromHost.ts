@@ -3,8 +3,10 @@
  *
  * Each tenant is served from its own subdomain — `<slug>.salonhub.com` in
  * production, `<slug>.localhost:3000` in development (docs/DECISIONS.md
- * § "Frontend routing: subdomain-based"). This is the pure parsing core used
- * by the Next.js proxy; it takes no globals so it is trivially testable.
+ * § Frontend › "Routing and hosts"). This is the pure parsing core used by
+ * the proxy, by server code (`getServerSalonSlug`) and by browser code (with
+ * `window.location.host`), so all three agree; it takes no globals so it is
+ * trivially testable.
  *
  * Returns the slug, or `null` when the host is an apex / unrecognized host
  * that should NOT be treated as a tenant.

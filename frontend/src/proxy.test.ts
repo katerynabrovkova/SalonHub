@@ -1,5 +1,5 @@
 import { NextRequest, type NextResponse } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/tenants/getSalonSite", () => ({
   getSalonSite: vi.fn(),
@@ -8,7 +8,11 @@ vi.mock("@/lib/tenants/getSalonSite", () => ({
 import type { SiteLanguages } from "@/lib/i18n/localeRoute";
 import { getSalonSite } from "@/lib/tenants/getSalonSite";
 
-import { config, proxy, SALON_SLUG_HEADER, SITE_LANGUAGE_HEADER } from "./proxy";
+import { config, proxy, SITE_LANGUAGE_HEADER } from "./proxy";
+
+// A client-sent copy, which the proxy must delete on every host (private to
+// proxy.ts: nothing in the app reads it).
+const SALON_SLUG_HEADER = "x-salon-slug";
 
 // docs/DECISIONS.md § "Stage 17 sub-step order", 17.3a: the salon is always
 // resolved by the server from the host, never chosen by a client-sent
@@ -88,12 +92,41 @@ describe("proxy: salon header", () => {
     },
   );
 
-  it("test_salon_subdomain_gets_its_own_slug_over_a_client_sent_one", async () => {
+  // docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026):
+  // server code reads the salon from Host, so the proxy no longer sets the
+  // header and deletes a client copy on every host.
+  it("test_client_sent_salon_header_is_removed_on_a_salon_host_too", async () => {
     const req = request(SALON_HOST, "/uk/services", { [SALON_SLUG_HEADER]: "other-salon" });
 
     const forwarded = forwardedRequestHeaders(req, await proxy(req));
 
-    expect(forwarded.get(SALON_SLUG_HEADER)).toBe("bella-demo");
+    expect(forwarded.get(SALON_SLUG_HEADER)).toBeNull();
+    expect(forwarded.get("host")).toBe(SALON_HOST);
+  });
+});
+
+// docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026):
+// the platform domain has one source, NEXT_PUBLIC_PLATFORM_DOMAIN (default
+// salonhub.com); a server-only PLATFORM_DOMAIN is not read.
+describe("proxy: platform domain", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("test_a_server_only_platform_domain_is_not_used", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PLATFORM_DOMAIN", undefined);
+    vi.stubEnv("PLATFORM_DOMAIN", "example.test");
+    // The domain is read when the module loads: load a fresh copy.
+    vi.resetModules();
+    const { proxy: freshProxy } = await import("./proxy");
+    const freshGetSalonSite = vi.mocked((await import("@/lib/tenants/getSalonSite")).getSalonSite);
+    freshGetSalonSite.mockResolvedValue(site({ main: "uk", enabled: ["uk"] }));
+
+    await freshProxy(request("bella.example.test", "/uk/services"));
+    expect(freshGetSalonSite).not.toHaveBeenCalled();
+
+    await freshProxy(request("bella.salonhub.com", "/uk/services"));
+    expect(freshGetSalonSite.mock.calls[0]?.[0]).toBe("bella");
   });
 });
 
@@ -249,7 +282,9 @@ describe("proxy: where the languages come from", () => {
 
     expect(response.headers.get("location")).toBeNull();
     expect(forwardedRequestHeaders(req, response).get(SITE_LANGUAGE_HEADER)).toBe("ru");
-    expect(forwardedRequestHeaders(req, response).get(SALON_SLUG_HEADER)).toBe("bella-demo");
+    // Still served for the salon: server code reads it from Host
+    // (docs/DECISIONS.md § Frontend › "Routing and hosts").
+    expect(forwardedRequestHeaders(req, response).get("host")).toBe(SALON_HOST);
   });
 
   it.each([

@@ -57,4 +57,32 @@ describe("resolveSlugFromHost", () => {
       expect(resolveSlugFromHost("www.salonhub.com", PLATFORM_DOMAIN)).toBeNull();
     });
   });
+
+  // docs/DECISIONS.md § Frontend › "Routing and hosts", "Host rules"
+  // (decided 11.12.2026).
+  describe("host rules", () => {
+    it("test_a_trailing_port_is_stripped_on_the_platform_domain", () => {
+      expect(resolveSlugFromHost("bella.salonhub.com:8443", PLATFORM_DOMAIN)).toBe("bella");
+    });
+
+    it("test_hosts_are_matched_in_lowercase_only", () => {
+      expect(resolveSlugFromHost("Bella-Demo.localhost:3000", PLATFORM_DOMAIN)).toBeNull();
+    });
+
+    it("test_a_trailing_dot_host_gives_the_apex", () => {
+      expect(resolveSlugFromHost("bella-demo.localhost.:3000", PLATFORM_DOMAIN)).toBeNull();
+    });
+
+    it("test_an_ipv4_address_gives_the_apex", () => {
+      expect(resolveSlugFromHost("127.0.0.1:3000", PLATFORM_DOMAIN)).toBeNull();
+    });
+
+    it("test_an_ipv6_address_gives_the_apex", () => {
+      expect(resolveSlugFromHost("[::1]:3000", PLATFORM_DOMAIN)).toBeNull();
+    });
+
+    it("test_the_slug_is_one_dns_label", () => {
+      expect(resolveSlugFromHost("a.bella-demo.localhost:3000", PLATFORM_DOMAIN)).toBeNull();
+    });
+  });
 });

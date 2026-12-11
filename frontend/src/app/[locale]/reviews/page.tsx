@@ -1,12 +1,10 @@
-import { headers } from "next/headers";
-
 import { getReviews } from "@/lib/reviews/getReviews";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
 import { ReviewsList } from "./ReviewsList";
 
 export default async function ReviewsPage() {
-  const slug = (await headers()).get(SALON_SLUG_HEADER);
+  const slug = await getServerSalonSlug();
 
   if (slug === null) {
     return (

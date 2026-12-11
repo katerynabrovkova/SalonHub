@@ -47,7 +47,7 @@ vi.mock("@/lib/tenants/getSalonInfoPage", () => ({
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
 import { readSessionId } from "@/lib/assistant/sessionId";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { pageRequestHeaders } from "@/testing/requestHeaders";
 import { headers } from "next/headers";
 
 import AssistantWidget from "./AssistantWidget";
@@ -277,10 +277,7 @@ describe("AssistantWidget stored mode after hydration (17.7g with 17.7d)", () =>
 
 describe("AssistantWidgetLoader with the real widget (17.7g with 17.3b)", () => {
   function withSlug(slug: string | null) {
-    vi.mocked(headers).mockResolvedValue({
-      get: (name: string) => (name === SALON_SLUG_HEADER ? slug : null),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ReadonlyHeaders stand-in, only .get() is used by the loader
-    } as any);
+    vi.mocked(headers).mockResolvedValue(pageRequestHeaders(slug));
   }
 
   function salonInfo(assistantEnabled: boolean) {

@@ -1,9 +1,8 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 
 import { getSpecialistDetailPage } from "@/lib/specialists/getSpecialistDetailPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
 import SpecialistCard from "../SpecialistCard";
 
@@ -12,7 +11,7 @@ interface SpecialistDetailPageProps {
 }
 
 export default async function SpecialistDetailPage({ params }: SpecialistDetailPageProps) {
-  const slug = (await headers()).get(SALON_SLUG_HEADER);
+  const slug = await getServerSalonSlug();
 
   if (slug === null) {
     return (

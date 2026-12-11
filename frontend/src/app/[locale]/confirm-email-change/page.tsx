@@ -2,21 +2,19 @@
  * Item 8 email-change confirmation landing page (docs/DECISIONS.md § "Item 8
  * decisions (change email)"). Public, outside /client. Stays a Server
  * Component and resolves `slug` the same way as `verify-email/page.tsx`
- * (headers() -> SALON_SLUG_HEADER -> null-slug "still in development"
- * fallback).
+ * (`getServerSalonSlug()`, from the host -> null-slug "still in
+ * development" fallback).
  *
  * The token lives in the URL fragment, never sent to the server on the
  * initial request, so reading it and everything that follows is delegated
  * to the client component below.
  */
-import { headers } from "next/headers";
-
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
 import ConfirmEmailChangeStatus from "./ConfirmEmailChangeStatus";
 
 export default async function ConfirmEmailChangePage() {
-  const slug = (await headers()).get(SALON_SLUG_HEADER);
+  const slug = await getServerSalonSlug();
   if (slug === null) {
     return (
       <main className="p-8 text-center text-zinc-600 dark:text-zinc-400">

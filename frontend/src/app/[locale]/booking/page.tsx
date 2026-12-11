@@ -9,7 +9,6 @@
  * state) so the flow survives a refresh and a step can be shared/returned
  * to — contact info stays out of the URL entirely (Stage 14.C).
  */
-import { headers } from "next/headers";
 import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
 
@@ -20,7 +19,7 @@ import { groupAvailabilityByDay } from "@/lib/scheduling/groupAvailabilityByDay"
 import { getSpecialistDetailPage } from "@/lib/specialists/getSpecialistDetailPage";
 import { getSpecialistsPage } from "@/lib/specialists/getSpecialistsPage";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
 import ServiceSelectionGrid from "../services/ServiceSelectionGrid";
 import SpecialistSelectionGrid from "../specialists/SpecialistSelectionGrid";
@@ -145,7 +144,7 @@ export default async function BookingPage({ searchParams }: BookingPageProps) {
   }
 
   if (step === 2 && entry === "service") {
-    const slug = (await headers()).get(SALON_SLUG_HEADER);
+    const slug = await getServerSalonSlug();
     if (slug === null) {
       return (
         <main className="p-8 text-center text-zinc-600 dark:text-zinc-400">
@@ -169,7 +168,7 @@ export default async function BookingPage({ searchParams }: BookingPageProps) {
   }
 
   if (step === 2) {
-    const slug = (await headers()).get(SALON_SLUG_HEADER);
+    const slug = await getServerSalonSlug();
     if (slug === null) {
       return (
         <main className="p-8 text-center text-zinc-600 dark:text-zinc-400">
@@ -203,7 +202,7 @@ export default async function BookingPage({ searchParams }: BookingPageProps) {
   }
 
   if (step === 3) {
-    const slug = (await headers()).get(SALON_SLUG_HEADER);
+    const slug = await getServerSalonSlug();
     if (slug === null) {
       return (
         <main className="p-8 text-center text-zinc-600 dark:text-zinc-400">
@@ -298,7 +297,7 @@ export default async function BookingPage({ searchParams }: BookingPageProps) {
   }
 
   if (step === 4) {
-    const slug = (await headers()).get(SALON_SLUG_HEADER);
+    const slug = await getServerSalonSlug();
     if (slug === null) {
       return (
         <main className="p-8 text-center text-zinc-600 dark:text-zinc-400">

@@ -1,7 +1,5 @@
-import { headers } from "next/headers";
-
 import { getSalonInfoPage, type SalonInfo } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
 import AssistantWidget from "./AssistantWidget";
 
@@ -13,14 +11,15 @@ import AssistantWidget from "./AssistantWidget";
  * from the salon-info fetch (unknown salon, backend down) or when the salon
  * has the assistant off. The catch is what keeps a failed fetch here from
  * breaking every other page through the root layout. The slug comes only
- * from the proxy header, which is resolved from the host (17.3a).
+ * from the host (`getServerSalonSlug`, docs/DECISIONS.md § Frontend ›
+ * "Routing and hosts").
  *
  * The salon info comes in the site language (`getSalonInfoPage` always sends
  * it, the same value as `<html lang>` in layout.tsx), so the salon name in
  * the widget header matches the interface.
  */
 export default async function AssistantWidgetLoader() {
-  const slug = (await headers()).get(SALON_SLUG_HEADER);
+  const slug = await getServerSalonSlug();
   if (slug === null) {
     return null;
   }

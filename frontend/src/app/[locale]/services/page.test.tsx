@@ -31,7 +31,7 @@ import { getServiceCategories } from "@/lib/catalog/getServiceCategories";
 import { getServicesPage, type Service } from "@/lib/catalog/getServicesPage";
 import { formatPrice } from "@/lib/pricing/formatPrice";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { pageRequestHeaders, requestHeaders, SALON_HOST } from "@/testing/requestHeaders";
 import { headers } from "next/headers";
 
 import ServicesPage from "./page";
@@ -70,10 +70,21 @@ beforeEach(() => {
     assistant_starters: [],
   });
 
-  mockedHeaders.mockResolvedValue({
-    get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ReadonlyHeaders stand-in, only .get() is used by page.tsx
-  } as any);
+  mockedHeaders.mockResolvedValue(pageRequestHeaders("bella-demo"));
+});
+
+// docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026).
+describe("ServicesPage: salon", () => {
+  it("test_the_salon_comes_from_the_host_not_a_client_header", async () => {
+    mockedHeaders.mockResolvedValue(
+      requestHeaders({ host: SALON_HOST, "x-salon-slug": "other-salon" }),
+    );
+    mockedGetServiceCategories.mockResolvedValueOnce([]);
+
+    await ServicesPage({ searchParams: searchParamsOf({}) });
+
+    expect(mockedGetServiceCategories.mock.calls[0]?.[0]).toBe("bella-demo");
+  });
 });
 
 describe("ServicesPage: category-list / service-grid split", () => {

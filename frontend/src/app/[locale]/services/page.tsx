@@ -1,11 +1,10 @@
-import { headers } from "next/headers";
 import { Link } from "@/i18n/navigation";
 
 import { getServiceCategories, type ServiceCategory } from "@/lib/catalog/getServiceCategories";
 import { getServicesPage } from "@/lib/catalog/getServicesPage";
 import { initials } from "@/lib/format/initials";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
 import ServiceSelectionGrid from "./ServiceSelectionGrid";
 
@@ -57,7 +56,7 @@ function CategoryGrid({ categories }: { categories: ServiceCategory[] }) {
 }
 
 export default async function ServicesPage({ searchParams }: ServicesPageProps) {
-  const slug = (await headers()).get(SALON_SLUG_HEADER);
+  const slug = await getServerSalonSlug();
 
   if (slug === null) {
     return (

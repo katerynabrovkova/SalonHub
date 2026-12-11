@@ -1,8 +1,7 @@
-import { headers } from "next/headers";
 import { Link } from "@/i18n/navigation";
 
 import { getSpecialistsPage } from "@/lib/specialists/getSpecialistsPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
 import SpecialistCard from "./SpecialistCard";
 
@@ -17,7 +16,7 @@ function parsePage(value: string | string[] | undefined): number {
 }
 
 export default async function SpecialistsPage({ searchParams }: SpecialistsPageProps) {
-  const slug = (await headers()).get(SALON_SLUG_HEADER);
+  const slug = await getServerSalonSlug();
   const page = parsePage((await searchParams).page);
 
   if (slug === null) {

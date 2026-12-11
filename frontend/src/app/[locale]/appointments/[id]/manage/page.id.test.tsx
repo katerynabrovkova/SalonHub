@@ -19,14 +19,14 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("./ManageAppointment", () => ({
-  default: ({ appointmentId }: { appointmentId: number }) => (
-    <p>{`manage-component ${appointmentId}`}</p>
+  default: ({ appointmentId, slug }: { appointmentId: number; slug: string }) => (
+    <p>{`manage-component ${appointmentId} for ${slug}`}</p>
   ),
 }));
 
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { pageRequestHeaders, requestHeaders, SALON_HOST } from "@/testing/requestHeaders";
 
 import ManageAppointmentPage from "./page";
 
@@ -37,12 +37,23 @@ beforeEach(() => {
 });
 
 function withSlug() {
-  mockedHeaders.mockResolvedValueOnce({
-    get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-  } as unknown as Awaited<ReturnType<typeof headers>>);
+  mockedHeaders.mockResolvedValueOnce(pageRequestHeaders("bella-demo"));
 }
 
 describe("guest manage page id", () => {
+  // docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026).
+  it("test_the_salon_comes_from_the_host_not_a_client_header", async () => {
+    mockedHeaders.mockResolvedValueOnce(
+      requestHeaders({ host: SALON_HOST, "x-salon-slug": "other-salon" }),
+    );
+
+    const html = renderToStaticMarkup(
+      await ManageAppointmentPage({ params: Promise.resolve({ id: "5" }) }),
+    );
+
+    expect(html).toContain("manage-component 5 for bella-demo");
+  });
+
   it("test_plain_integer_id_renders_the_manage_component_for_that_id", async () => {
     withSlug();
 

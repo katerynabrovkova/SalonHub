@@ -18,7 +18,7 @@ vi.mock("./ResetPasswordForm", () => ({
 }));
 
 // Imported after the mocks above so the mocked modules are what page.tsx sees.
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { pageRequestHeaders, requestHeaders, SALON_HOST } from "@/testing/requestHeaders";
 import { headers } from "next/headers";
 
 import ResetPasswordPage from "./page";
@@ -26,10 +26,19 @@ import ResetPasswordPage from "./page";
 const mockedHeaders = vi.mocked(headers);
 
 describe("ResetPasswordPage", () => {
+  // docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026).
+  it("test_the_salon_comes_from_the_host_not_a_client_header", async () => {
+    mockedHeaders.mockResolvedValueOnce(
+      requestHeaders({ host: SALON_HOST, "x-salon-slug": "other-salon" }),
+    );
+
+    render(await ResetPasswordPage());
+
+    expect(renderedProps.at(-1)).toEqual({ slug: "bella-demo" });
+  });
+
   it("test_renders_reset_password_form_with_slug_from_header", async () => {
-    mockedHeaders.mockResolvedValueOnce({
-      get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-    } as unknown as Awaited<ReturnType<typeof headers>>);
+    mockedHeaders.mockResolvedValueOnce(pageRequestHeaders("bella-demo"));
 
     render(await ResetPasswordPage());
 

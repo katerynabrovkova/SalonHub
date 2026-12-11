@@ -1,13 +1,11 @@
-import { headers } from "next/headers";
+import { getServerSalonSlug } from "@/lib/tenants/serverSalonSlug";
 
-import { SALON_SLUG_HEADER } from "@/proxy";
-
-// Placeholder home page. The proxy resolves the active salon slug from the
-// request's subdomain and passes it down as the x-salon-slug request header
-// (null on the apex / an unrecognized host). Real salon-page and apex
-// landing-page content lands in the frontend polish stages.
+// Placeholder home page. The salon comes from the request's host
+// (getServerSalonSlug; null on the apex / an unrecognized host). Real
+// salon-page and apex landing-page content lands in the frontend polish
+// stages.
 export default async function Home() {
-  const slug = (await headers()).get(SALON_SLUG_HEADER);
+  const slug = await getServerSalonSlug();
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">

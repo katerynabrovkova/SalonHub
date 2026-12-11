@@ -34,7 +34,7 @@ vi.mock("./AssistantWidget", () => ({
 
 // Imported after the mocks above so the mocked modules are what the loader sees.
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { pageRequestHeaders, requestHeaders, SALON_HOST } from "@/testing/requestHeaders";
 import { headers } from "next/headers";
 
 import AssistantWidgetLoader from "./AssistantWidgetLoader";
@@ -43,10 +43,7 @@ const mockedHeaders = vi.mocked(headers);
 const mockedGetSalonInfoPage = vi.mocked(getSalonInfoPage);
 
 function withSlug(slug: string | null) {
-  mockedHeaders.mockResolvedValue({
-    get: (name: string) => (name === SALON_SLUG_HEADER ? slug : null),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ReadonlyHeaders stand-in, only .get() is used by the loader
-  } as any);
+  mockedHeaders.mockResolvedValue(pageRequestHeaders(slug));
 }
 
 function salonInfo(
@@ -75,6 +72,18 @@ beforeEach(() => {
 // nothing unless a real salon has the assistant on, so the root layout can
 // never break other pages.
 describe("AssistantWidgetLoader", () => {
+  // docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026).
+  it("test_the_salon_comes_from_the_host_not_a_client_header", async () => {
+    mockedHeaders.mockResolvedValue(
+      requestHeaders({ host: SALON_HOST, "x-salon-slug": "other-salon" }),
+    );
+    mockedGetSalonInfoPage.mockResolvedValueOnce(salonInfo());
+
+    await renderLoader();
+
+    expect(mockedGetSalonInfoPage.mock.calls[0]?.[0]).toBe("bella-demo");
+  });
+
   it("test_null_slug_renders_nothing_and_fetches_nothing", async () => {
     withSlug(null);
 

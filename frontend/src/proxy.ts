@@ -9,20 +9,16 @@ import {
 } from "@/lib/i18n/localeRoute";
 import { REMEMBERED_LANGUAGE_COOKIE } from "@/lib/i18n/rememberedLanguage";
 import { SITE_LANGUAGE_HEADER } from "@/lib/i18n/siteLanguageHeader";
+import { PLATFORM_DOMAIN } from "@/lib/routing/platformDomain";
 import { resolveSlugFromHost } from "@/lib/routing/resolveSlugFromHost";
 import { getSalonSite } from "@/lib/tenants/getSalonSite";
 import { parseSalonLook, SALON_LOOK_HEADERS } from "@/lib/theme/salonLook";
 
-// The proxy runs server-side (Node.js runtime), so a plain server env var would
-// work here. We use the NEXT_PUBLIC_ name because the active salon slug is also
-// useful to client components later, and reading one canonical var keeps the
-// two in sync. The literal fallback mirrors the backend's PLATFORM_DOMAIN
-// default (config/settings/base.py) — a placeholder domain, not a real one.
-const PLATFORM_DOMAIN =
-  process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ?? process.env.PLATFORM_DOMAIN ?? "salonhub.com";
-
-/** Header carrying the resolved tenant slug into the downstream request. */
-export const SALON_SLUG_HEADER = "x-salon-slug";
+/** The header that once carried the salon into the app. Server code now
+ * reads the salon from `Host` (`getServerSalonSlug`), so the proxy never
+ * sets it, but deletes a client copy so nothing could ever trust one
+ * (docs/DECISIONS.md § Frontend › "Routing and hosts"). */
+const SALON_SLUG_HEADER = "x-salon-slug";
 
 /** Header carrying the page language (the address prefix the proxy accepted)
  * into the downstream request (docs/DECISIONS.md § Frontend › "Site
@@ -44,18 +40,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const requestHeaders = new Headers(request.headers);
   // Client-sent values must never reach the app, or the client would choose
   // the salon or the language (docs/DECISIONS.md § "Stage 17 sub-step order",
-  // 17.3a).
+  // 17.3a), on every host.
+  requestHeaders.delete(SALON_SLUG_HEADER);
   requestHeaders.delete(SITE_LANGUAGE_HEADER);
   // The same for the salon's look (docs/DECISIONS.md § Frontend › "Design
-  // system"), on every host.
+  // system").
   for (const header of Object.values(SALON_LOOK_HEADERS)) {
     requestHeaders.delete(header);
-  }
-  if (slug === null) {
-    // Apex / www / unrecognized host — no salon.
-    requestHeaders.delete(SALON_SLUG_HEADER);
-  } else {
-    requestHeaders.set(SALON_SLUG_HEADER, slug);
   }
 
   // One salon request per page view gives the languages and the look. The

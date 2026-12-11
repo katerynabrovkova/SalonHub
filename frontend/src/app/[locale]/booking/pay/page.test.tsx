@@ -10,23 +10,32 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("./PaymentStatus", () => ({
-  default: () => <p>pay-component</p>,
+  default: ({ slug }: { slug: string }) => <p>{`pay-component for ${slug}`}</p>,
 }));
 
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/proxy";
 import { buildFragmentTokenScript, PAY_TOKEN_SCRIPT_CONFIG } from "@/lib/security/fragmentTokenScript";
+import { pageRequestHeaders, requestHeaders, SALON_HOST } from "@/testing/requestHeaders";
 
 import BookingPayPage from "./page";
 
 const mockedHeaders = vi.mocked(headers);
 
 describe("booking pay page script", () => {
+  // docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026).
+  it("test_the_salon_comes_from_the_host_not_a_client_header", async () => {
+    mockedHeaders.mockResolvedValueOnce(
+      requestHeaders({ host: SALON_HOST, "x-salon-slug": "other-salon" }),
+    );
+
+    const html = renderToStaticMarkup(await BookingPayPage());
+
+    expect(html).toContain("pay-component for bella-demo");
+  });
+
   it("test_server_html_contains_the_pay_script_before_the_component", async () => {
-    mockedHeaders.mockResolvedValueOnce({
-      get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-    } as unknown as Awaited<ReturnType<typeof headers>>);
+    mockedHeaders.mockResolvedValueOnce(pageRequestHeaders("bella-demo"));
 
     const html = renderToStaticMarkup(await BookingPayPage());
 

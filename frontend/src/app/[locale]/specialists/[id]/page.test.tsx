@@ -26,7 +26,7 @@ import {
   getSpecialistDetailPage,
   type SpecialistDetail,
 } from "@/lib/specialists/getSpecialistDetailPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { pageRequestHeaders, requestHeaders, SALON_HOST } from "@/testing/requestHeaders";
 import { headers } from "next/headers";
 
 import SpecialistDetailPage from "./page";
@@ -60,13 +60,22 @@ beforeEach(() => {
   mockedHeaders.mockReset();
   mockedGetSpecialistDetailPage.mockReset();
 
-  mockedHeaders.mockResolvedValue({
-    get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ReadonlyHeaders stand-in, only .get() is used by page.tsx
-  } as any);
+  mockedHeaders.mockResolvedValue(pageRequestHeaders("bella-demo"));
 });
 
 describe("SpecialistDetailPage", () => {
+  // docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026).
+  it("test_the_salon_comes_from_the_host_not_a_client_header", async () => {
+    mockedHeaders.mockResolvedValue(
+      requestHeaders({ host: SALON_HOST, "x-salon-slug": "other-salon" }),
+    );
+    mockedGetSpecialistDetailPage.mockResolvedValueOnce(specialist());
+
+    await SpecialistDetailPage({ params: paramsOf("7") });
+
+    expect(mockedGetSpecialistDetailPage.mock.calls[0]?.[0]).toBe("bella-demo");
+  });
+
   it("test_invalid_id_calls_not_found", async () => {
     await expect(
       SpecialistDetailPage({ params: paramsOf("not-a-number") }),

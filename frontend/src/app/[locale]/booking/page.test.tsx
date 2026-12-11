@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // notFound() throws in real Next.js to halt rendering — the mock must
 // throw too so this test observes the same control-flow halt, not a
@@ -61,7 +61,7 @@ import {
 } from "@/lib/specialists/getSpecialistDetailPage";
 import { getSpecialistsPage, type Specialist } from "@/lib/specialists/getSpecialistsPage";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
-import { SALON_SLUG_HEADER } from "@/proxy";
+import { pageRequestHeaders, requestHeaders, SALON_HOST } from "@/testing/requestHeaders";
 import { headers } from "next/headers";
 
 import { BookingContactInfoProvider } from "./BookingContactInfoContext";
@@ -108,11 +108,89 @@ function specialistListFixture(overrides: Partial<Specialist> = {}): Specialist 
 }
 
 function mockSlug(slug: string | null) {
-  mockedHeaders.mockResolvedValueOnce({
-    get: (name: string) => (name === SALON_SLUG_HEADER ? slug : null),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ReadonlyHeaders stand-in, only .get() is used by page.tsx
-  } as any);
+  mockedHeaders.mockResolvedValueOnce(pageRequestHeaders(slug));
 }
+
+// docs/DECISIONS.md § Frontend › "Routing and hosts" (decided 11.12.2026):
+// each step branch reads the salon from the host, never a client header.
+describe("BookingPage: the salon comes from the host", () => {
+  beforeEach(() => {
+    mockedHeaders.mockReset();
+    mockedHeaders.mockResolvedValue(
+      requestHeaders({ host: SALON_HOST, "x-salon-slug": "other-salon" }),
+    );
+    mockedGetSpecialistsPage.mockReset();
+    mockedGetSpecialistDetailPage.mockReset();
+    mockedGetServiceDetailPage.mockReset();
+    mockedGetAvailability.mockReset();
+    mockedGetSalonInfoPage.mockReset();
+    mockedGetSalonInfoPage.mockResolvedValue({
+      name: "Bella",
+      currency: "UAH",
+      assistant_enabled: false,
+      assistant_starters: [],
+    });
+  });
+
+  afterEach(() => {
+    // The other blocks queue their own headers per test; leave them no default.
+    mockedHeaders.mockReset();
+  });
+
+  it("test_step_2_service_entry_uses_the_host_salon", async () => {
+    mockedGetSpecialistsPage.mockResolvedValueOnce({
+      specialists: [specialistListFixture()],
+      currentPage: 1,
+      totalPages: 1,
+    });
+
+    await BookingPage({
+      searchParams: searchParamsOf({ entry: "service", service: "5", step: "2" }),
+    });
+
+    expect(mockedGetSpecialistsPage.mock.calls[0]?.[0]).toBe("bella-demo");
+  });
+
+  it("test_step_2_specialist_entry_uses_the_host_salon", async () => {
+    mockedGetSpecialistDetailPage.mockResolvedValueOnce(specialistFixture());
+
+    await BookingPage({
+      searchParams: searchParamsOf({ entry: "specialist", specialist: "9", step: "2" }),
+    });
+
+    expect(mockedGetSpecialistDetailPage.mock.calls[0]?.[0]).toBe("bella-demo");
+  });
+
+  it("test_step_3_uses_the_host_salon", async () => {
+    mockedGetAvailability.mockResolvedValueOnce({ availableTimes: [] });
+
+    await BookingPage({
+      searchParams: searchParamsOf({ entry: "service", service: "5", specialist: "9", step: "3" }),
+    });
+
+    expect(mockedGetAvailability.mock.calls[0]?.[0]).toBe("bella-demo");
+  });
+
+  it("test_step_4_uses_the_host_salon", async () => {
+    mockedGetServiceDetailPage.mockResolvedValueOnce({
+      id: 5,
+      name: "Manicure",
+      duration_minutes: 60,
+    });
+
+    await BookingPage({
+      searchParams: searchParamsOf({
+        entry: "service",
+        service: "5",
+        specialist: "any",
+        step: "4",
+        slot: encodeURIComponent("2026-08-17T09:00:00+03:00"),
+      }),
+    });
+
+    expect(mockedGetServiceDetailPage.mock.calls[0]?.[0]).toBe("bella-demo");
+  });
+});
 
 describe("BookingPage routing skeleton", () => {
   beforeEach(() => {
@@ -740,17 +818,11 @@ describe("BookingPage step 2, entry=specialist: fetches and renders services_det
       assistant_starters: [],
     });
 
-    mockedHeaders.mockResolvedValue({
-      get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ReadonlyHeaders stand-in, only .get() is used by page.tsx
-    } as any);
+    mockedHeaders.mockResolvedValue(pageRequestHeaders("bella-demo"));
   });
 
   it("test_step2_specialist_null_slug_shows_platform_message", async () => {
-    mockedHeaders.mockResolvedValue({
-      get: () => null,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ReadonlyHeaders stand-in, only .get() is used by page.tsx
-    } as any);
+    mockedHeaders.mockResolvedValue(pageRequestHeaders(null));
 
     const element = await BookingPage({
       searchParams: searchParamsOf({ entry: "specialist", specialist: "9" }),

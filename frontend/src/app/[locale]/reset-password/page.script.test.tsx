@@ -16,8 +16,8 @@ vi.mock("./ResetPasswordForm", () => ({
 
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/proxy";
 import { buildFragmentTokenScript, RESET_LINK_SCRIPT_CONFIG } from "@/lib/security/fragmentTokenScript";
+import { pageRequestHeaders } from "@/testing/requestHeaders";
 
 import ResetPasswordPage from "./page";
 
@@ -25,9 +25,7 @@ const mockedHeaders = vi.mocked(headers);
 
 describe("reset-password page script", () => {
   it("test_server_html_contains_the_reset_link_script_before_the_form", async () => {
-    mockedHeaders.mockResolvedValueOnce({
-      get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-    } as unknown as Awaited<ReturnType<typeof headers>>);
+    mockedHeaders.mockResolvedValueOnce(pageRequestHeaders("bella-demo"));
 
     const html = renderToStaticMarkup(await ResetPasswordPage());
 

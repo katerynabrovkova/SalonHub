@@ -15,17 +15,15 @@ vi.mock("./ManageAppointment", () => ({
 
 import { headers } from "next/headers";
 
-import { SALON_SLUG_HEADER } from "@/proxy";
 import { buildFragmentTokenScript, manageTokenScriptConfig } from "@/lib/security/fragmentTokenScript";
+import { pageRequestHeaders } from "@/testing/requestHeaders";
 
 import ManageAppointmentPage from "./page";
 
 const mockedHeaders = vi.mocked(headers);
 
 function withSlug() {
-  mockedHeaders.mockResolvedValueOnce({
-    get: (name: string) => (name === SALON_SLUG_HEADER ? "bella-demo" : null),
-  } as unknown as Awaited<ReturnType<typeof headers>>);
+  mockedHeaders.mockResolvedValueOnce(pageRequestHeaders("bella-demo"));
 }
 
 describe("guest manage page script", () => {
