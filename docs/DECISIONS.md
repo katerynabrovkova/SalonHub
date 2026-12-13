@@ -2673,7 +2673,9 @@ presentation constants are in `docs/design/foundations.md`.
   look until Stage 20, and no text size may share a name with a colour role
   (both make `text-<name>` classes). Button text has its own roles for the
   three button sizes, the same on phone and desktop (decided 13.12.2026):
-  reusing body would grow a medium button to 16 on desktop. Line heights are
+  reusing body would grow a medium button to 16 on desktop. Their line height
+  is 1.2, like the logo's, because a button label is always one line (decided
+  13.12.2026). Line heights are
   part of the text-size tokens and follow common practice, 1.5 for running
   text as WCAG recommends (decided 13.12.2026). The header height is the
   spacing token `--spacing-header`, switching at `lg` like the text sizes

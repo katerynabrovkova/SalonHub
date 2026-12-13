@@ -42,7 +42,7 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 
 ## Token names
 - Colours (Tailwind `--color-*`): bg, card, raised, ink, muted, line, accent, accent-text, on-accent (text on filled buttons), error, success. Glass and shadows are not colour roles (see "Glass and overlays").
-- Text sizes (Tailwind `--text-*`, phone / desktop, line height): title 32 / 40, 1.15; window-title 32 / 32, 1.15; subtitle 24 / 28, 1.15; card-title 22 / 22, 1.15; state-title (the 404 and "Сайт не відповідає" titles) 28 / 40, 1.15; lead (important line) 17 / 18, 1.5; body 15 / 16, 1.5; secondary 14 / 14, 1.5; hint 13 / 13, 1.5; small 12 / 12, 1.5; input 16 / 16, 1.4; rating 40 / 40, 1; logo 20 / 24, 1.2; tag (the "до / після" exception) 10 / 10, 1.2; button-large 16 / 16, button-medium 15 / 15, button-small 14 / 14 (button text for the three button sizes in components.md).
+- Text sizes (Tailwind `--text-*`, phone / desktop, line height): title 32 / 40, 1.15; window-title 32 / 32, 1.15; subtitle 24 / 28, 1.15; card-title 22 / 22, 1.15; state-title (the 404 and "Сайт не відповідає" titles) 28 / 40, 1.15; lead (important line) 17 / 18, 1.5; body 15 / 16, 1.5; secondary 14 / 14, 1.5; hint 13 / 13, 1.5; small 12 / 12, 1.5; input 16 / 16, 1.4; rating 40 / 40, 1; logo 20 / 24, 1.2; tag (the "до / після" exception) 10 / 10, 1.2; button-large 16 / 16, 1.2; button-medium 15 / 15, 1.2; button-small 14 / 14, 1.2 (button text for the three button sizes in components.md).
 - Radii (Tailwind `--radius-*`): Tailwind's own `rounded-full` (fully round), control 14, card 18, window 22, sheet 26, button (fully round, or the control radius when the salon's button shape is soft).
 - Header height: `--spacing-header` (48 / 72, in rem: 3rem / 4.5rem), switching at the same width as the text sizes.
 - Fonts (Tailwind `--font-*`): `--font-sans` is the body stack (Tailwind's default family), `--font-heading` the heading stack. Heading weight: the plain CSS variable `--heading-weight`, outside `@theme` (a `--font-weight-heading` token would generate a `font-heading` utility clashing with the one from `--font-heading`).
@@ -68,7 +68,7 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 - logo: 20 / 24; header height: 48 / 72
 - button text: large 16 / 16, medium 15 / 15, small 14 / 14 (the button sizes in components.md)
 - Named exceptions on the phone: 404 title and "Сайт не відповідає" title 28 (decided 22.11.2026); on desktop they are 40, like the other desktop state-page titles (system.md).
-Line heights: 1.5 for body, secondary, important-line, hint and small text; 1.15 for headings (page, window, subsection, card and state titles); 1.4 for text inside input fields; 1.2 for the logo and the "до / після" tag (always one line); 1 for the big rating number. Heading weights are the ones in "Fonts".
+Line heights: 1.5 for body, secondary, important-line, hint and small text; 1.15 for headings (page, window, subsection, card and state titles); 1.4 for text inside input fields; 1.2 for the logo, the "до / після" tag and button text (always one line); 1 for the big rating number. Heading weights are the ones in "Fonts".
 Define the scale once as CSS variables for the two screen sizes. Phone/desktop switch by viewport width in CSS, not by device type; desktop starts at Tailwind's `lg` (64rem, 1024 px at the default browser font size). Text sizes and radii are in rem.
 
 ## Spacing
