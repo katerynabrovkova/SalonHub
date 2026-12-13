@@ -202,19 +202,183 @@ describe("globals.css breakpoint", () => {
   });
 });
 
-describe("token names", () => {
-  // A name equal to a Tailwind default (text-sm, rounded-lg) would change
-  // every existing page that uses that class; they keep their look until
-  // Stage 20.
-  it("test_no_text_or_radius_token_overrides_a_tailwind_default", () => {
-    const defaults = themeNames(rules(TAILWIND_THEME_CSS));
-    expect(defaults, "Tailwind's theme was read").toContain("--text-sm");
-    expect(defaults, "Tailwind's theme was read").toContain("--radius-lg");
+// docs/DECISIONS.md § Frontend › "Design system" (the elevation and glass
+// levels) and docs/design/components.md § "Elevation and glass tokens".
+// Shadows are two layers: Tailwind copies a --shadow-* token's value into the
+// class, so the token only points at an --elevation-* custom property, which
+// carries the values and their dark overrides (theme.test.ts). Glass, the
+// field and the overlay are @utility classes; blur sizes, the glass-float
+// border and the overlay fill are custom properties, so no length or colour
+// literal is written in a declaration (the hardcoded-values test).
+const SHADOW_LEVELS = ["soft", "float", "menu", "window"] as const;
 
-    const ours = [...themeNames(rules()), ...themeNames(rules(GENERATED_CSS))].filter(
-      (name) => name.startsWith("--text-") || name.startsWith("--radius-"),
+/**
+ * A value with whitespace around `(`, `)` and `,` removed and `0.` written as
+ * `.`, so `rgba(0, 0, 0, 0.12)` and `rgba(0,0,0,.12)` compare equal.
+ */
+const normalize = (value: string | undefined): string =>
+  (value ?? "").replace(/\s*([(),])\s*/g, "$1").replace(/(?<![\d.])0\.(?=\d)/g, ".");
+
+/** The one `@utility <name>` rule. */
+function utilityRule(all: CssRule[], name: string): CssRule {
+  const found = all.filter((rule) => rule.path.length === 1 && rule.path[0] === `@utility ${name}`);
+  expect(found, `@utility ${name}`).toHaveLength(1);
+  return found[0];
+}
+
+/**
+ * The value of a custom property declared exactly once, in a rule on :root
+ * (a selector list such as `:root, ::backdrop` is allowed); the same in both
+ * themes, so no other rule may declare it.
+ */
+function rootProperty(all: CssRule[], property: string): string {
+  const found = all.filter((rule) => declares(rule, property));
+  expect(
+    found.map((rule) => rule.path),
+    `${property}: declared once`,
+  ).toHaveLength(1);
+  const { path } = found[0];
+  expect(path, `${property} at the top level`).toHaveLength(1);
+  expect(
+    path[0].split(",").map((selector) => selector.trim()),
+    `${property} on :root`,
+  ).toContain(":root");
+  return valueIn(found[0], property) ?? "";
+}
+
+/**
+ * The backdrop filter of `rule`: `-webkit-backdrop-filter` (Safari before 18)
+ * declared before `backdrop-filter`, both once, with the same value.
+ */
+function backdropFilter(rule: CssRule, name: string): string {
+  const names = rule.declarations.map(([property]) => property);
+  const prefixed = names.indexOf("-webkit-backdrop-filter");
+  const plain = names.indexOf("backdrop-filter");
+  expect(prefixed, `${name}: -webkit-backdrop-filter`).toBeGreaterThanOrEqual(0);
+  expect(plain, `${name}: backdrop-filter`).toBeGreaterThanOrEqual(0);
+  expect(prefixed, `${name}: -webkit-backdrop-filter before backdrop-filter`).toBeLessThan(plain);
+  expect(names.filter((property) => property.endsWith("backdrop-filter")), name).toHaveLength(2);
+  expect(normalize(valueIn(rule, "backdrop-filter")), `${name}: the same value`).toBe(
+    normalize(valueIn(rule, "-webkit-backdrop-filter")),
+  );
+  return valueIn(rule, "backdrop-filter") ?? "";
+}
+
+const GLASS_LEVELS = [
+  {
+    name: "glass-window",
+    fill: 88,
+    blur: "blur(var(--glass-window-blur))",
+    blurSizes: { "--glass-window-blur": "14px" },
+    border: null,
+  },
+  {
+    name: "glass-float",
+    fill: 72,
+    blur: "blur(var(--glass-float-blur)) saturate(1.3)",
+    blurSizes: { "--glass-float-blur": "22px" },
+    border: "1px solid color-mix(in srgb, var(--color-raised) 60%, transparent)",
+  },
+] as const;
+
+describe("globals.css elevation and glass", () => {
+  it.each(SHADOW_LEVELS)("test_shadow_token_points_at_its_elevation_level_(%s)", (level) => {
+    const property = `--shadow-${level}`;
+
+    const [value] = phoneAndDesktop(rules(), property, false);
+    expect(value, property).toBe(`var(--elevation-${level})`);
+  });
+
+  it.each(GLASS_LEVELS)("test_glass_level_fill_blur_and_border_($name)", (level) => {
+    const all = rules();
+    const rule = utilityRule(all, level.name);
+
+    expect(normalize(valueIn(rule, "background-color")), `${level.name} fill`).toBe(
+      normalize(`color-mix(in srgb, var(--color-bg) ${level.fill}%, transparent)`),
+    );
+    expect(normalize(backdropFilter(rule, level.name)), `${level.name} backdrop`).toBe(
+      normalize(level.blur),
+    );
+    for (const [property, size] of Object.entries(level.blurSizes)) {
+      expect(rootProperty(all, property), property).toBe(size);
+    }
+    if (level.border === null) {
+      expect(declares(rule, "border"), `${level.name} has no border`).toBe(false);
+    } else {
+      expect(valueIn(rule, "border"), `${level.name} border`).toBe("var(--glass-float-border)");
+      expect(normalize(rootProperty(all, "--glass-float-border"))).toBe(normalize(level.border));
+    }
+  });
+
+  it("test_field_fill_is_ink_6_percent_into_bg_without_border_or_shadow", () => {
+    const rule = utilityRule(rules(), "field");
+
+    expect(normalize(valueIn(rule, "background-color"))).toBe(
+      normalize("color-mix(in srgb, var(--color-ink) 6%, var(--color-bg))"),
+    );
+    expect(valueIn(rule, "border-radius")).toBe("var(--radius-control)");
+    const names = rule.declarations.map(([property]) => property);
+    expect(
+      names.filter((property) => property.startsWith("border") && property !== "border-radius"),
+      "no border",
+    ).toEqual([]);
+    expect(
+      names.filter((property) => property.includes("shadow") || property.includes("filter")),
+      "no shadow and no blur",
+    ).toEqual([]);
+  });
+
+  it("test_overlay_fill_and_backdrop_blur", () => {
+    const all = rules();
+    const rule = utilityRule(all, "overlay");
+
+    expect(valueIn(rule, "background-color")).toBe("var(--overlay-fill)");
+    expect(normalize(rootProperty(all, "--overlay-fill"))).toBe(normalize("rgba(30,22,18,.25)"));
+    expect(normalize(backdropFilter(rule, "overlay"))).toBe(normalize("blur(var(--overlay-blur))"));
+    expect(rootProperty(all, "--overlay-blur")).toBe("6px");
+  });
+});
+
+describe("token names", () => {
+  // A name equal to a Tailwind default (text-sm, rounded-lg, shadow-sm) would
+  // change every existing page that uses that class; they keep their look
+  // until Stage 20.
+  it("test_no_token_overrides_a_tailwind_default", () => {
+    const defaults = themeNames(rules(TAILWIND_THEME_CSS));
+    const namespaces = [
+      "--text-",
+      "--radius-",
+      "--shadow-",
+      "--inset-shadow-",
+      "--drop-shadow-",
+      "--text-shadow-",
+      "--blur-",
+    ];
+    for (const namespace of namespaces) {
+      expect(defaults, `Tailwind's theme was read (${namespace}sm)`).toContain(
+        namespace === "--radius-" ? "--radius-lg" : `${namespace}sm`,
+      );
+    }
+
+    const ours = [...themeNames(rules()), ...themeNames(rules(GENERATED_CSS))].filter((name) =>
+      namespaces.some((namespace) => name.startsWith(namespace)),
     );
     expect(ours.filter((name) => defaults.has(name))).toEqual([]);
+  });
+
+  // --shadow-* levels and --color-* colours both generate shadow-<name>
+  // classes (shadow-card is already "a shadow in the card colour").
+  it("test_no_shadow_level_shares_a_name_with_a_colour", () => {
+    const colours = new Set([
+      ...namespaceNames(allNames(rules()), "color"),
+      ...namespaceNames(allNames(rules(GENERATED_CSS)), "color"),
+      ...namespaceNames(themeNames(rules(TAILWIND_THEME_CSS)), "color"),
+    ]);
+    expect(colours, "colours were read").toContain("card");
+
+    const shadows = namespaceNames(themeNames(rules()), "shadow");
+    expect([...shadows].sort(), "the shadow levels").toEqual([...SHADOW_LEVELS].sort());
+    expect(shadows.filter((name) => colours.has(name))).toEqual([]);
   });
 
   // --text-* sizes and --color-* colours both generate text-<name> classes.

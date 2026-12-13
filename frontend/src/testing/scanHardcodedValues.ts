@@ -191,7 +191,10 @@ function hintFor(category: Category, token: string): string {
         "rounded-button or rounded-full (foundations.md § Radii)"
       );
     case "shadow-blur":
-      return "no shadow or blur token yet: the levels are in foundations.md § Glass and overlays";
+      return (
+        "use shadow-soft, shadow-float, shadow-menu or shadow-window for shadows, and " +
+        "glass-window, glass-float or overlay for blurs (components.md § Elevation and glass tokens)"
+      );
     case "arbitrary":
       return (
         "use a token; a fixed size is defined once as a custom property in globals.css and " +

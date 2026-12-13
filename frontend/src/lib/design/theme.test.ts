@@ -100,3 +100,60 @@ describe("theme rule in globals.css", () => {
     });
   });
 });
+
+// docs/design/components.md § "Elevation and glass tokens" and
+// docs/DECISIONS.md § Frontend › "Design system" (the elevation and glass
+// levels): the shadow values live in --elevation-* custom properties (the
+// --shadow-* tokens only point at them, globals.tokens.test.ts), light on
+// :root and dark under the theme rule's two selectors. Dark soft and menu are
+// rgb(241,231,218) at exactly 0.45 of the light opacity; float is the same in
+// both themes, so it has no dark override; dark window adds the top edge and
+// the glow (decided 03.12.2026).
+const WINDOW_LIGHT = "0 24px 60px rgba(40,20,14,.28)";
+const ELEVATION_LEVELS = [
+  {
+    level: "soft",
+    light: "0 2px 10px rgba(59,42,32,.07)",
+    dark: "0 2px 10px rgba(241,231,218,.0315)",
+  },
+  { level: "float", light: "0 8px 24px rgba(0,0,0,.12)", dark: null },
+  {
+    level: "menu",
+    light: "0 12px 32px rgba(59,42,32,.16)",
+    dark: "0 12px 32px rgba(241,231,218,.072)",
+  },
+  {
+    level: "window",
+    light: WINDOW_LIGHT,
+    dark:
+      `${WINDOW_LIGHT}, inset 0 1px 0 rgba(241,231,218,.24), ` +
+      "inset 0 0 0 1px rgba(241,231,218,.07), 0 0 44px 2px rgba(241,231,218,.11)",
+  },
+] as const;
+
+/**
+ * A value with whitespace around `(`, `)` and `,` removed and `0.` written as
+ * `.`, so `rgba(0, 0, 0, 0.12)` and `rgba(0,0,0,.12)` compare equal.
+ */
+const normalize = (value: string): string =>
+  value.replace(/\s*([(),])\s*/g, "$1").replace(/(?<![\d.])0\.(?=\d)/g, ".");
+
+describe("elevation levels in globals.css", () => {
+  it.each(ELEVATION_LEVELS)("test_elevation_light_and_dark_values_($level)", (row) => {
+    const { level, light, dark } = row;
+    const found = rulesDeclaring(readGlobals(), `--elevation-${level}`);
+    const normalized = Object.fromEntries(
+      Object.entries(found).map(([key, value]) => [key, normalize(value)]),
+    );
+
+    expect(normalized).toEqual(
+      dark === null
+        ? { [keyOf(LIGHT)]: normalize(light) }
+        : {
+            [keyOf(LIGHT)]: normalize(light),
+            [keyOf(DEVICE_DARK)]: normalize(dark),
+            [keyOf(CHOSEN_DARK)]: normalize(dark),
+          },
+    );
+  });
+});

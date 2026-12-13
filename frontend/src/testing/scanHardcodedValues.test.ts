@@ -220,6 +220,28 @@ describe("scanSource: what counts", () => {
     ]);
   });
 
+  // The elevation and glass levels (docs/design/components.md § "Elevation
+  // and glass tokens") are the tokens to use instead.
+  it("test_shadow_and_blur_hints_name_the_elevation_and_glass_tokens", () => {
+    const hintFor = (className: string): string =>
+      scanSource(`<div className="${className}" />`, "Example.tsx")[0]?.hint ?? "";
+    for (const className of ["shadow-lg", "backdrop-blur-md"]) {
+      const hint = hintFor(className);
+      expect(hint, className).not.toMatch(/no shadow or blur token yet/);
+      for (const token of [
+        "shadow-soft",
+        "shadow-float",
+        "shadow-menu",
+        "shadow-window",
+        "glass-window",
+        "glass-float",
+        "overlay",
+      ]) {
+        expect(hint, `${className} names ${token}`).toMatch(new RegExp(`\\b${token}\\b`));
+      }
+    }
+  });
+
   // P15
   it("test_class_fragments_ending_in_a_utility_prefix_count_but_ids_do_not", () => {
     expect(
