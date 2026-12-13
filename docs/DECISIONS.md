@@ -331,6 +331,9 @@ When an item is done, delete its line here and update its topic section.
 - Consider a thin scrollbar in palette colours (`scrollbar-width`,
   `scrollbar-color`), decided with the page designs; not so thin it is hard
   to grab (decided 13.12.2026). [Frontend: Design system]
+- The chat error card's backdrop brightness .93 (`docs/design/components.md`
+  § "Cards and banners") becomes a token with the chat redesign; it is not
+  one of the Stage 18 levels (decided 13.12.2026). [Frontend: Design system]
 
 #### Frontend error handling (found 17.11.2026, fix with the Stage 20 redesign at the latest)
 
@@ -2556,16 +2559,39 @@ presentation constants are in `docs/design/foundations.md`.
 - **Stage 18 builds the foundation only:** tokens as CSS variables (the
   colours generated, see below; type scale, radii, button shape, header
   height and the elevation and glass levels in `globals.css`), the theme
-  mechanism and the fonts. The elevation and glass levels are those of
-  `docs/design/components.md` § "Elevation and glass tokens": the shadow
-  levels, glass-window, glass-float, the field fill and shadow, and the
-  dark-theme top-edge highlight and glow (decided 13.12.2026, as a sub-step
-  before the showcase). Reason: they were already decided for Stage 18, the
-  showcase shows glass and field samples, and Stage 20 cannot use shadows
-  without them, since the hardcoded-values test counts Tailwind's default
-  shadows. Existing pages keep
+  mechanism and the fonts. Existing pages keep
   their current Tailwind classes until their Stage 20 redesign, and `body`
   keeps today's background and text colours until then, gaining only the visitor's theme choice (the rule below).
+- **The elevation and glass levels** are those of
+  `docs/design/components.md` § "Elevation and glass tokens": the shadow
+  levels, glass-window, glass-float, the field fill, the overlay behind
+  windows and sheets, and the dark-theme top edge and glow of shadow-window
+  (decided 13.12.2026, as a sub-step before the showcase). Reason: they were
+  already decided for Stage 18, the showcase shows glass and field samples,
+  and Stage 20 cannot use shadows or blurs without them, since the
+  hardcoded-values test counts Tailwind's default shadows and blurs. Decided
+  for them on 13.12.2026:
+  - Dark shadow opacities are exactly the light value × 0.45, as the
+    mockups compute them (not rounded).
+  - The field (from the approved mockups): fill color-mix of ink 6% into bg,
+    the same formula in both themes, no border, no shadow, the control
+    radius. Its focus state comes with the field components in Stage 20.
+  - The glass-float border is the raised colour at 60% in both themes:
+    raised is white in every light palette, so light is unchanged and the
+    border needs no dark rule. The dark result is judged on the showcase.
+  - Glass has no separate "highlight" token: no values exist for it.
+  - Shadows are two layers: `@theme static` `--shadow-*` tokens whose value
+    is `var(--elevation-*)`, with the real values (and their dark overrides
+    under the theme selectors) in `--elevation-*` custom properties. Reason:
+    Tailwind copies a shadow token's value into the class, so a dark
+    override of `--shadow-*` itself would never reach it.
+  - Glass and the overlay are `@utility` classes, `-webkit-backdrop-filter`
+    written before `backdrop-filter` (Safari before 18 needs the prefix, and
+    the dev build adds no prefixes to hand-written CSS). Blur sizes and the
+    glass-float border are custom properties, so no length is written in a
+    declaration and the hardcoded-values test stays clean.
+- **Browser minimum: Safari / iOS 16.4** (decided 13.12.2026), Tailwind v4's
+  own minimum. Features above it are not used without a fallback.
 - **Desktop starts at Tailwind `lg` (64rem)** everywhere, with no breakpoint
   of our own: the text sizes and header height switch there, and the
   assistant panel's padding and the widget's `matchMedia` use 64rem instead of
@@ -2579,7 +2605,8 @@ presentation constants are in `docs/design/foundations.md`.
   completeness and contrast tests cannot drift apart. The Stage 20 HTML
   emails (Python) read the same file. The generated CSS writes each dark
   value twice, under the device media query and under
-  `[data-theme="dark"]`; CSS `light-dark()` is not used.
+  `[data-theme="dark"]`; CSS `light-dark()` is not used: it needs iOS 17.5,
+  above the browser minimum.
 - **Light or dark is the visitor's choice; the salon picks only the
   palette** (one of five). By default the device setting
   (`prefers-color-scheme`), handled in CSS so the page never flashes the
@@ -2686,7 +2713,9 @@ presentation constants are in `docs/design/foundations.md`.
   browser font size (decided 13.12.2026). None of their names may be a
   Tailwind default (`text-sm`, `rounded-lg`...), so existing pages keep their
   look until Stage 20, and no text size may share a name with a colour role
-  (both make `text-<name>` classes). Button text has its own roles for the
+  (both make `text-<name>` classes). Likewise no shadow level may share a
+  name with a colour role (both make `shadow-<name>` classes), so the card
+  level is `shadow-soft`, not `shadow-card` (decided 13.12.2026). Button text has its own roles for the
   three button sizes, the same on phone and desktop (decided 13.12.2026):
   reusing body would grow a medium button to 16 on desktop. Their line height
   is 1.2, like the logo's, because a button label is always one line (decided

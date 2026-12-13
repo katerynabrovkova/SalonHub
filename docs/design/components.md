@@ -4,13 +4,15 @@ Shared building blocks. Sizes are phone / desktop where they differ. All values 
 
 ## Elevation and glass tokens
 The mockups contain many near-identical shadows and glass mixes; code uses only these named levels:
-- shadow-card: 0 2px 10px rgba(59,42,32,.07) (cards that need a lift, e.g. "Відповідь салону", summary cards)
+- shadow-soft: 0 2px 10px rgba(59,42,32,.07) (cards that need a lift, e.g. "Відповідь салону", summary cards)
 - shadow-float: 0 8px 24px rgba(0,0,0,.12) (floating round buttons, capsule messages, chat error cards)
 - shadow-menu: 0 12px 32px rgba(59,42,32,.16) (dropdowns: language, account, filters)
 - shadow-window: 0 24px 60px rgba(40,20,14,.28) (windows and sheets, "deep" shadow, no border)
 - glass-window: bg 88%, blur 14px (windows, sheets)
-- glass-float: bg 72%, blur 22px, saturate 1.3, 1px white border at ~60% (capsules, floating buttons, offline plate, chat)
-In the dark theme shadow-card and shadow-menu use rgba(241,231,218) at 0.45 of the light opacity; shadow-window (rgb(40,20,14)) and shadow-float (pure black) stay as recorded in both themes (see foundations.md).
+- glass-float: bg 72%, blur 22px, saturate 1.3, 1px border in the palette's raised colour at 60%, in both themes (capsules, floating buttons, offline plate, chat)
+- field: fill color-mix(ink 6%, bg), the same formula in both themes; no border, no shadow (Fields below)
+- overlay: rgba(30,22,18,.25) with backdrop blur 6px, the same in both themes (foundations.md § Glass and overlays)
+In the dark theme shadow-soft and shadow-menu use rgba(241,231,218) at exactly 0.45 of the light opacity: shadow-soft .0315, shadow-menu .072; shadow-window (rgb(40,20,14)) and shadow-float (pure black) stay as recorded in both themes (see foundations.md).
 In the dark theme windows and bottom sheets also get a light top edge and a soft light glow, added to shadow-window (decided 03.12.2026): edge inset 0 1px 0 rgba(241,231,218,.24) plus inset 0 0 0 1px rgba(241,231,218,.07); glow 0 0 44px 2px rgba(241,231,218,.11). Their glass-window surface and the overlay stay as recorded; the light theme has neither.
 
 ## Buttons
@@ -24,7 +26,7 @@ Size depends on role, not on the page. Touch target is at least 44 everywhere.
 - Text actions: an action equal in weight to the main button ("Скасувати запис", "Вийти з акаунта", "Деталі ›", "Обрати іншу майстриню", "Усі відгуки", "Інший день або час") is 15. A helper link next to a field or form ("Забули пароль?", "Надіслати ще раз", "Вказали не ту адресу? Змінити", "Змінити") is 13, accent. A link inside a sentence takes the sentence size. "Читати далі" is accent 13, no underline. "Спробувати ще раз" is error colour, no underline. Exception: actions in chat error cards (including "Спробувати ще раз") are accent and underlined (assistant.md).
 
 ## Fields
-- Translucent field everywhere, on pages and in windows: semi-transparent white fill, white edge, soft shadow, no backdrop blur, light glow while typing. Height 50, radius 14, text 16.
+- The same field everywhere, on pages and in windows: the field fill (color-mix(ink 6%, bg), the same formula in light and dark), no border, no shadow, no backdrop blur. Height 50, the control radius (14), text 16. The focus state is designed with the field components in Stage 20.
 - Label above the field, 13, with 8 to the field.
 - Every field that can fail has a reserved line underneath so nothing shifts. The field itself does not change on error (no red border or fill). The hint line under the field (e.g. "Щонайменше 8 символів.") turns into the error text in the error colour, weight 500; nothing shifts. (decided 16.11.2026)
 - Exception: the service search line keeps its own simpler style (thin border, own "Очистити" cross instead of the browser one; hide the browser's search cross).
@@ -63,7 +65,7 @@ Desktop:
 
 ## Cards and banners
 - Card: card background, radius 18, padding 16, no border.
-- Review card (same on the home page and "Усі відгуки"): circle with initial in an accent tint; name 15 and stars on the right in one line; "процедура · майстриня · дата" 12 muted; text. On the home page the card is 280 wide, scrolls sideways, text clamped to 4 lines with "Читати далі". Salon reply block, after v1 (designed; shown only when a reply exists): radius 14, background 9% of ink on bg, shadow-card, padding 12, label "Відповідь салону" 12 muted, text 13.
+- Review card (same on the home page and "Усі відгуки"): circle with initial in an accent tint; name 15 and stars on the right in one line; "процедура · майстриня · дата" 12 muted; text. On the home page the card is 280 wide, scrolls sideways, text clamped to 4 lines with "Читати далі". Salon reply block, after v1 (designed; shown only when a reply exists): radius 14, background 9% of ink on bg, shadow-soft, padding 12, label "Відповідь салону" 12 muted, text 13.
 - Chat error cards: glass as other chat cards, shadow-float, and the content seen through the glass slightly darkened (backdrop brightness .93); same on phone, desktop and dark theme.
 - Banner "Підтвердіть пошту" in "Мої записи": desktop 560 wide, centred under the title, padding 12 / 16.
 

@@ -16,10 +16,10 @@ Same layout as light; only colours change.
 - accent fill #7E2335 (buttons), accent text #E0A3AD (links, stars, icons); text on filled buttons is the palette's ink (#F1E7DA)
 - error #E8858A, success #86C79C, the same in all five palettes
 - icon circle: color-mix(#F1E7DA 14%, bg), icon in accent text colour
-- card and field borders use the palette's line token; thin dividers, sheet handles and frames use the fixed tint rgb(241,231,218) in all five palettes: dividers 15%, sheet handles 25%, frames at the alpha given where they are specified
+- card borders use the palette's line token (fields have no border); thin dividers, sheet handles and frames use the fixed tint rgb(241,231,218) in all five palettes: dividers 15%, sheet handles 25%, frames at the alpha given where they are specified
 - shadows: same places and sizes as light. Window and sheet shadows keep rgb(40,20,14) at their recorded alphas, and the pure-black shadow-float stays as recorded, in both themes; only the other levels use colour rgba(241,231,218) at 0.45 of the light opacity
 - windows and bottom sheets get a light top edge and a soft light glow, added to the window/sheet shadow, because shadows and dimming are invisible on a dark background (decided 03.12.2026): edge inset 0 1px 0 rgba(241,231,218,.24) plus inset 0 0 0 1px rgba(241,231,218,.07); glow 0 0 44px 2px rgba(241,231,218,.11). The window surface and the overlay behind it stay as recorded; the light theme has neither
-- glass is dark (based on the dark bg); its thin border and highlight are tinted with the palette's raised colour
+- glass is dark (based on the dark bg); the glass-float border is the palette's raised colour at 60%, as in light
 
 ## Palettes (the salon picks one; default is "Бордо і крем")
 The salon picks only the palette. Light or dark is the visitor's choice: by default the device setting (prefers-color-scheme), overridden by the visitor's light / dark toggle (see docs/DECISIONS.md).
@@ -42,6 +42,8 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 
 ## Token names
 - Colours (Tailwind `--color-*`): bg, card, raised, ink, muted, line, accent, accent-text, on-accent (text on filled buttons), error, success. Glass and shadows are not colour roles (see "Glass and overlays").
+- Shadows (Tailwind `--shadow-*`, values in components.md § "Elevation and glass tokens"): soft, float, menu, window. No shadow name equals a colour role (`shadow-card` already means a shadow in the card colour).
+- Glass and surfaces (classes of their own): glass-window, glass-float, field, overlay (values in components.md).
 - Text sizes (Tailwind `--text-*`, phone / desktop, line height): title 32 / 40, 1.15; window-title 32 / 32, 1.15; subtitle 24 / 28, 1.15; card-title 22 / 22, 1.15; state-title (the 404 and "Сайт не відповідає" titles) 28 / 40, 1.15; lead (important line) 17 / 18, 1.5; body 15 / 16, 1.5; secondary 14 / 14, 1.5; hint 13 / 13, 1.5; small 12 / 12, 1.5; input 16 / 16, 1.4; rating 40 / 40, 1; logo 20 / 24, 1.2; tag (the "до / після" exception) 10 / 10, 1.2; button-large 16 / 16, 1.2; button-medium 15 / 15, 1.2; button-small 14 / 14, 1.2 (button text for the three button sizes in components.md).
 - Radii (Tailwind `--radius-*`): Tailwind's own `rounded-full` (fully round), control 14, card 18, window 22, sheet 26, button (fully round, or the control radius when the salon's button shape is soft).
 - Header height: `--spacing-header` (48 / 72, in rem: 3rem / 4.5rem), switching at the same width as the text sizes.
@@ -79,9 +81,9 @@ Only five: fully round (toggles always; buttons, capsules and chips while the sa
 
 ## Glass and overlays
 - Glass is used only for things that float over the page (capsule messages, floating buttons, chat, windows). Page content (services, masters, reviews) is never glass.
-- Glass fill comes from the palette's bg (glass-window bg 88%, glass-float bg 72%, components.md). The thin glass border and highlight are tinted white in light and with the palette's raised colour in dark.
-- Shadows use two fixed tints, the same in all five palettes: rgb(40,20,14) for window and sheet shadows (shadow-window), and rgb(59,42,32) in light / rgb(241,231,218) in dark for the other levels, each at its alpha in components.md. A level that is pure black (shadow-float) stays as it is.
-- Overlay behind every window and sheet: rgba(30,22,18,.25) with backdrop blur 6px, on phone and desktop. Exceptions: the desktop "Звʼязатися" window and chat have no overlay; the full-screen work viewer has its own dark background.
+- Glass fill comes from the palette's bg (glass-window bg 88%, glass-float bg 72%, components.md). The glass-float border is the palette's raised colour at 60% in both themes (raised is white in every light palette).
+- Shadows use two fixed tints, the same in all five palettes: rgb(40,20,14) for window and sheet shadows (shadow-window), and rgb(59,42,32) in light / rgb(241,231,218) in dark for shadow-soft and shadow-menu, each at its alpha in components.md. A level that is pure black (shadow-float) stays as it is.
+- Overlay behind every window and sheet: rgba(30,22,18,.25) with backdrop blur 6px, on phone and desktop, in both themes (decided 25.11.2026). Exceptions: the desktop "Звʼязатися" window and chat have no overlay; the full-screen work viewer has its own dark background.
 - Top tint on every page: linear-gradient(to bottom, color-mix(accent 12%, bg), bg 300px) on phone, 420px on desktop, in all themes and palettes. Pages "Сайт не відповідає" and "Такого салону немає" have their own glow instead.
 
 ## Large illustrations
