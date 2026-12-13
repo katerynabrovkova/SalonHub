@@ -302,7 +302,7 @@ When an item is done, delete its line here and update its topic section.
 - Theme toggle (decided 03.12.2026: Stage 18 builds only the mechanism):
   its look and place are designed and built here. [Frontend: Design system]
 - The exception list of the "no hardcoded colours or arbitrary sizes in
-  components" test is empty at the end of the stage (decided 03.12.2026).
+  the frontend source" test is empty at the end of the stage (decided 03.12.2026).
   [Frontend: Design system]
 - Cabinet pay route for account bookings: opens the bank payment directly,
   login first if needed, the same error screens as "Мої записи"; the
@@ -2699,13 +2699,33 @@ presentation constants are in `docs/design/foundations.md`.
   every role token; the contrast of every text-on-surface pair (ink, muted,
   accent text, error and success on bg, card and raised; button text on the
   accent fill) is at least 4.5 in all 10 variants; no hardcoded colours or
-  arbitrary sizes in components, with today's files in an exception list
-  that may only shrink and must be empty at the end of Stage 20 (see
-  register). That test counts hex and rgb literals, arbitrary `[...]`
-  values, Tailwind's palette colours (such as `stone-500`), Tailwind's
-  default text sizes and radii (such as `text-sm`, `rounded-lg`), and
-  spacing outside 4/8/12/16/24/32/48.
-  `frontend/src/app/palettes.generated.css` and `frontend/scripts/generate-palette-css.mjs` are permanently excluded from that test because they hold hex values by design; they never go into the exception list that must be empty at the end of Stage 20.
+  arbitrary sizes in the frontend source, with today's files in an exception
+  list that may only shrink and must be empty at the end of Stage 20 (see
+  register). That test counts hex and rgb literals and colours written as
+  hsl, oklch, lab or hwb, arbitrary `[...]` values, Tailwind's palette
+  colours (such as `stone-500`), Tailwind's default text sizes, radii,
+  shadows and blurs (such as `text-sm`, `rounded-lg`, `shadow-lg`), spacing
+  outside 4/8/12/16/24/32/48, px values and `fontFamily` in inline style
+  objects (fonts come only from `fonts.ts`), and class fragments ending in a
+  known utility prefix right before `${` (Tailwind never generates such
+  classes). Not counted: the `w-(--var)` shorthand (the way to use a fixed
+  size defined once in `globals.css`), zero steps (`p-0`, `m-0`, `gap-0`)
+  and `rounded-none` (decided 13.12.2026). It scans every `.ts`/`.tsx`
+  under `frontend/src` and `globals.css`, where custom property
+  definitions are allowed (values are defined there) and ordinary
+  declarations with colour literals or lengths count. Excluded: tests and
+  `src/testing` (fixtures hold colours legitimately), `messages` (copy, not
+  styles), `public` and config files outside `src` (not UI source), and
+  permanently `frontend/src/app/palettes.generated.css` and
+  `frontend/scripts/generate-palette-css.mjs`, which hold hex values by
+  design and never go into the exception list (decided 13.12.2026). The
+  list is `frontend/src/testing/hardcodedValueExceptions.ts`, counts per
+  file and per category, and the tree must match it exactly: a count that
+  grows, a new file with findings, a drop the list was not lowered for and a
+  stale entry each fail with their own message. The test cannot stop
+  someone raising a number in the list, so shrink-only across commits rests
+  on reviewing that file's diff: its numbers may only go down (decided
+  13.12.2026).
 
 ### API client
 
