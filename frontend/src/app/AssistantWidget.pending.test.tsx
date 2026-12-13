@@ -27,6 +27,7 @@ vi.mock("@/lib/assistant/assistantApi", () => ({
 import { ApiError } from "@/lib/api/errors";
 import type { AssistantEvent, AssistantHistoryMessage } from "@/lib/assistant/assistantApi";
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
+import { stubMatchMedia } from "@/testing/matchMedia";
 
 import AssistantWidget from "./AssistantWidget";
 
@@ -47,27 +48,11 @@ const OLD: AssistantHistoryMessage[] = [
 const mockedHistory = vi.mocked(getAssistantHistory);
 const mockedSend = vi.mocked(sendAssistantMessage);
 
-function stubMatchMedia() {
-  window.matchMedia = vi.fn((query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    return {
-      matches: min !== null && 1280 >= Number(min[1]),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    } as unknown as MediaQueryList;
-  });
-}
-
 beforeEach(() => {
   sessionStorage.clear();
   nav.pathname = "/services";
   nav.search = "";
-  stubMatchMedia();
+  stubMatchMedia(() => 1280);
   mockedHistory.mockReset();
   mockedSend.mockReset();
   mockedHistory.mockResolvedValue([]);

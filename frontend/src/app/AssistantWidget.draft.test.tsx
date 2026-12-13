@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/api/errors";
 import type { AssistantEvent } from "@/lib/assistant/assistantApi";
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
 import { end } from "@/lib/navigation/pendingNavigation";
+import { stubMatchMedia } from "@/testing/matchMedia";
 
 import AssistantWidget from "./AssistantWidget";
 import NavigationProgress from "./NavigationProgress";
@@ -44,29 +45,13 @@ let viewportWidth = DESKTOP_WIDTH;
 const mockedHistory = vi.mocked(getAssistantHistory);
 const mockedSend = vi.mocked(sendAssistantMessage);
 
-function stubMatchMedia() {
-  window.matchMedia = vi.fn((query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    return {
-      matches: min !== null && viewportWidth >= Number(min[1]),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    } as unknown as MediaQueryList;
-  });
-}
-
 beforeEach(() => {
   sessionStorage.clear();
   nav.pathname = "/services";
   nav.search = "";
   window.history.replaceState(null, "", "/services");
   viewportWidth = DESKTOP_WIDTH;
-  stubMatchMedia();
+  stubMatchMedia(() => viewportWidth);
   mockedHistory.mockReset();
   mockedSend.mockReset();
   mockedHistory.mockResolvedValue([]);

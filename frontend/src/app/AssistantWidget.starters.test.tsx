@@ -31,6 +31,7 @@ vi.mock("@/lib/assistant/assistantApi", () => ({
 // Imported after the mocks above so the mocked modules are what the widget sees.
 import type { AssistantEvent, AssistantHistoryMessage } from "@/lib/assistant/assistantApi";
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
+import { stubMatchMedia } from "@/testing/matchMedia";
 
 import AssistantWidget from "./AssistantWidget";
 
@@ -59,21 +60,8 @@ const mockedSend = vi.mocked(sendAssistantMessage);
 
 let desktop = true;
 
-function stubMatchMedia() {
-  window.matchMedia = vi.fn((query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    const width = desktop ? 1280 : 390;
-    return {
-      matches: min !== null && width >= Number(min[1]),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    } as unknown as MediaQueryList;
-  });
+function stubViewport() {
+  stubMatchMedia(() => (desktop ? 1280 : 390));
 }
 
 function renderWidget(starters: string[] = STARTERS) {
@@ -152,7 +140,7 @@ beforeEach(() => {
   sessionStorage.clear();
   nav.pathname = "/services";
   desktop = true;
-  stubMatchMedia();
+  stubViewport();
   mockedHistory.mockReset();
   mockedSend.mockReset();
   mockedHistory.mockResolvedValue([]);
@@ -336,7 +324,7 @@ describe("AssistantWidget starter questions: a tap sends (17.7c)", () => {
 
   it("test_tap_focuses_the_input_on_desktop", async () => {
     desktop = true;
-    stubMatchMedia();
+    stubViewport();
     const { user } = renderWidget();
     await openChat(user);
     sendStaysStreaming();
@@ -350,7 +338,7 @@ describe("AssistantWidget starter questions: a tap sends (17.7c)", () => {
 
   it("test_tap_blurs_the_input_on_the_phone", async () => {
     desktop = false;
-    stubMatchMedia();
+    stubViewport();
     const { user } = renderWidget();
     await openChat(user);
     // Precondition: opening the chat focused the input.

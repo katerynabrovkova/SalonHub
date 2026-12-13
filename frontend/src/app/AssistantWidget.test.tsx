@@ -37,6 +37,7 @@ import type { AssistantEvent } from "@/lib/assistant/assistantApi";
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
 import { readConversationExpired, readSessionId, storeSessionId } from "@/lib/assistant/sessionId";
 import { end } from "@/lib/navigation/pendingNavigation";
+import { stubMatchMedia } from "@/testing/matchMedia";
 
 import AssistantWidget from "./AssistantWidget";
 import NavigationProgress from "./NavigationProgress";
@@ -68,30 +69,6 @@ const DESKTOP_WIDTH = 1280;
 
 let viewportWidth = DESKTOP_WIDTH;
 
-// jsdom has no matchMedia. Answer min-width / max-width queries against
-// viewportWidth, so the widget can use any query form for the lg (1024 px)
-// breakpoint.
-function stubMatchMedia() {
-  window.matchMedia = vi.fn((query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    const max = /max-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
-    const matches =
-      (min === null || viewportWidth >= Number(min[1])) &&
-      (max === null || viewportWidth <= Number(max[1])) &&
-      (min !== null || max !== null);
-    return {
-      matches,
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    } as unknown as MediaQueryList;
-  });
-}
-
 function renderWidget(salonName = "Bella") {
   const user = userEvent.setup();
   const result = render(<AssistantWidget salonName={salonName} slug="bella-demo" />);
@@ -111,7 +88,8 @@ const VIEWPORTS = [
 beforeEach(() => {
   nav.pathname = "/services";
   viewportWidth = DESKTOP_WIDTH;
-  stubMatchMedia();
+  // jsdom has no matchMedia: answer width queries against viewportWidth.
+  stubMatchMedia(() => viewportWidth);
   document.documentElement.removeAttribute(PANEL_ATTRIBUTE);
   document.body.style.overflow = "";
 });
@@ -259,6 +237,20 @@ describe("AssistantWidget on a phone", () => {
 });
 
 describe("AssistantWidget on desktop", () => {
+  // docs/DECISIONS.md § Frontend › "Design system": desktop starts at
+  // Tailwind's lg, 64rem, never a hardcoded 1024px (with a larger browser
+  // font, lg switches later than 1024px, and the page and the assistant would
+  // disagree about phone or desktop).
+  it("test_desktop_query_is_tailwind_lg_in_rem", () => {
+    renderWidget();
+
+    const queries = vi.mocked(window.matchMedia).mock.calls.map(([query]) => query);
+    expect(queries.length).toBeGreaterThan(0);
+    for (const query of queries) {
+      expect(query).toMatch(/^\(\s*(min-width:\s*64rem|width\s*>=\s*64rem)\s*\)$/);
+    }
+  });
+
   it("test_desktop_window_is_non_modal_and_page_scrolls", async () => {
     const { user } = renderWidget();
 

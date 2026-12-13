@@ -117,6 +117,89 @@
   }
 }
 
+/* Type scale, radii and header height (docs/DECISIONS.md § Frontend ›
+   "Design system", Token names; values in docs/design/foundations.md §
+   "Token names", "Type scale" and "Radii"). Role-named Tailwind tokens in rem
+   (text-title, rounded-card, h-header ...), none named like a Tailwind
+   default, so existing pages keep their classes' look until Stage 20. Phone
+   values here; the desktop values below override them on :root at lg.
+   @theme static, never inline: inline would copy the phone value into the
+   utility, and the :root overrides would never reach it. Static, not plain:
+   plain @theme emits only the variables a utility uses, while static emits
+   every one, so var(--radius-control) in the soft button rule always
+   resolves, even on a page with no rounded-control class. */
+@theme static {
+  --text-title: 2rem;
+  --text-title--line-height: 1.15;
+  --text-window-title: 2rem;
+  --text-window-title--line-height: 1.15;
+  --text-subtitle: 1.5rem;
+  --text-subtitle--line-height: 1.15;
+  --text-card-title: 1.375rem;
+  --text-card-title--line-height: 1.15;
+  --text-state-title: 1.75rem;
+  --text-state-title--line-height: 1.15;
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.5;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --text-secondary: 0.875rem;
+  --text-secondary--line-height: 1.5;
+  --text-hint: 0.8125rem;
+  --text-hint--line-height: 1.5;
+  --text-small: 0.75rem;
+  --text-small--line-height: 1.5;
+  --text-input: 1rem;
+  --text-input--line-height: 1.4;
+  --text-rating: 2.5rem;
+  --text-rating--line-height: 1;
+  --text-logo: 1.25rem;
+  --text-logo--line-height: 1.2;
+  --text-tag: 0.625rem;
+  --text-tag--line-height: 1.2;
+  --text-button-large: 1rem;
+  --text-button-large--line-height: 1.2;
+  --text-button-medium: 0.9375rem;
+  --text-button-medium--line-height: 1.2;
+  --text-button-small: 0.875rem;
+  --text-button-small--line-height: 1.2;
+
+  --radius-control: 0.875rem;
+  --radius-card: 1.125rem;
+  --radius-window: 1.375rem;
+  --radius-sheet: 1.625rem;
+  /* Fully round (Tailwind's own rounded-full value) by default; the
+     data-button-shape rules below set it per salon. */
+  --radius-button: calc(infinity * 1px);
+
+  --spacing-header: 3rem;
+}
+
+/* Desktop starts at Tailwind's lg (64rem): only the values that differ from
+   the phone. */
+:root {
+  @variant lg {
+    --text-title: 2.5rem;
+    --text-subtitle: 1.75rem;
+    --text-state-title: 2.5rem;
+    --text-lead: 1.125rem;
+    --text-body: 1rem;
+    --text-logo: 1.5rem;
+    --spacing-header: 4.5rem;
+  }
+}
+
+/* The salon's button shape (data-button-shape, always rendered by the root
+   layout) for buttons, capsules and chips: fully round, or soft, rounded
+   like the fields next to it (it follows the control radius). */
+:root[data-button-shape="round"] {
+  --radius-button: calc(infinity * 1px);
+}
+
+:root[data-button-shape="soft"] {
+  --radius-button: var(--radius-control);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --background: #0a0a0a;
@@ -149,8 +232,9 @@ body {
 /* Assistant side panel (docs/DECISIONS.md § "Stage 17 sub-step order",
    17.3c): at lg and above the open panel shifts the page instead of covering
    it. AssistantWidget.tsx sets the attribute only while the panel is on
-   screen; the padding matches the panel's 440 px width. */
-@media (min-width: 1024px) {
+   screen, from the same 64rem query; the padding matches the panel's 440 px
+   width. */
+@variant lg {
   html[data-assistant-panel] body {
     padding-right: 440px;
   }

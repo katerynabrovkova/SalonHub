@@ -14,7 +14,7 @@
  *   visible inside a 44 px tap area).
  * - Phone (< lg): the opened chat is full screen and modal — focus trap, no
  *   background scroll.
- * - Desktop (lg, 1024 px, and up): a non-modal small window in the corner
+ * - Desktop (lg, 64rem, and up): a non-modal small window in the corner
  *   (360 x 500), resizable into a 440 px side panel. The panel shifts the
  *   page through `data-assistant-panel` on <html> and the matching rule in
  *   globals.css; the attribute exists only while the panel is on screen.
@@ -62,8 +62,10 @@ const NO_STARTERS: string[] = [];
 
 type Mode = WidgetMode;
 
-// Tailwind's `lg`, the same breakpoint as the globals.css panel rule.
-const DESKTOP_QUERY = "(min-width: 1024px)";
+// Tailwind's `lg` (64rem), the same breakpoint as the globals.css panel rule;
+// rem, not 1024px, so the widget and the page switch at the same width when
+// the browser font is larger (docs/DECISIONS.md § Frontend › "Design system").
+const DESKTOP_QUERY = "(min-width: 64rem)";
 const PANEL_ATTRIBUTE = "data-assistant-panel";
 
 const FOCUSABLE =

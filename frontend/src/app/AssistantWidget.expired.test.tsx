@@ -24,6 +24,7 @@ vi.mock("@/lib/assistant/assistantApi", () => ({
 import { ApiError } from "@/lib/api/errors";
 import type { AssistantEvent, AssistantHistoryMessage } from "@/lib/assistant/assistantApi";
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
+import { stubMatchMedia } from "@/testing/matchMedia";
 
 import AssistantWidget from "./AssistantWidget";
 
@@ -54,27 +55,12 @@ Object.defineProperty(document, "hidden", {
   get: () => visibility === "hidden",
 });
 
-function stubDesktopMatchMedia() {
-  window.matchMedia = vi.fn(
-    (query: string) =>
-      ({
-        matches: /min-width/.test(query),
-        media: query,
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }) as unknown as MediaQueryList,
-  );
-}
-
 beforeEach(() => {
   sessionStorage.clear();
   nav.pathname = "/services";
   visibility = "visible";
-  stubDesktopMatchMedia();
+  // A desktop viewport.
+  stubMatchMedia(() => 1280);
   mockedHistory.mockReset();
   mockedSend.mockReset();
   mockedHistory.mockResolvedValue([]);

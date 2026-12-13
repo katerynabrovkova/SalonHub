@@ -36,6 +36,7 @@ vi.mock("@/lib/assistant/assistantApi", () => ({
 import { ApiError } from "@/lib/api/errors";
 import type { AssistantEvent, AssistantHistoryMessage } from "@/lib/assistant/assistantApi";
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
+import { stubMatchMedia } from "@/testing/matchMedia";
 
 import AssistantWidget from "./AssistantWidget";
 
@@ -115,22 +116,6 @@ async function returnToTab() {
   await setVisibility("visible");
 }
 
-function stubMatchMedia() {
-  window.matchMedia = vi.fn((query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    return {
-      matches: min !== null && 1280 >= Number(min[1]),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    } as unknown as MediaQueryList;
-  });
-}
-
 function widget(): ReactElement {
   return <AssistantWidget salonName="Bella" slug="bella-demo" />;
 }
@@ -206,7 +191,7 @@ beforeEach(() => {
   sessionStorage.clear();
   nav.pathname = "/services";
   visibility = "visible";
-  stubMatchMedia();
+  stubMatchMedia(() => 1280);
   mockedHistory.mockReset();
   mockedSend.mockReset();
   mockedHistory.mockResolvedValue([]);

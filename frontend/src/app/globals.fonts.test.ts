@@ -85,18 +85,20 @@ function headingRule(all: Rule[], key: string): Rule {
 
 // `@theme inline` copies a token's value into its utility class, so the
 // overrides on `:root[data-heading-font]` and `:root:lang(ka)` would never
-// reach `font-sans` or `font-heading`; the font tokens need a plain @theme,
-// whose utilities read the variable.
+// reach `font-sans` or `font-heading`; the font tokens need `@theme static`,
+// whose utilities read the variable and which emits every variable (plain
+// @theme emits only the ones a utility uses, and nothing uses
+// --font-heading yet).
 
-/** The one @theme rule declaring `property`; it must not be `@theme inline`. */
+/** The one @theme rule declaring `property`; it must be `@theme static`. */
 function themeRuleDeclaring(all: Rule[], property: string): Rule {
   const found = all.filter((rule) => isTheme(rule) && property in rule.declarations);
   expect(found, `${property} in @theme`).toHaveLength(1);
-  expect(found[0].path[0], `the @theme declaring ${property}`).not.toMatch(/\binline\b/);
+  expect(found[0].path[0], `the @theme declaring ${property}`).toBe("@theme static");
   return found[0];
 }
 
-/** The `--font-sans` value declared once, in a plain (not inline) @theme. */
+/** The `--font-sans` value declared once, in the @theme static block. */
 const themeFontSans = (all: Rule[]): string => themeRuleDeclaring(all, "--font-sans").declarations["--font-sans"];
 
 /** Source index of the last `:root[data-heading-font]` rule (-1 if none). */
@@ -200,7 +202,7 @@ describe("globals.css fonts", () => {
   });
 
   // The default (no override) heading stack is Yeseva One's, declared in the
-  // same plain @theme as --font-sans.
+  // same @theme static block as --font-sans.
   it("test_theme_declares_font_heading_and_no_font_weight_heading", () => {
     const all = rules();
 

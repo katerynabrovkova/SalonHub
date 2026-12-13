@@ -47,6 +47,7 @@ vi.mock("@/lib/tenants/getSalonInfoPage", () => ({
 import { getAssistantHistory, sendAssistantMessage } from "@/lib/assistant/assistantApi";
 import { readSessionId } from "@/lib/assistant/sessionId";
 import { getSalonInfoPage } from "@/lib/tenants/getSalonInfoPage";
+import { stubMatchMedia } from "@/testing/matchMedia";
 import { pageRequestHeaders } from "@/testing/requestHeaders";
 import { headers } from "next/headers";
 
@@ -64,27 +65,6 @@ const PHONE_WIDTH = 375;
 const DESKTOP_WIDTH = 1280;
 
 let viewportWidth = DESKTOP_WIDTH;
-
-function stubMatchMedia() {
-  window.matchMedia = vi.fn((query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    const max = /max-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
-    const matches =
-      (min === null || viewportWidth >= Number(min[1])) &&
-      (max === null || viewportWidth <= Number(max[1])) &&
-      (min !== null || max !== null);
-    return {
-      matches,
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    } as unknown as MediaQueryList;
-  });
-}
 
 function widget(): ReactElement {
   return <AssistantWidget salonName="Bella" slug="bella-demo" />;
@@ -122,7 +102,7 @@ beforeEach(() => {
   sessionStorage.clear();
   nav.pathname = "/services";
   viewportWidth = DESKTOP_WIDTH;
-  stubMatchMedia();
+  stubMatchMedia(() => viewportWidth);
   document.documentElement.removeAttribute(PANEL_ATTRIBUTE);
   document.body.style.overflow = "";
   vi.mocked(sendAssistantMessage).mockReset();
