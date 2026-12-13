@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { parseCssRules, stripCssComments } from "@/testing/parseCss";
+
 // docs/DECISIONS.md § Frontend › "Design system" and docs/design/foundations.md
 // § "Palettes": the palette colours have one source, shared/palettes.json
 // (read-only at /shared in this container). scripts/generate-palette-css.mjs
@@ -61,33 +63,34 @@ interface Block {
 
 const readPalettes = (): PalettesFile => JSON.parse(readFileSync(PALETTES_JSON, "utf-8"));
 
-// A small parser for the generated file's flat shape: rule blocks of custom
-// properties, optionally inside one @media.
+const isMedia = (prelude: string): boolean => prelude.startsWith("@media");
+
+// The generated file's flat shape, read through the shared CSS parser
+// (src/testing/parseCss.ts): rule blocks of custom properties, optionally
+// inside one @media. A @media groups blocks and is not a block itself; a
+// declaration outside a block, or a property repeated in one block, is an
+// error.
 function parseBlocks(css: string): Block[] {
-  const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const blocks: Block[] = [];
-  const media: string[] = [];
-  let current: Block | null = null;
-  for (const match of source.matchAll(/([^{};]+)\{|([^{};]+);|\}/g)) {
-    if (match[1] !== undefined) {
-      const prelude = match[1].trim().replace(/\s+/g, " ");
-      if (prelude.startsWith("@media")) {
-        media.push(prelude);
-      } else {
-        current = { media: media.at(-1) ?? null, selector: prelude, declarations: {} };
-        blocks.push(current);
+  const rules = parseCssRules(stripCssComments(css), {
+    collapseWhitespace: false,
+    strayDeclarations: "throw",
+  });
+  for (const { path, declarations } of rules) {
+    const prelude = path[path.length - 1];
+    if (isMedia(prelude)) {
+      if (declarations.length > 0) {
+        throw new Error(`Declaration outside a rule: ${declarations[0].join(": ")}`);
       }
-    } else if (match[2] !== undefined) {
-      if (current === null) throw new Error(`Declaration outside a rule: ${match[2].trim()}`);
-      const [name, ...value] = match[2].split(":");
-      const property = name.trim();
-      if (property in current.declarations) throw new Error(`Duplicate ${property}`);
-      current.declarations[property] = value.join(":").trim();
-    } else if (current !== null) {
-      current = null;
-    } else {
-      media.pop();
+      continue;
     }
+    const media = path.slice(0, -1).filter(isMedia).at(-1) ?? null;
+    const block: Block = { media, selector: prelude, declarations: {} };
+    for (const [property, value] of declarations) {
+      if (property in block.declarations) throw new Error(`Duplicate ${property}`);
+      block.declarations[property] = value;
+    }
+    blocks.push(block);
   }
   return blocks;
 }

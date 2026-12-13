@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { parseCssRules, stripCssComments } from "@/testing/parseCss";
+
 // docs/DECISIONS.md § Frontend › "Design system": Tailwind's `dark:` variant,
 // body's --background/--foreground block and the CSS `color-scheme` use the
 // same selectors as the colour tokens: dark when data-theme="dark", or when
@@ -17,38 +19,27 @@ const CHOSEN_DARK = [null, ':root[data-theme="dark"]'] as const;
 
 type Where = readonly [string | null, string];
 
-const readGlobals = () => readFileSync(GLOBALS_CSS, "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+const readGlobals = () => stripCssComments(readFileSync(GLOBALS_CSS, "utf-8"));
+
+/** At-rules other than @theme group rules; they are not rules themselves. */
+const isGroup = (prelude: string): boolean => prelude.startsWith("@") && !prelude.startsWith("@theme");
 
 /**
  * Declarations per rule, keyed by its enclosing at-rules and selector
- * (blocks with the same key are merged). At-rules other than @theme group
- * rules; statements outside a rule (@import, @custom-variant ...;) are
- * skipped.
+ * (blocks with the same key are merged, later values winning), read through
+ * the shared CSS parser (src/testing/parseCss.ts). Statements outside a rule
+ * (@import, @custom-variant ...;) and directly inside a group are skipped.
  */
 function declarationsByRule(css: string): Map<string, Record<string, string>> {
   const rules = new Map<string, Record<string, string>>();
-  const groups: string[] = [];
-  let current: Record<string, string> | null = null;
-  for (const match of css.matchAll(/([^{};]+)\{|([^{};]+);|\}/g)) {
-    if (match[1] !== undefined) {
-      const prelude = match[1].trim().replace(/\s+/g, " ");
-      if (prelude.startsWith("@") && !prelude.startsWith("@theme")) {
-        groups.push(prelude);
-        current = null;
-      } else {
-        const key = keyOf([groups.length ? groups.join(" ") : null, prelude]);
-        current = rules.get(key) ?? {};
-        rules.set(key, current);
-      }
-    } else if (match[2] !== undefined) {
-      if (current === null) continue;
-      const [name, ...value] = match[2].split(":");
-      current[name.trim()] = value.join(":").trim().replace(/\s+/g, " ");
-    } else if (current !== null) {
-      current = null;
-    } else {
-      groups.pop();
-    }
+  for (const { path, declarations } of parseCssRules(css)) {
+    const prelude = path[path.length - 1];
+    if (isGroup(prelude)) continue;
+    const groups = path.slice(0, -1).filter(isGroup);
+    const key = keyOf([groups.length ? groups.join(" ") : null, prelude]);
+    const current = rules.get(key) ?? {};
+    rules.set(key, current);
+    for (const [name, value] of declarations) current[name] = value;
   }
   return rules;
 }

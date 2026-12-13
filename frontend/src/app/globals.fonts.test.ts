@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { HEADING_FONTS, type SalonLook } from "@/lib/theme/salonLook";
+import { parseCssRules, stripCssComments } from "@/testing/parseCss";
 
 // docs/DECISIONS.md § Frontend › "Design system" (Fonts and Token names
 // bullets) and docs/design/foundations.md § "Token names" and "Fonts":
@@ -34,40 +35,19 @@ const NOTO = "var(--font-noto-georgian)";
 interface Rule {
   /** Preludes from the outermost at-rule or selector to this rule. */
   path: string[];
+  /** The rule's declarations; a repeated property keeps its last value. */
   declarations: Record<string, string>;
 }
 
-const readSource = (): string => readFileSync(GLOBALS_CSS, "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+const readSource = (): string => stripCssComments(readFileSync(GLOBALS_CSS, "utf-8"));
 
-// A small parser for nested rule blocks: every `{` opens a rule (an at-rule
-// or a selector) under the enclosing ones; `name: value;` statements belong
-// to the innermost open rule. Statements outside a rule (`@import`) and
-// without a colon (`@slot`) are ignored. Rules are listed in source order.
-function parseRules(source: string): Rule[] {
-  const rules: Rule[] = [];
-  const open: Rule[] = [];
-  for (const match of source.matchAll(/([^{};]+)\{|([^{};]+);|\}/g)) {
-    if (match[1] !== undefined) {
-      const prelude = match[1].trim().replace(/\s+/g, " ");
-      const rule: Rule = { path: [...(open.at(-1)?.path ?? []), prelude], declarations: {} };
-      rules.push(rule);
-      open.push(rule);
-    } else if (match[2] !== undefined) {
-      const statement = match[2].trim();
-      const colon = statement.indexOf(":");
-      const current = open.at(-1);
-      if (current !== undefined && colon > 0 && !statement.startsWith("@")) {
-        current.declarations[statement.slice(0, colon).trim()] = statement
-          .slice(colon + 1)
-          .trim()
-          .replace(/\s+/g, " ");
-      }
-    } else {
-      open.pop();
-    }
-  }
-  return rules;
-}
+// The shared CSS parser (src/testing/parseCss.ts); statements outside a rule
+// (`@import`) and without a colon (`@slot`) are ignored.
+const parseRules = (source: string): Rule[] =>
+  parseCssRules(source).map(({ path, declarations }) => ({
+    path,
+    declarations: Object.fromEntries(declarations),
+  }));
 
 /** The families of a font stack, split on top-level commas. */
 function stack(value: string): string[] {
