@@ -2704,16 +2704,20 @@ presentation constants are in `docs/design/foundations.md`.
   register). That test counts hex and rgb literals and colours written as
   hsl, oklch, lab or hwb, arbitrary `[...]` values, Tailwind's palette
   colours (such as `stone-500`), Tailwind's default text sizes, radii,
-  shadows and blurs (such as `text-sm`, `rounded-lg`, `shadow-lg`), spacing
-  outside 4/8/12/16/24/32/48, px values and `fontFamily` in inline style
+  shadows and blurs (such as `text-sm`, `rounded-lg`, `shadow-lg`), padding,
+  margin, gap and `space-*` outside 4/8/12/16/24/32/48, px values and
+  `fontFamily` in inline style
   objects (fonts come only from `fonts.ts`), and class fragments ending in a
   known utility prefix right before `${` (Tailwind never generates such
   classes). Not counted: the `w-(--var)` shorthand (the way to use a fixed
-  size defined once in `globals.css`), zero steps (`p-0`, `m-0`, `gap-0`)
-  and `rounded-none` (decided 13.12.2026). It scans every `.ts`/`.tsx`
+  size defined once in `globals.css`), zero steps (`p-0`, `m-0`, `gap-0`),
+  `rounded-none`, `shadow-none` and `blur-none`, and sizes and positions
+  (`w`, `h`, `size`, `min-`/`max-`, `inset`, `translate` and similar), which
+  are not spacing (decided 13.12.2026). It scans every `.ts`/`.tsx`
   under `frontend/src` and `globals.css`, where custom property
-  definitions are allowed (values are defined there) and ordinary
-  declarations with colour literals or lengths count. Excluded: tests and
+  definitions are allowed (values are defined there), ordinary
+  declarations with colour literals or lengths count, and `@apply` class
+  lists are checked like classes in TS strings. Excluded: tests and
   `src/testing` (fixtures hold colours legitimately), `messages` (copy, not
   styles), `public` and config files outside `src` (not UI source), and
   permanently `frontend/src/app/palettes.generated.css` and
