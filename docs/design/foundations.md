@@ -42,16 +42,16 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 
 ## Token names
 - Colours (Tailwind `--color-*`): bg, card, raised, ink, muted, line, accent, accent-text, on-accent (text on filled buttons), error, success. Glass and shadows are not colour roles (see "Glass and overlays").
-- Text sizes (Tailwind `--text-*`, phone / desktop): title 32 / 40, window-title 32 / 32, subtitle 24 / 28, card-title 22 / 22, lead (important line) 17 / 18, body 15 / 16, secondary 14 / 14, hint 13 / 13, small 12 / 12, input 16 / 16, rating 40 / 40, logo 20 / 24, tag (the "до / після" exception) 10, state-title (the phone exception for the 404 and "Сайт не відповідає" titles) 28 on the phone.
-- Radii (Tailwind `--radius-*`): Tailwind's own `rounded-full` (fully round), control 14, card 18, window 22, sheet 26, button (fully round or 14, following the salon's button shape).
-- Header height: `--spacing-header` (48 / 72).
+- Text sizes (Tailwind `--text-*`, phone / desktop, line height): title 32 / 40, 1.15; window-title 32 / 32, 1.15; subtitle 24 / 28, 1.15; card-title 22 / 22, 1.15; state-title (the 404 and "Сайт не відповідає" titles) 28 / 40, 1.15; lead (important line) 17 / 18, 1.5; body 15 / 16, 1.5; secondary 14 / 14, 1.5; hint 13 / 13, 1.5; small 12 / 12, 1.5; input 16 / 16, 1.4; rating 40 / 40, 1; logo 20 / 24, 1.2; tag (the "до / після" exception) 10 / 10, 1.2; button-large 16 / 16, button-medium 15 / 15, button-small 14 / 14 (button text for the three button sizes in components.md).
+- Radii (Tailwind `--radius-*`): Tailwind's own `rounded-full` (fully round), control 14, card 18, window 22, sheet 26, button (fully round, or the control radius when the salon's button shape is soft).
+- Header height: `--spacing-header` (48 / 72, in rem: 3rem / 4.5rem), switching at the same width as the text sizes.
 - Fonts (Tailwind `--font-*`): `--font-sans` is the body stack (Tailwind's default family), `--font-heading` the heading stack. Heading weight: the plain CSS variable `--heading-weight`, outside `@theme` (a `--font-weight-heading` token would generate a `font-heading` utility clashing with the one from `--font-heading`).
 
 ## Fonts
 - Headings and logo: Yeseva One 400 (default). The salon can choose another heading font: Playfair Display 500, Cormorant Garamond 600, Prata 400, Lora 500, Forum 400, Montserrat 500, Raleway 500.
 - Body text, buttons, window titles: Golos Text 400/500.
 - Georgian letters always use Noto Sans Georgian (headings and body). Georgian headings use mtavruli (uppercase) at weight 500, enabled only for :lang(ka). The Georgian font file is downloaded only when a page contains Georgian characters: always on /ka/ pages; on other pages only for stray Georgian text, as a unicode-range fallback after the page's own fonts.
-- Button, capsule and chip shape is a salon setting: fully round (default) or softly rounded 14. Toggles stay fully round; the chat input is a field (radius 14) and never follows the setting.
+- Button, capsule and chip shape is a salon setting: fully round (default) or softly rounded like the fields (the control radius, 14). Toggles stay fully round; the chat input is a field (radius 14) and never follows the setting.
 
 ## Type scale (phone / desktop)
 - page or section title: 32 / 40
@@ -62,19 +62,20 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 - body text: 15 / 16
 - secondary text (dates, sums, explanations): 14 / 14
 - hints and field labels: 13 / 13
-- small labels: 12 / 12 (nothing smaller than 12; one exception: the "до / після" tag on small home-page photos is 10)
+- small labels: 12 / 12 (nothing smaller than 12; one exception: the "до / після" tag on small home-page photos is 10 / 10)
 - text inside input fields: 16 / 16 (prevents iPhone zoom)
 - big rating number "4,9": 40 / 40
 - logo: 20 / 24; header height: 48 / 72
-- Named exceptions on the phone: 404 title and "Сайт не відповідає" title 28 (decided 22.11.2026).
-Line heights: 1.5 for body and secondary text, 1.15 for headings, 1.4 for text inside input fields. Heading weights are the ones in "Fonts".
-Define the scale once as CSS variables for the two screen sizes. Phone/desktop switch by viewport width in CSS, not by device type; desktop starts at 1024 px.
+- button text: large 16 / 16, medium 15 / 15, small 14 / 14 (the button sizes in components.md)
+- Named exceptions on the phone: 404 title and "Сайт не відповідає" title 28 (decided 22.11.2026); on desktop they are 40, like the other desktop state-page titles (system.md).
+Line heights: 1.5 for body, secondary, important-line, hint and small text; 1.15 for headings (page, window, subsection, card and state titles); 1.4 for text inside input fields; 1.2 for the logo and the "до / після" tag (always one line); 1 for the big rating number. Heading weights are the ones in "Fonts".
+Define the scale once as CSS variables for the two screen sizes. Phone/desktop switch by viewport width in CSS, not by device type; desktop starts at Tailwind's `lg` (64rem, 1024 px at the default browser font size). Text sizes and radii are in rem.
 
 ## Spacing
 Only 4, 8, 12, 16, 24, 32, 48. Smaller inside a group, larger between groups. Fixed values: page title to first block 24; padding inside cards, banners and messages 16; between home-page sections 32 on the phone; on desktop the home sections are 80 apart, a fixed layout constant of the desktop home page, not a spacing token; field label 13 with 8 to the field.
 
 ## Radii
-Only five: fully round (toggles always; buttons, capsules and chips while the salon's button shape is round, otherwise 14); 14 (inputs including the chat input, time buttons, thumbnails and gallery photos, menu rows, "Відповідь салону"); 18 (cards, messages, banners); 22 (windows); 26 (bottom sheets, side menu). On desktop the windows that are bottom sheets on the phone have all four corners 22.
+Only five: fully round (toggles always; buttons, capsules and chips while the salon's button shape is round, otherwise the 14 of the fields); 14 (inputs including the chat input, time buttons, thumbnails and gallery photos, menu rows, "Відповідь салону"); 18 (cards, messages, banners); 22 (windows); 26 (bottom sheets, side menu). On desktop the windows that are bottom sheets on the phone have all four corners 22.
 
 ## Glass and overlays
 - Glass is used only for things that float over the page (capsule messages, floating buttons, chat, windows). Page content (services, masters, reviews) is never glass.

@@ -2547,12 +2547,16 @@ Decided 03.12.2026 (Stage 18 scope). Colour values, fonts and the other
 presentation constants are in `docs/design/foundations.md`.
 
 - **Stage 18 builds the foundation only:** tokens as CSS variables (the
-  colours generated, see below; type scale, radii and button shape in
-  `globals.css`), the theme mechanism and the fonts. Existing pages keep
+  colours generated, see below; type scale, radii, button shape and header
+  height in `globals.css`), the theme mechanism and the fonts. Existing pages keep
   their current Tailwind classes until their Stage 20 redesign, and `body`
   keeps today's background and text colours until then, gaining only the visitor's theme choice (the rule below).
-  Desktop starts at 1024 px (Tailwind `lg`), the breakpoint the assistant
-  panel already uses.
+- **Desktop starts at Tailwind `lg` (64rem)** everywhere, with no breakpoint
+  of our own: the text sizes and header height switch there, and the
+  assistant panel's padding and the widget's `matchMedia` use 64rem instead of
+  a hardcoded 1024px (decided 13.12.2026). Reason: with a larger browser font
+  `lg` switches later than 1024px, so the page and the assistant would
+  disagree about phone or desktop.
 - **Palette values have one source:** `shared/palettes.json`, next to the
   shared formatting cases. A generator writes the colour variables into a
   checked-in generated file that `globals.css` imports; a test fails if
@@ -2606,7 +2610,10 @@ presentation constants are in `docs/design/foundations.md`.
   `data-heading-font` (and `data-theme`).
 - **The button-shape setting** applies to buttons, capsules and chips;
   toggles stay fully round, and the chat input is a field (radius 14,
-  never following the setting).
+  never following the setting). `soft` sets the button radius to the control
+  radius (`var(--radius-control)`), not a number of its own (decided
+  13.12.2026): a soft button is rounded like the fields next to it and follows
+  them if the control radius changes.
 - **Fonts** through `next/font/google`, self-hosted: the 8 heading fonts,
   Golos Text and Noto Sans Georgian, all declared in
   `frontend/src/app/fonts.ts`, which the root layout imports (decided
@@ -2660,8 +2667,20 @@ presentation constants are in `docs/design/foundations.md`.
   accent, accent text, button text, error, success); glass and shadows are
   derived from them and fixed tints, not colour roles. Radii and text sizes
   are role-named tokens that Tailwind turns into classes (for example
-  `rounded-card`); spacing uses Tailwind's default 4 px steps, limited to
-  4/8/12/16/24/32/48. Fonts (decided 11.12.2026): `--font-sans` is the body
+  `rounded-card`), in rem, Tailwind's own unit, so they follow the visitor's
+  browser font size (decided 13.12.2026). None of their names may be a
+  Tailwind default (`text-sm`, `rounded-lg`...), so existing pages keep their
+  look until Stage 20, and no text size may share a name with a colour role
+  (both make `text-<name>` classes). Button text has its own roles for the
+  three button sizes, the same on phone and desktop (decided 13.12.2026):
+  reusing body would grow a medium button to 16 on desktop. Line heights are
+  part of the text-size tokens and follow common practice, 1.5 for running
+  text as WCAG recommends (decided 13.12.2026). The header height is the
+  spacing token `--spacing-header`, switching at `lg` like the text sizes
+  (decided 13.12.2026), in rem like Tailwind's own spacing (decided
+  13.12.2026): the logo and menu text inside the header grow with the browser
+  font size, so the header must grow with them. Spacing otherwise uses Tailwind's default 4 px steps,
+  limited to 4/8/12/16/24/32/48. Fonts (decided 11.12.2026): `--font-sans` is the body
   stack (Tailwind's own default family, no separate body token) and
   `--font-heading` the heading stack. The heading weight is a plain CSS
   variable `--heading-weight` outside `@theme`: a `--font-weight-heading`
@@ -2671,7 +2690,9 @@ presentation constants are in `docs/design/foundations.md`.
   `/[locale]/dev/tokens` (404 in production, with a test) showing all 5
   palettes in light and dark, buttons in both shapes, fields with errors,
   the retry link, cards, the glass capsule, the type scale, the 8 heading
-  fonts and a Georgian sample. Tests: the allowlists and the header
+  fonts and a Georgian sample. The tests that read CSS source share one
+  parsing helper (decided 13.12.2026), so they cannot read the same file
+  differently. Tests: the allowlists and the header
   stripping; the theme cookie handling; every palette and theme defines
   every role token; the contrast of every text-on-surface pair (ink, muted,
   accent text, error and success on bg, card and raised; button text on the
@@ -3224,7 +3245,7 @@ design pass. Mockups: Design canvas, row "Stage 17: віджет асистен�
 - **Phone:** collapsed to a narrow stripe on the right edge, slightly below
   the middle (tap area at least 44 px); opened as a glass bottom sheet, 86% of
   the height, that closes by swipe down or overlay tap (decided 16.11.2026).
-  **Desktop (from 1024 px):** collapsed to a round glass button bottom right
+  **Desktop (from Tailwind `lg`, 64rem):** collapsed to a round glass button bottom right
   next to "Звʼязатися" (decided 24.11.2026); opened as a small bottom-right
   window that can expand into a side panel that shifts the page instead of
   covering it. Escape minimises.
