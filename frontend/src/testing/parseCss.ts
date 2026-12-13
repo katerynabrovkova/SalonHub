@@ -33,7 +33,9 @@ export function parseCssRules(source: string, options: ParseCssOptions = {}): Cs
   const { collapseWhitespace = true, strayDeclarations = "skip" } = options;
   const rules: CssRule[] = [];
   const open: CssRule[] = [];
-  for (const match of source.matchAll(/([^{};]+)\{|([^{};]+);|\}/g)) {
+  // A statement ends at ";" or, for the last one of a block, right before
+  // "}" (CSS allows the final ";" to be left out).
+  for (const match of source.matchAll(/([^{};]+)\{|([^{};]+)(?:;|(?=\}))|\}/g)) {
     if (match[1] !== undefined) {
       const prelude = match[1].trim().replace(/\s+/g, " ");
       const rule: CssRule = { path: [...(open.at(-1)?.path ?? []), prelude], declarations: [] };
@@ -41,6 +43,8 @@ export function parseCssRules(source: string, options: ParseCssOptions = {}): Cs
       open.push(rule);
     } else if (match[2] !== undefined) {
       const statement = match[2].trim();
+      // Whitespace before a "}" is not a statement.
+      if (statement === "") continue;
       const current = open.at(-1);
       if (current === undefined) {
         if (strayDeclarations === "throw") throw new Error(`Declaration outside a rule: ${statement}`);

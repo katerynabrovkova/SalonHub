@@ -252,6 +252,12 @@ describe("scanCss: @apply", () => {
   });
 });
 
+describe("scanCss: the last declaration of a block", () => {
+  it("test_a_declaration_without_a_final_semicolon_counts", () => {
+    expect(foundInCss(".a { color: #fff }")).toEqual([["colour-literal", "#fff"]]);
+  });
+});
+
 describe("scanCss: what counts", () => {
   // P11
   it("test_colour_literals_and_lengths_in_ordinary_declarations_count", () => {
