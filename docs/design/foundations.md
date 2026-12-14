@@ -52,7 +52,7 @@ Implement all colours as CSS custom properties switched by theme and palette; co
 ## Fonts
 - Headings and logo: Yeseva One 400 (default). The salon can choose another heading font: Playfair Display 500, Cormorant Garamond 600, Prata 400, Lora 500, Forum 400, Montserrat 500, Raleway 500.
 - Body text, buttons, window titles: Golos Text 400/500.
-- Georgian letters always use Noto Sans Georgian (headings and body). Georgian headings use mtavruli (uppercase) at weight 500, enabled only for :lang(ka). The Georgian font file is downloaded only when a page contains Georgian characters: always on /ka/ pages; on other pages only for stray Georgian text, as a unicode-range fallback after the page's own fonts.
+- Georgian letters always use Noto Sans Georgian (headings and body). Georgian headings use mtavruli (uppercase) at weight 500, enabled only for :lang(ka) (Chrome and Firefox do not apply Georgian case mapping, so there they stay lowercase; see docs/DECISIONS.md). The Georgian font file is downloaded only when a page contains Georgian characters: always on /ka/ pages; on other pages only for stray Georgian text, as a unicode-range fallback after the page's own fonts.
 - Button, capsule and chip shape is a salon setting: fully round (default) or softly rounded like the fields (the control radius, 14). Toggles stay fully round; the chat input is a field (radius 14) and never follows the setting.
 
 ## Type scale (phone / desktop)
