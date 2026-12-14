@@ -203,14 +203,15 @@ When an item is done, delete its line here and update its topic section.
   settings and photos; `seed_bella_demo` reduced to the demo reviews with
   their customers and completed appointments (decided 14.12.2026). [Demo
   salon]
-- Django admin safety fixes (decided 14.12.2026): tenant-owned dropdowns
-  limited to the object's salon on change forms, salon-labelled rows and a
-  one-salon field error on add forms, `Salon.timezone` field validator with
+- Django admin safety fixes (decided 14.12.2026): `salon` read-only on
+  change forms, tenant-owned dropdowns limited to the object's salon on
+  change forms, salon-labelled rows and a one-salon field error on add
+  forms (the check in `TenantScopedModel.clean()`), `Salon.timezone` field validator with
   a dropdown of valid zones (a bad value is a 500 today), photo fields
   read-only with a preview. [Django admin, Timezone]
-- Admin Account/Customer links: the link read-only in admin, a linked
-  Customer's email not editable in admin (decided 14.12.2026); the build
-  plan proposes options for "deleted Account leaves a claimable Customer".
+- Admin Account/Customer links: the link read-only on the Account change
+  form, no customer field on the add form, a linked Customer's email not
+  editable, Accounts not deletable in admin (decided 14.12.2026).
   [Identity]
 - Backend copy of `shared/palettes.json` with its identity test (decided
   14.12.2026). [Frontend: Design system]
@@ -814,14 +815,22 @@ Re-check each item after the Stage 20 widget redesign.
 - **Account change form: `email` is read-only** (the add form is not). A hand
   edit would skip lowercasing and leave `email_verified_at` claiming an
   unproven address; clients change email through the verified flow.
+- **`salon` is read-only on every change form** (decided 14.12.2026): rows
+  never move between salons.
 - **Tenant-owned dropdowns** (decided 14.12.2026): on change forms they show
   only the object's salon's rows. On add forms each row is labelled with its
   salon's name, and saving validates that all chosen rows belong to one
   salon, with a field error instead of the composite FK's `IntegrityError`
   (500).
+- **The one-salon check lives in `TenantScopedModel.clean()`** (decided
+  14.12.2026): generic over every foreign key to a tenant-scoped model,
+  skipping null ones, so Django admin and the salon import (which runs full
+  model validation) share it. A subclass whose `clean()` does not reach
+  `super()` (e.g. `Account`, through `AbstractBaseUser.clean()`) does not
+  get it.
 - **`Salon.timezone`** is checked by a field validator that Django admin and
   the salon import both use; admin offers a dropdown of valid zones
-  (decided 14.12.2026).
+  (decided 14.12.2026, the zone list in "Timezone").
 
 ### Identity
 
@@ -846,11 +855,16 @@ Re-check each item after the Stage 20 widget redesign.
 - **Guest → Account linking happens only at email verification,** only in
   the same salon, by email; never by phone. Verification adopts a Customer
   only if the Account has none yet.
-- **The Account → Customer link is read-only in Django admin, and a linked
-  Customer's email cannot be changed there** (decided 14.12.2026). What
-  happens to the Customer when its Account is deleted (it can then be
-  claimed by a new registration) is proposed in the Stage 19 build plan
-  (see register).
+- **The Account → Customer link is created only by email verification**
+  (decided 14.12.2026): it is read-only on the Account change form in
+  Django admin, the Account add form has no customer field, and a linked
+  Customer's email cannot be changed there.
+- **Accounts cannot be deleted in Django admin** (decided 14.12.2026): no
+  delete action and no bulk delete; operators deactivate an Account
+  (`is_active`) instead. Reason: a deleted Account would leave its Customer
+  unlinked, and a new registration with that email could claim it at
+  verification. Real deletion, with the Customer anonymised, is the Stage 20
+  self-service account deletion.
 - **Account linked to a Customer held by another Account** (reachable only
   through admin edits made before the read-only link): booking raises 409 `account_link_unavailable` with a
   neutral message ("Не вдалося оформити запис з облікового запису.
@@ -924,7 +938,10 @@ Re-check each item after the Stage 20 widget redesign.
 
 - **One timezone per salon** (`Salon.timezone`, default `Europe/Kyiv`,
   validated by a field validator in Django admin and the salon import, see
-  "Django admin").
+  "Django admin"). Valid zones (decided 14.12.2026): every key of
+  `zoneinfo.available_timezones()` except `Factory`; old aliases such as
+  `Europe/Kiev` stay valid, so existing values keep working. `tzdata` is
+  not pinned directly (it comes in through kombu and python-dateutil).
   Timestamps are stored in UTC (`USE_TZ=True`, `TIME_ZONE="UTC"`);
   local-time rendering is application code driven by the salon's zone, never
   a global setting. Convert to the salon zone before taking `.date()`.
