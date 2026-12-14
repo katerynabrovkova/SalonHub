@@ -10,7 +10,7 @@ from django.db.models.lookups import LessThanOrEqual
 from core import translation_completeness as completeness
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
-from core.validators import ISO_4217_PATTERN, iso_4217_validator
+from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
 
 SALON_ABOUT_MAX_LENGTH = 2000
 
@@ -117,8 +117,12 @@ class Salon(TimeStamped):
     is_active = models.BooleanField(default=True)
 
     # Local-time rendering input (docs/DECISIONS.md § Timezone). Default is
-    # the demo tenant's own timezone, not a platform-wide assumption.
-    timezone = models.CharField(max_length=63, default="Europe/Kyiv")
+    # the demo tenant's own timezone, not a platform-wide assumption. The
+    # validator runs on full_clean() (Django admin, the salon import); a
+    # plain .create() bypasses it.
+    timezone = models.CharField(
+        max_length=63, default="Europe/Kyiv", validators=[validate_timezone]
+    )
 
     # ISO 4217, e.g. "UAH". Deliberately no model-level default — a new
     # salon must specify its currency explicitly, never silently inherit

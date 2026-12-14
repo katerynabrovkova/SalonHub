@@ -8,7 +8,8 @@ page that renders translatable names must have the salon already joined:
 - changelists: Django's automatic `select_related()` (every non-null FK in
   `list_display`, followed recursively);
 - add/change form dropdowns: `SalonScopedAdmin.formfield_for_foreignkey`
-  joins `salon` on the related model's queryset.
+  joins `salon` on the related model's queryset, which also covers the
+  add-form labels "<object> @ <salon>" (Stage 19).
 
 Every row here is named only in `ka`, so display always reaches the
 main-language step. Each page is rendered with 1 row, then again after 2
@@ -25,7 +26,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from accounts.models import Account, AccountRole, Customer
+from accounts.models import Customer
 from booking.guest_tokens import issue_guest_token
 from booking.models import Appointment, AppointmentStatus
 from catalog.models import Service, ServiceCategory
@@ -197,11 +198,14 @@ def _query_count(client, url: str) -> int:
     return len(queries)
 
 
-def _assert_no_query_per_row(client, superuser, url_for: Callable[[], str], add_row) -> None:
+def _assert_no_query_per_row(client, superuser, url_for: Callable[[Salon], str], add_row) -> None:
     ka_salon, en_salon = _salon("ka"), _salon("en")
     add_row(ka_salon)
     client.force_login(superuser)
-    url = url_for()
+    # A change page is opened on an object of `ka_salon`, the salon whose
+    # rows are added, so its dropdowns (limited to the object's own salon)
+    # really grow from one option to two.
+    url = url_for(ka_salon)
     # Warm-up render, not measured: the first render of a form fills
     # one-time caches (one query fewer on every later render), which would
     # otherwise hide a per-row query or report one that is not there.
@@ -219,23 +223,10 @@ def _assert_no_query_per_row(client, superuser, url_for: Callable[[], str], add_
 def test_changelist_has_no_query_per_row(client, superuser, page):
     url, add_row = CHANGELISTS[page]
 
-    _assert_no_query_per_row(client, superuser, lambda: url, add_row)
+    _assert_no_query_per_row(client, superuser, lambda _salon: url, add_row)
 
 
 # --- Form dropdowns: one option per row -------------------------------------------
-
-
-def _account_change_page(salon: Salon) -> str:
-    """The Account change form: its `customer` dropdown lists every Customer,
-    each shown as `<name> @ <salon>`."""
-    with tenant_context(salon.id):
-        account = Account.objects.create_account(
-            salon=salon,
-            email="staff@example.com",
-            password="a-strong-passw0rd!",
-            role=AccountRole.ADMIN,
-        )
-    return f"/admin/accounts/account/{account.id}/change/"
 
 
 def _option_specialist_and_service(salon: Salon) -> None:
@@ -243,8 +234,40 @@ def _option_specialist_and_service(salon: Salon) -> None:
     _service(salon)
 
 
-def _option_customer(salon: Salon) -> None:
-    _customer(salon)
+# Change pages: the object lives in the salon whose rows are added (see
+# _assert_no_query_per_row), so the measured dropdowns list those rows.
+
+
+def _service_change_page(salon: Salon) -> str:
+    return f"/admin/catalog/service/{_service(salon).id}/change/"
+
+
+def _specialist_service_change_page(salon: Salon) -> str:
+    specialist, service = _specialist(salon), _service(salon)
+    with tenant_context(salon.id):
+        row = SpecialistService.objects.create(salon=salon, specialist=specialist, service=service)
+    return f"/admin/specialists/specialistservice/{row.id}/change/"
+
+
+def _working_hours_change_page(salon: Salon) -> str:
+    row = make_working_hours(
+        salon=salon,
+        specialist=_specialist(salon),
+        day_of_week=0,
+        start_time=dt.time(9, 0),
+        end_time=dt.time(18, 0),
+    )
+    return f"/admin/specialists/workinghours/{row.id}/change/"
+
+
+def _time_off_change_page(salon: Salon) -> str:
+    row = make_time_off(
+        salon=salon,
+        specialist=_specialist(salon),
+        start_datetime=START,
+        end_datetime=START + dt.timedelta(hours=2),
+    )
+    return f"/admin/specialists/timeoff/{row.id}/change/"
 
 
 FORMS: dict[str, tuple[Callable[[Salon], str], Callable[[Salon], None]]] = {
@@ -255,12 +278,18 @@ FORMS: dict[str, tuple[Callable[[Salon], str], Callable[[Salon], None]]] = {
     ),
     "working_hours_add": (lambda _salon: "/admin/specialists/workinghours/add/", _row_specialist),
     "time_off_add": (lambda _salon: "/admin/specialists/timeoff/add/", _row_specialist),
-    "account_change_customer": (_account_change_page, _option_customer),
+    "service_change_category": (_service_change_page, _row_category),
+    "specialist_service_change": (
+        _specialist_service_change_page,
+        _option_specialist_and_service,
+    ),
+    "working_hours_change": (_working_hours_change_page, _row_specialist),
+    "time_off_change": (_time_off_change_page, _row_specialist),
 }
 
 
 @pytest.mark.parametrize("form", list(FORMS))
-def test_form_dropdown_has_no_query_per_option(client, superuser, salon, form):
+def test_form_dropdown_has_no_query_per_option(client, superuser, form):
     url_for, add_option = FORMS[form]
 
-    _assert_no_query_per_row(client, superuser, lambda: url_for(salon), add_option)
+    _assert_no_query_per_row(client, superuser, url_for, add_option)

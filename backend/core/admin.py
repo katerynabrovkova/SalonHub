@@ -45,6 +45,11 @@ class ReadOnlyAdminMixin:
         return False
 
 
+def _label_with_salon(obj: TenantScopedModel) -> str:
+    """An add-form option: "<object> @ <salon>"."""
+    return f"{obj} @ {obj.salon}"
+
+
 class TenantBoundModelForm(forms.ModelForm):
     """
     Binds tenant context from the submitted (or existing) `salon` field for
@@ -64,6 +69,26 @@ class TenantBoundModelForm(forms.ModelForm):
     originally local to accounts/admin.py's Account-only fix, promoted here
     once the same bug surfaced for ServiceCategory/Service/Specialist too.
     """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        # Dropdowns of tenant-owned rows (docs/DECISIONS.md § Django admin):
+        # on a change form only the object's own salon's rows; on an add form
+        # every row, labelled with its salon, with the one-salon check in
+        # TenantScopedModel.clean() on save. The querysets come from
+        # SalonScopedAdmin.formfield_for_foreignkey with `salon` joined;
+        # filtering keeps the join, so neither the narrowed list nor the
+        # labels cost a query per option.
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if not isinstance(field, forms.ModelChoiceField):
+                continue
+            queryset = field.queryset
+            if queryset is None or not issubclass(queryset.model, TenantScopedModel):
+                continue
+            if self.instance.pk is not None:
+                field.queryset = queryset.filter(salon_id=self.instance.salon_id)
+            else:
+                field.label_from_instance = _label_with_salon  # type: ignore[method-assign]
 
     def _post_clean(self) -> None:
         salon = self.cleaned_data.get("salon")
@@ -97,6 +122,14 @@ class SalonScopedAdmin(admin.ModelAdmin):
         if ordering:
             qs = qs.order_by(*ordering)
         return qs
+
+    def get_readonly_fields(self, request: HttpRequest, obj: Any = None) -> Any:
+        # `salon` is read-only on every change form: rows never move between
+        # salons (docs/DECISIONS.md § Django admin).
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is None:
+            return readonly
+        return (*readonly, "salon")
 
     def formfield_for_foreignkey(
         self, db_field: ForeignKey, request: HttpRequest, **kwargs: Any

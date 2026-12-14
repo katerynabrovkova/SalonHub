@@ -1,10 +1,13 @@
 from typing import TypeVar
 
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
 
 from core.tenancy import TenantContextMissingError, get_current_salon_id
 
 _M = TypeVar("_M", bound="TenantScopedModel")
+
+SALON_MISMATCH_MESSAGE = "This {field} belongs to a different salon than the one selected."
 
 
 class TimeStamped(models.Model):
@@ -74,6 +77,48 @@ class TenantScopedModel(models.Model):
                 name="%(app_label)s_%(class)s_id_salon_uniq",
             ),
         ]
+
+    def clean(self) -> None:
+        """
+        The one-salon check (docs/DECISIONS.md § Django admin): every foreign
+        key to another tenant-scoped row must point at a row of this row's
+        own salon. Null keys are skipped. Run by full_clean(), so Django
+        admin and the salon import share it; the composite FK stays the
+        database's guarantee. A subclass whose clean() does not reach super()
+        (Account, through AbstractBaseUser.clean()) does not get it.
+
+        The errors are keyed on the foreign key's field. A ModelForm that
+        does not include that field (read-only or excluded) cannot show such
+        an error and fails with ValueError, so an admin that shows a
+        tenant-owned key read-only must keep it in the object's salon.
+        """
+        super().clean()
+        if self.salon_id is None:
+            return
+        errors: dict[str, str] = {}
+        for field in self._meta.concrete_fields:
+            related_model = field.related_model
+            if (
+                not isinstance(field, models.ForeignKey)
+                or field.name == "salon"
+                or not isinstance(related_model, type)
+                or not issubclass(related_model, TenantScopedModel)
+                or getattr(self, field.attname) is None
+            ):
+                continue
+            # A form or the import has already set the related object, so
+            # this reads the cached instance; otherwise Django fetches it
+            # through the plain base manager (no tenant context needed).
+            try:
+                target = getattr(self, field.name)
+            except ObjectDoesNotExist:
+                # A key to a missing row: clean_fields() has already put
+                # "does not exist" on this field, so there is nothing to add.
+                continue
+            if target.salon_id != self.salon_id:
+                errors[field.name] = SALON_MISMATCH_MESSAGE.format(field=field.verbose_name)
+        if errors:
+            raise ValidationError(errors)
 
     def salon_main_language(self) -> str | None:
         """

@@ -15,6 +15,7 @@ from django.utils import timezone
 from accounts.models import Account, AccountRole, Customer
 from core.admin import SalonScopedAdmin
 from core.tenancy import tenant_context
+from tests.admin_forms import change_url, form_post_data, rendered_form
 
 pytestmark = pytest.mark.django_db
 
@@ -69,7 +70,7 @@ def test_account_changelist_get_queryset_does_not_require_bound_tenant(
     assert model_admin.get_queryset(request).count() == 2
 
 
-# --- 3. add form renders unbound (the customer FK dropdown) ---------------
+# --- 3. add form renders unbound --------------------------------------------
 
 
 def test_account_add_form_renders_with_no_bound_tenant(client, superuser):
@@ -114,35 +115,199 @@ def test_account_add_post_persists_selected_role(client, superuser, salon):
     assert _account("a-client@example.com").role == AccountRole.CLIENT
 
 
-# --- 6. null customer allowed (first-admin, no visit history) ----------
+# --- 6. the add form never links a Customer ----------------------------
+# The Account -> Customer link is created only by email verification
+# (docs/DECISIONS.md § Identity, decided 14.12.2026).
 
 
-def test_account_add_post_allows_null_customer(client, superuser, salon):
+def test_account_add_form_has_no_customer_field(client, superuser):
     client.force_login(superuser)
 
-    response = client.post("/admin/accounts/account/add/", _add_payload(salon, customer=""))
+    response = client.get("/admin/accounts/account/add/")
+
+    assert response.status_code == 200
+    assert "customer" not in response.context["adminform"].form.fields
+    assert b'name="customer"' not in response.content
+
+
+def test_account_add_post_never_links_a_customer(client, superuser, salon, customer):
+    client.force_login(superuser)
+
+    response = client.post(
+        "/admin/accounts/account/add/",
+        _add_payload(salon, customer=str(customer.pk)),  # smuggled: not a form field
+    )
 
     assert response.status_code == 302
     assert _account("new-admin@example.com").customer_id is None
 
 
-# --- 7. customer dropdown is unscoped_objects-backed and nullable -----
+# --- 7. the change form shows the Customer link read-only --------------
 
 
-def test_account_add_customer_dropdown_is_unscoped_and_nullable(superuser, customer, other_salon):
-    with tenant_context(other_salon.id):
-        Customer.objects.create(
-            salon=other_salon, name="Bob", email="bob@example.com", phone="+10000000009"
+def _two_customers(salon) -> tuple[Customer, Customer]:
+    with tenant_context(salon.id):
+        first = Customer.objects.create(
+            salon=salon, name="First", email="first@example.com", phone="+10000000001"
+        )
+        second = Customer.objects.create(
+            salon=salon, name="Second", email="second@example.com", phone="+10000000002"
+        )
+    return first, second
+
+
+def _linked_account(salon, customer) -> Account:
+    with tenant_context(salon.id):
+        return Account.objects.create_account(
+            salon=salon,
+            email="linked@example.com",
+            password=STRONG_PASSWORD,
+            role=AccountRole.CLIENT,
+            customer=customer,
         )
 
+
+def test_account_change_form_shows_customer_read_only(client, superuser, salon):
+    first, _second = _two_customers(salon)
+    account = _linked_account(salon, first)
+    client.force_login(superuser)
+
+    response = client.get(_change_url(account))
+
+    assert response.status_code == 200
+    assert "customer" not in response.context["adminform"].form.fields
+    assert "customer" in response.context["adminform"].readonly_fields
+
+
+def test_account_change_post_cannot_relink_the_customer(client, superuser, salon):
+    first, second = _two_customers(salon)  # `second` has the higher pk
+    account = _linked_account(salon, first)
+    client.force_login(superuser)
+    data = form_post_data(rendered_form(client, _change_url(account)))
+    data["customer"] = str(second.pk)
+
+    response = client.post(_change_url(account), data)
+
+    assert response.status_code == 302
+    assert _account("linked@example.com").customer_id == first.pk
+
+
+# --- 7b. a linked Customer's email is locked in admin -------------------
+
+
+def test_linked_customer_change_form_shows_email_read_only(client, superuser, salon):
+    _unlinked, linked = _two_customers(salon)  # the linked one has the higher pk
+    _linked_account(salon, linked)
+    client.force_login(superuser)
+
+    form = rendered_form(client, change_url(linked))
+
+    assert "email" not in form.fields
+
+
+def test_linked_customer_change_post_cannot_change_the_email(client, superuser, salon):
+    _unlinked, linked = _two_customers(salon)
+    _linked_account(salon, linked)
+    client.force_login(superuser)
+    data = form_post_data(rendered_form(client, change_url(linked)))
+    data["email"] = "changed@example.com"
+
+    response = client.post(change_url(linked), data)
+
+    assert response.status_code == 302
+    assert Customer.unscoped_objects.get(pk=linked.pk).email == "second@example.com"
+
+
+def test_unlinked_customer_email_stays_editable(client, superuser, salon):
+    unlinked, linked = _two_customers(salon)
+    _linked_account(salon, linked)
+    client.force_login(superuser)
+    data = form_post_data(rendered_form(client, change_url(unlinked)))
+    data["email"] = "changed@example.com"
+
+    response = client.post(change_url(unlinked), data)
+
+    assert response.status_code == 302
+    assert Customer.unscoped_objects.get(pk=unlinked.pk).email == "changed@example.com"
+
+
+# --- 7c. Accounts cannot be deleted in admin (deactivate instead) -------
+# docs/DECISIONS.md § Identity, decided 14.12.2026: a deleted Account would
+# leave its Customer for a new registration to claim at verification.
+
+
+def test_account_delete_view_is_refused(client, superuser, admin_account):
+    client.force_login(superuser)
+    url = f"/admin/accounts/account/{admin_account.id}/delete/"
+
+    assert client.get(url).status_code == 403
+    assert client.post(url, {"post": "yes"}).status_code == 403
+    assert Account.unscoped_objects.filter(pk=admin_account.pk).exists()
+
+
+def test_account_changelist_offers_no_bulk_delete(client, superuser, admin_account):
     model_admin = admin.site._registry[Account]
-    request = factory.get("/admin/accounts/account/add/")
+    request = factory.get("/admin/accounts/account/")
     request.user = superuser
 
-    field = model_admin.get_form(request)().fields["customer"]
+    assert "delete_selected" not in model_admin.get_actions(request)
 
-    assert field.queryset.count() == 2  # customer at `salon` + Bob at `other_salon`
-    assert field.required is False
+    client.force_login(superuser)
+    client.post(
+        "/admin/accounts/account/",
+        {"action": "delete_selected", "_selected_action": [str(admin_account.pk)], "post": "yes"},
+    )
+
+    assert Account.unscoped_objects.filter(pk=admin_account.pk).exists()
+
+
+# --- 7d. a linked Customer cannot be deleted in admin --------------------
+# docs/DECISIONS.md § Identity, decided 14.12.2026: deleting it would
+# silently unlink its Account. An unlinked Customer can be deleted one at a
+# time; there is no bulk delete for Customers.
+
+
+def _customer_delete_url(customer) -> str:
+    return f"/admin/accounts/customer/{customer.id}/delete/"
+
+
+def test_linked_customer_delete_is_refused(client, superuser, salon):
+    _unlinked, linked = _two_customers(salon)  # the linked one has the higher pk
+    _linked_account(salon, linked)
+    client.force_login(superuser)
+
+    assert client.get(_customer_delete_url(linked)).status_code == 403
+    assert client.post(_customer_delete_url(linked), {"post": "yes"}).status_code == 403
+    assert Customer.unscoped_objects.filter(pk=linked.pk).exists()
+
+
+def test_unlinked_customer_can_be_deleted(client, superuser, salon):
+    unlinked, linked = _two_customers(salon)
+    _linked_account(salon, linked)
+    client.force_login(superuser)
+
+    response = client.post(_customer_delete_url(unlinked), {"post": "yes"})
+
+    assert response.status_code == 302
+    assert not Customer.unscoped_objects.filter(pk=unlinked.pk).exists()
+    assert Customer.unscoped_objects.filter(pk=linked.pk).exists()
+
+
+def test_customer_changelist_offers_no_bulk_delete(client, superuser, salon):
+    unlinked, _second = _two_customers(salon)
+    model_admin = admin.site._registry[Customer]
+    request = factory.get("/admin/accounts/customer/")
+    request.user = superuser
+
+    assert "delete_selected" not in model_admin.get_actions(request)
+
+    client.force_login(superuser)
+    client.post(
+        "/admin/accounts/customer/",
+        {"action": "delete_selected", "_selected_action": [str(unlinked.pk)], "post": "yes"},
+    )
+
+    assert Customer.unscoped_objects.filter(pk=unlinked.pk).exists()
 
 
 # --- 8. change form exposes NO editable password field --------------

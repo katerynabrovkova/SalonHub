@@ -43,9 +43,36 @@ class UserAdmin(admin.ModelAdmin):
         return False
 
 
+def _is_linked(customer: Customer) -> bool:
+    return Account.unscoped_objects.filter(customer=customer).exists()
+
+
 @admin.register(Customer)
 class CustomerAdmin(SalonScopedAdmin):
     list_display = ("salon", "name", "email", "phone")
+
+    def get_readonly_fields(self, request: HttpRequest, obj: Customer | None = None) -> Any:
+        # A linked Customer's email cannot be changed here (docs/DECISIONS.md
+        # § Identity): the Account's verified email and the Customer's must
+        # not drift apart. An unlinked (guest) Customer's email stays editable.
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is not None and _is_linked(obj):
+            return (*readonly, "email")
+        return readonly
+
+    def has_delete_permission(self, request: HttpRequest, obj: Customer | None = None) -> bool:
+        # A linked Customer cannot be deleted here: its Account would be
+        # silently unlinked (docs/DECISIONS.md § Identity). An unlinked one
+        # can, one at a time; get_actions() drops the bulk delete, which
+        # would not check the link per row.
+        if obj is not None and _is_linked(obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def get_actions(self, request: HttpRequest) -> Any:
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
 
 
 class AccountAdminAddForm(TenantBoundModelForm):
@@ -65,19 +92,14 @@ class AccountAdminAddForm(TenantBoundModelForm):
     create_account (full-lowercase email, validate_password) is kept
     explicitly here instead.
 
-    `customer` is a declared field, not a Meta.fields entry: the metaclass
-    would otherwise build it from Customer._default_manager (tenant-scoped)
-    at class-definition time and raise TenantContextMissingError — the same
-    root cause core.admin.SalonScopedAdmin.formfield_for_foreignkey works
-    around for admin-built forms, which does not reach a standalone
-    ModelForm subclass. It is persisted explicitly in save().
+    No `customer` field: the Account -> Customer link is created only by
+    email verification (docs/DECISIONS.md § Identity).
     """
 
     password1 = forms.CharField(
         label="Password", widget=forms.PasswordInput, validators=[validate_password]
     )
     password2 = forms.CharField(label="Password confirmation", widget=forms.PasswordInput)
-    customer = forms.ModelChoiceField(queryset=Customer.unscoped_objects.all(), required=False)
 
     class Meta:
         model = Account
@@ -99,7 +121,6 @@ class AccountAdminAddForm(TenantBoundModelForm):
     def save(self, commit: bool = True) -> Account:
         account = super().save(commit=False)
         account.set_password(self.cleaned_data["password1"])
-        account.customer = self.cleaned_data.get("customer")
         if commit:
             account.save()
         return account
@@ -145,7 +166,6 @@ class AccountAdmin(SalonScopedAdmin):
                     "salon",
                     "email",
                     "role",
-                    "customer",
                     "is_active",
                     "password1",
                     "password2",
@@ -196,7 +216,17 @@ class AccountAdmin(SalonScopedAdmin):
         # means the current email is proven". A client changes their own
         # email through item 8 (docs/DECISIONS.md § "Email normalization and
         # admin email lock (before item 8)", point 2).
+        # The Customer link is read-only too: it is created only by email
+        # verification (docs/DECISIONS.md § Identity).
         readonly = super().get_readonly_fields(request, obj)
         if obj is None:
             return readonly
-        return (*readonly, "email")
+        return (*readonly, "email", "customer")
+
+    def has_delete_permission(self, request: HttpRequest, obj: Account | None = None) -> bool:
+        # No delete view and no "delete selected" action: a deleted Account
+        # would leave its Customer for a new registration to claim at
+        # verification. Operators deactivate (`is_active`) instead; real
+        # deletion with anonymisation is the self-service account deletion
+        # (docs/DECISIONS.md § Identity).
+        return False
