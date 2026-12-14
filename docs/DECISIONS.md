@@ -334,6 +334,14 @@ When an item is done, delete its line here and update its topic section.
 - The chat error card's backdrop brightness .93 (`docs/design/components.md`
   § "Cards and banners") becomes a token with the chat redesign; it is not
   one of the Stage 18 levels (decided 13.12.2026). [Frontend: Design system]
+- Glass checked on the first real pages (decided 14.12.2026): glass-window,
+  glass-float (including its border in dark) and the overlay compared with
+  the mockups by eye, light and dark; adjust the `globals.css` values if
+  needed. [Frontend: Design system]
+- Georgian uppercase headings (decided 14.12.2026): with real Georgian
+  headings, check Chrome's support for Georgian `text-transform: uppercase`;
+  if still missing, decide between accepting lowercase Mkhedruli in Chrome
+  and Firefox and converting the text itself. [Frontend: Design system]
 
 #### Frontend error handling (found 17.11.2026, fix with the Stage 20 redesign at the latest)
 
@@ -2578,7 +2586,11 @@ presentation constants are in `docs/design/foundations.md`.
     radius. Its focus state comes with the field components in Stage 20.
   - The glass-float border is the raised colour at 60% in both themes:
     raised is white in every light palette, so light is unchanged and the
-    border needs no dark rule. The dark result is judged on the showcase.
+    border needs no dark rule. The dark result, like glass in general, is
+    judged by eye on the first real page with glass in Stage 20, not on the
+    showcase (decided 14.12.2026): the showcase proves the values equal the
+    mockups, but glass only reads correctly over a real photo and text (see
+    register).
   - Glass has no separate "highlight" token: no values exist for it.
   - Shadows are two layers: `@theme static` `--shadow-*` tokens whose value
     is `var(--elevation-*)`, with the real values (and their dark overrides
@@ -2704,7 +2716,10 @@ presentation constants are in `docs/design/foundations.md`.
 - **The Noto Sans Georgian file has Mtavruli** (checked 03.12.2026: the
   georgian subset that next/font downloads has every assigned code point of
   U+1C90-U+1CBF), so the Georgian heading rule uses
-  `text-transform: uppercase`.
+  `text-transform: uppercase`. Chrome and Firefox have disabled CSS case
+  mapping for Georgian since 2018 (fonts lacked Mtavruli then), so there
+  the headings stay lowercase Mkhedruli; Safari applies it; Chromium is
+  re-enabling it now (recorded 14.12.2026; see register).
 - **Token names:** colours by role (bg, card, raised, ink, muted, line,
   accent, accent text, button text, error, success); glass and shadows are
   derived from them and fixed tints, not colour roles. Radii and text sizes
@@ -2735,14 +2750,17 @@ presentation constants are in `docs/design/foundations.md`.
 - **Verification:** a development-only token showcase page at
   `/[locale]/dev/tokens` showing all 5 palettes in light and dark, buttons in
   both shapes, fields with errors, the retry link, cards, the glass capsule,
-  the type scale, the 8 heading fonts and a Georgian sample. The mechanism
+  the type scale, the 8 heading fonts and a Georgian sample. The type frame
+  shows sizes only, every role in the body font: which roles take the heading
+  font is decided with the components in Stage 20, and the heading fonts have
+  their own frames (decided 14.12.2026). The mechanism
   (decided 13.12.2026): a layout gate for `/dev` fails closed, only `NODE_ENV`
   `development` opens it, anything else is a 404 (with a test); the frame
   page repeats the check. Tokens live on `<html>`, so each variant is an
   iframe at `/[locale]/dev/tokens/frame`, its settings in query parameters
   parsed through the existing salon-look and theme allowlists and applied
-  client-side to the frame's own `<html>`; the Georgian frame is a `/ka/`
-  address. The frame never writes the theme cookie, and the proxy, its
+  client-side to the frame's own `<html>`; a repeated frame parameter gives
+  a 404 (decided 14.12.2026); the Georgian frame is a `/ka/` address. The frame never writes the theme cookie, and the proxy, its
   header stripping and the root layout do not change. The reference host is
   the apex (a salon host is not required). The desktop type frame is 72rem
   wide, not 64rem, because a scrollbar inside the frame would push its width
