@@ -257,8 +257,10 @@ path-prefix resolution):
   the constraint, never a bare global-unique field on a tenant-owned model.
 - **Cross-tenant FK assignment** (e.g. an `Appointment` pointing at a `Specialist`
   from a different salon than the `Appointment.salon` itself) is the sharpest edge
-  case here. Two layers: the service layer validates every FK target's `salon`
-  matches before saving; at the DB level, the implemented pattern is a composite
+  case here. Three layers: the service layer validates every FK target's `salon`
+  matches before saving; model validation (`TenantScopedModel.clean()`, run by
+  `full_clean()`, so by Django admin and the salon import) reports a key to another
+  salon's row as an error on that field; at the DB level, the implemented pattern is a composite
   unique index `(id, salon)` on parent tables plus a composite FK `(child.parent_id,
   child.salon) → (parent.id, parent.salon)` on children (`core/db.py`'s
   `composite_tenant_fk`) — this makes

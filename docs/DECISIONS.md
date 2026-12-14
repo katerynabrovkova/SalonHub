@@ -167,10 +167,10 @@ When an item is done, delete its line here and update its topic section.
   [Salon look]
 - Salon profile fields: the fixed contact set stored as numbers and account
   names (`Salon.instagram_url` replaced by an Instagram account name; with
-  no `URLField` left, no `assume_scheme` setting is needed, and the 4 Django
-  6.0 deprecation warnings in the admin form tests of
-  `test_translation_completeness.py` go with it), translatable address, map coordinates with ready Google Maps and Apple
-  Maps links, translatable "how to find us" hint; translatable specialist
+  no `URLField` left, no `assume_scheme` setting is needed, and the Django
+  6.0 `URLField` deprecation warnings that the Salon admin form raises in
+  the tests go with it), translatable address, map coordinates with ready
+  Google Maps and Apple Maps links, translatable "how to find us" hint; translatable specialist
   role (decided 14.12.2026). [Salon look, Localization]
 - Salon import command: one `.xlsx` workbook per salon with its photos
   (the build plan proposes the sheets), stable keys, create or update, full
@@ -203,16 +203,8 @@ When an item is done, delete its line here and update its topic section.
   settings and photos; `seed_bella_demo` reduced to the demo reviews with
   their customers and completed appointments (decided 14.12.2026). [Demo
   salon]
-- Django admin safety fixes (decided 14.12.2026): `salon` read-only on
-  change forms, tenant-owned dropdowns limited to the object's salon on
-  change forms, salon-labelled rows and a one-salon field error on add
-  forms (the check in `TenantScopedModel.clean()`), `Salon.timezone` field validator with
-  a dropdown of valid zones (a bad value is a 500 today), photo fields
-  read-only with a preview. [Django admin, Timezone]
-- Admin Account/Customer links: the link read-only on the Account change
-  form, no customer field on the add form, a linked Customer's email not
-  editable, Accounts not deletable in admin (decided 14.12.2026).
-  [Identity]
+- Photo fields read-only in Django admin with a small preview (decided
+  14.12.2026). [Django admin]
 - Backend copy of `shared/palettes.json` with its identity test (decided
   14.12.2026). [Frontend: Design system]
 - Build plan check: confirm there is no forced buffer between appointments
@@ -768,12 +760,14 @@ Re-check each item after the Stage 20 widget redesign.
 - **Unknown or inactive salon slug → 404, not 403.** The slug is a routing
   element, not a credential; both cases go through one query
   (`filter(slug=slug, is_active=True)`) so they cannot be told apart.
-- **Cross-tenant FK protection, two layers:** the service layer checks every
-  FK target's salon before saving, and the database has a composite unique
-  `(id, salon)` on parents plus a composite FK `(child.parent_id,
-  child.salon) → (parent.id, parent.salon)` on children
-  (`core.db.composite_tenant_fk`). A cross-tenant link is a constraint
-  violation.
+- **Cross-tenant FK protection, three layers:** the service layer checks
+  every FK target's salon before saving; model validation
+  (`TenantScopedModel.clean()`, run by `full_clean()` in Django admin and
+  the salon import) gives a field error for a key to another salon's row
+  (see "Django admin"); and the database has a composite unique `(id,
+  salon)` on parents plus a composite FK `(child.parent_id, child.salon) →
+  (parent.id, parent.salon)` on children (`core.db.composite_tenant_fk`). A
+  cross-tenant link is a constraint violation.
 - **Business uniqueness is per salon at the DB level** (e.g.
   `unique(salon, email)` on `Customer`). Any future unique requirement on a
   tenant-owned model includes `salon`.
@@ -864,7 +858,14 @@ Re-check each item after the Stage 20 widget redesign.
   (`is_active`) instead. Reason: a deleted Account would leave its Customer
   unlinked, and a new registration with that email could claim it at
   verification. Real deletion, with the Customer anonymised, is the Stage 20
-  self-service account deletion.
+  self-service account deletion. Because deleting a Salon would delete its
+  Accounts, a Salon cannot be deleted in Django admin either: salons are
+  paused, not deleted (see "Business model").
+- **A Customer with a linked Account cannot be deleted in Django admin**
+  (decided 14.12.2026): the single delete is refused, and there is no bulk
+  delete action for Customers. Reason: deleting it would silently unlink its
+  Account (`Account.customer` is `SET_NULL`). An unlinked Customer can still
+  be deleted one at a time.
 - **Account linked to a Customer held by another Account** (reachable only
   through admin edits made before the read-only link): booking raises 409 `account_link_unavailable` with a
   neutral message ("Не вдалося оформити запис з облікового запису.
@@ -938,10 +939,16 @@ Re-check each item after the Stage 20 widget redesign.
 
 - **One timezone per salon** (`Salon.timezone`, default `Europe/Kyiv`,
   validated by a field validator in Django admin and the salon import, see
-  "Django admin"). Valid zones (decided 14.12.2026): every key of
-  `zoneinfo.available_timezones()` except `Factory`; old aliases such as
-  `Europe/Kiev` stay valid, so existing values keep working. `tzdata` is
-  not pinned directly (it comes in through kombu and python-dateutil).
+  "Django admin"). Valid zones (decided 14.12.2026): only the "Area/City"
+  names of `zoneinfo.available_timezones()` under Africa, America,
+  Antarctica, Asia, Atlantic, Australia, Europe, Indian and Pacific;
+  everything else is invalid (`Etc/*` with its inverted signs, `US/*` and
+  other legacy names, UTC and GMT aliases, `localtime`, which is the
+  server's own time, and `Factory`). Aliases inside those areas (e.g.
+  `Europe/Kiev`) stay valid, so existing values keep working. The same list
+  drives the validator and the admin dropdown, which groups the zones by
+  area, sorted by name. `tzdata` is not pinned directly (it comes in through
+  kombu and python-dateutil).
   Timestamps are stored in UTC (`USE_TZ=True`, `TIME_ZONE="UTC"`);
   local-time rendering is application code driven by the salon's zone, never
   a global setting. Convert to the salon zone before taking `.date()`.
