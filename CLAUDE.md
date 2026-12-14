@@ -256,6 +256,9 @@ docker compose exec frontend npm run typecheck
   check ran against code two hours old).
 - **Never run `npx <tool>` for a tool the project already has; use its npm script.** Outside
   `/app`, `npx tsc` downloaded an unrelated registry package instead of TypeScript.
+  Frontend tests: `docker compose exec frontend npm test` for the whole suite,
+  `docker compose exec frontend npm test -- src/app/PasswordField.test.tsx` for
+  single files (paths relative to `frontend/`, several allowed).
 - **Git:** never run commands that change the working tree, index, stash or history, and never
   create worktrees or branches; Katya commits. Some of these commands, `npx` inside the
   containers and reading `.env` are also denied in `.claude/settings.json`, but that list is not
