@@ -241,9 +241,11 @@ docker compose exec frontend npm run typecheck
   re-run. `typecheck` passes `--incremental false` because `tsc` cannot write
   `tsconfig.tsbuildinfo` into the root-owned `/app` mount.
 - **Both test suites read `shared/` at `/shared`,** a read-only mount in `docker-compose.yml`:
-  the price format cases; `palettes.json`, the single source of the palette colours, is read only
-  by the frontend suite now (it generates its colour CSS from it; the backend reads it from Stage 20, for the HTML emails). Change a
-  value there, never a copy; after changing the mounts,
+  the price format cases; `palettes.json`, the single source of the palette colours, is read by
+  the frontend suite (it generates its colour CSS from it) and, from Stage 19, by a backend test
+  that fails unless the backend's checked-in copy is identical (the backend allowlist and the
+  Stage 20 HTML emails read only that copy; nothing reads `shared/` at runtime). Change a
+  value there, then update the backend copy to match; after changing the mounts,
   `docker compose up -d` (a restart does not pick them up).
 - **After `makemigrations`, run `ruff check --fix` and `ruff format` on the new migration
   files** (Django's own style fails `ruff format --check`).

@@ -61,11 +61,17 @@ current stage.
     language; backend: `ka` and `ru`, per-salon enabled languages and main
     language, the completeness check, main-language fallback, translatable
     `Service.description`, the account holder's language.
-19. Salon content backend: safe photo upload pipeline and file storage;
-    category and specialist photos, cover, logo, gallery of works with
-    optional category/specialist tags; per-salon look settings fields; salon
-    import command (incl. look settings, PNG logo, refusing hour changes that
-    leave bookings outside working time); Django admin safety fixes.
+19. Salon content backend (scope decided 14.12.2026): one shared photo
+    pipeline and file storage for the salon cover and logo, specialist
+    photos, and gallery photos with their optional "before" photo, each
+    with a focus point; `ServiceCategory.photo` removed; salon opening
+    hours (content only); per-salon look settings; salon profile fields (contacts, translatable
+    address, map coordinates, "how to find us" hint) and the translatable
+    specialist role; gallery of works backend; the look fields in the salon
+    info endpoint and a separate salon profile endpoint; the `.xlsx` salon
+    import command; `bella-demo` loaded through the import with full look
+    settings and photos, `seed_bella_demo` reduced to the demo reviews;
+    Django admin safety fixes.
 20. Salon site in the new design: salon home page and navigation; redesign
     of services, specialists, reviews, gallery, booking, customer cabinet and
     assistant widget; per-salon look settings applied everywhere; page-level
@@ -138,28 +144,42 @@ When an item is done, delete its line here and update its topic section.
 
 ### Stage 19 (salon content backend)
 
-- Photo file storage and the upload pipeline (operator upload through the
-  import command). [Salon onboarding]
-- Gallery of works backend: each photo linked to a required service
-  (category from the service) and an optional specialist, an optional
-  second "before" photo, a "show on home page" flag (at most 6), added by
-  the operator through the import command. [Salon look]
-- Per-salon look settings fields for the pilot template (palette (one of
-  five keys), logo, cover, category and specialist photos, heading font
-  from a curated set, button shape (round | soft),
-  shown sections, home page headline (at most 60 characters), headline
-  placement (A | B), empty works and reviews blocks (hidden | caption),
-  specialist wording (feminine | general)). [Salon look]
-- Salon profile API: `Salon.about` and the other salon-identity fields
-  (`name` is already exposed); enabled contact methods with their links,
-  map location, translated "how to find us" hint; translated specialist
-  role. [Salon, Salon look]
-- Salon import management command, including the look settings and the PNG
-  logo. It runs the shared completeness check
+- Photo pipeline and file storage (decided 14.12.2026): file fields on the
+  owning objects (salon cover and logo, specialist photo, gallery photo and
+  its "before" photo), the current `Specialist.photo` URL field replaced,
+  `ServiceCategory.photo` and its API output removed, one shared write
+  function, the input checks, sizes and formats, focus point, storage path, deleting
+  replaced files on commit, the source hash, `MEDIA_URL` from env and dev
+  `/media/` serving; Pillow added. [Salon onboarding]
+- Salon opening hours: weekly, one interval per weekday, content only
+  (decided 14.12.2026). [Scheduling]
+- Gallery of works backend: service (`PROTECT`) and optional specialist
+  (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
+  home page" flag (at most 6, checked by the import), newest first, no
+  captions, read-only in admin (decided 14.12.2026). [Salon look]
+- Per-salon look settings fields with choices and DB checks, the backend's
+  own allowlists drift-tested against `shared/`, and the shared JSON file
+  for button shapes and heading fonts (decided 14.12.2026); the build plan
+  proposes names for the new fields (the three look fields keep the names
+  in "Frontend: Design system"). [Salon look, Frontend: Design system]
+- Palette, button shape and heading font in `GET salons/<slug>/`; a
+  separate salon profile endpoint for page content (decided 14.12.2026).
+  [Salon look]
+- Salon profile fields: the fixed contact set stored as numbers and account
+  names (`Salon.instagram_url` replaced by an Instagram account name; with
+  no `URLField` left, no `assume_scheme` setting is needed, and the 4 Django
+  6.0 deprecation warnings in the admin form tests of
+  `test_translation_completeness.py` go with it), translatable address, map coordinates with ready Google Maps and Apple
+  Maps links, translatable "how to find us" hint; translatable specialist
+  role (decided 14.12.2026). [Salon look, Localization]
+- Salon import command: one `.xlsx` workbook per salon with its photos
+  (the build plan proposes the sheets), stable keys, create or update, full
+  model validation and the shared completeness check
   (`core/translation_completeness.py`) on everything it writes, assistant
-  starters included: a starter with text in any language is saved only with
-  text in the main and every enabled language. [Salon onboarding, Salon
-  look, Localization]
+  starters included (a starter with text in any language is saved only with
+  text in the main and every enabled language), plan-only without `--yes`,
+  deactivation of missing rows; openpyxl added (decided 14.12.2026).
+  [Salon onboarding, Localization]
 - The salon import requires the main and enabled languages explicitly in the
   data file and never relies on the model default (decided 30.11.2026).
   [Salon onboarding, Localization]
@@ -170,25 +190,32 @@ When an item is done, delete its line here and update its topic section.
 - The import refuses a change of working hours or days off that would leave
   existing bookings outside working time, and reports which bookings are
   affected (decided 13.11.2026; the full resolution flow comes after the
-  pilot). [Salon onboarding, Business rules]
-- Lower bounds on `Salon.slot_granularity_minutes` (none anywhere) and
-  `Service.duration_minutes` (serializer only) at the source, starting with
-  the import. [Scheduling]
-- `WorkingHours` overlap validation in the import (the dashboard write API
-  checks it too, after the pilot). [Scheduling]
-- Django admin safety fixes: tenant-owned dropdowns limited to the current
-  salon, `Salon.timezone` validated on save (a bad value is a 500 today).
-  [Salon onboarding, Scheduling]
-- Admin can create mismatched Account/Customer links (link any Customer,
-  change a linked Customer's email, deleted Account leaves a claimable
-  Customer): validation in the admin forms and Django admin here, in the
-  salon admin UI when it exists. [Identity]
-- When Stage 19 adds or changes URL fields (contact and social links), set
-  `assume_scheme="https"` (or `FORMS_URLFIELD_ASSUME_HTTPS`) so a link typed
-  without a scheme is saved as `https://`; this also removes the 4 Django
-  6.0 deprecation warnings in the admin form tests of
-  `test_translation_completeness.py` (decided 14.12.2026). [Salon, Salon
-  look]
+  pilot); it also refuses specialist hours outside the salon's opening
+  hours, overlapping intervals of one specialist on one day (the dashboard
+  write API checks overlaps too, after the pilot), and deactivating a
+  specialist with future bookings (decided 14.12.2026). [Salon onboarding,
+  Business rules, Scheduling]
+- `Salon.slot_granularity_minutes` one of 5, 10, 15, 20, 30, 60 and
+  `Service.duration_minutes` at least 5 and a multiple of 5, both as DB
+  checks (decided 14.12.2026). [Scheduling]
+- `bella-demo` loaded through the import from a demo workbook in the repo
+  (fictional data, free-licence or generated photos) with full look
+  settings and photos; `seed_bella_demo` reduced to the demo reviews with
+  their customers and completed appointments (decided 14.12.2026). [Demo
+  salon]
+- Django admin safety fixes (decided 14.12.2026): tenant-owned dropdowns
+  limited to the object's salon on change forms, salon-labelled rows and a
+  one-salon field error on add forms, `Salon.timezone` field validator with
+  a dropdown of valid zones (a bad value is a 500 today), photo fields
+  read-only with a preview. [Django admin, Timezone]
+- Admin Account/Customer links: the link read-only in admin, a linked
+  Customer's email not editable in admin (decided 14.12.2026); the build
+  plan proposes options for "deleted Account leaves a claimable Customer".
+  [Identity]
+- Backend copy of `shared/palettes.json` with its identity test (decided
+  14.12.2026). [Frontend: Design system]
+- Build plan check: confirm there is no forced buffer between appointments
+  in the scheduling code (decided 14.12.2026). [Business rules]
 
 ### Stage 20 (salon site in the new design)
 
@@ -342,6 +369,18 @@ When an item is done, delete its line here and update its topic section.
   headings, check Chrome's support for Georgian `text-transform: uppercase`;
   if still missing, decide between accepting lowercase Mkhedruli in Chrome
   and Firefox and converting the text itself. [Frontend: Design system]
+- On-page map (added 14.12.2026): a Google embed needs an API key and
+  sets cookies, which affects the privacy policy; an OpenStreetMap-based
+  map needs neither. [Salon look]
+- Where "open now" is computed from the salon's opening hours (added
+  14.12.2026). [Scheduling]
+- The page fallback when a salon has no cover photo (added 14.12.2026).
+  [Salon look]
+- Whether photos use Next.js image optimisation (remote patterns) (added
+  14.12.2026). [Salon onboarding]
+- Where customer replies to booking and reminder emails go: `Reply-To` set
+  to the salon's `contact_email`, or a clear "do not reply, contact us via
+  ..." line in the email (added 14.12.2026). [Notifications]
 
 #### Frontend error handling (found 17.11.2026, fix with the Stage 20 redesign at the latest)
 
@@ -463,9 +502,14 @@ When an item is done, delete its line here and update its topic section.
   payment provider, the payment endpoints and the payment webhook are off,
   and the server refuses to start with `MockPaymentProvider` (its webhook
   accepts any signature). [Payments]
-- A safe way to run `seed_bella_demo` and `reset_bella_demo` on the
-  production server for the demo salon only. [Demo salon]
+- A safe way to load the demo salon on the production server: the salon
+  import of the demo workbook, the reduced `seed_bella_demo` (demo reviews)
+  and `reset_bella_demo`, for the demo salon only. [Demo salon]
 - Photo storage in production. [Salon onboarding]
+- Keep Pillow updated: it parses untrusted files (added 14.12.2026).
+  [Salon onboarding]
+- Where salon import folders live on the server (added 14.12.2026).
+  [Salon onboarding]
 - `NUM_PROXIES` / `X-Forwarded-For`: spoofable while unset; affects every
   IP-keyed throttle and the assistant's `safety_identifier`. [Security]
 - `auth/refresh` has no throttle. [Auth: session]
@@ -498,8 +542,10 @@ When an item is done, delete its line here and update its topic section.
 - Measure whether the proxy's per-page-view lookup of the salon's languages
   needs caching. [Frontend: site language]
 - CI must provide the repository's `shared/` folder to both test suites at
-  `/shared` (the price format cases); the production images do not need it
-  (decided 03.12.2026). [Localization]
+  `/shared` (the price format cases, the palettes and the look value lists);
+  the production images do not need it: nothing reads `shared/` at runtime,
+  the backend reads its own checked-in copy (decided 03.12.2026, backend
+  copy 14.12.2026). [Localization, Frontend: Design system]
 - Once the site is deployed, repeat the email-link check in Firefox and in
   Safari on a phone: the five links with a `#` token (manage, pay,
   reset-password, verify-email, confirm-email-change) opened without a
@@ -561,6 +607,11 @@ When an item is done, delete its line here and update its topic section.
 - Idea, not decided: the assistant's grammatical gender per salon. [Assistant]
 - Templates 2 and 3; order of blocks on the home page. [Salon look]
 - Owner look editor in the dashboard. [Salon look]
+- Owner crop tool in the dashboard that sets a photo's focus point (zoom
+  only if the pilot shows a need) (added 14.12.2026). [Salon onboarding]
+- Manual order of the gallery (added 14.12.2026). [Salon look]
+- Category photos, if a later template uses them (added 14.12.2026).
+  [Salon look]
 - Paid design-adaptation service: price and scope. [Salon look]
 - Full marketing site with prices, sign-up and subscription payment.
   [Marketing site]
@@ -756,12 +807,21 @@ Re-check each item after the Stage 20 widget redesign.
   from the change form), `Review`: each has a state machine or an
   immutability rule a hand edit would break. Editable: reference and config
   data (`Customer`, catalog, specialists, schedules, `Salon`, `FAQItem`).
+  Gallery items are read-only in admin, and every photo field is shown
+  read-only with a small preview: photos change only through the salon
+  import (decided 14.12.2026). An admin upload button may be added later,
+  through the same photo pipeline.
 - **Account change form: `email` is read-only** (the add form is not). A hand
   edit would skip lowercasing and leave `email_verified_at` claiming an
   unproven address; clients change email through the verified flow.
-- A cross-tenant FK mismatch saved through admin fails as an
-  `IntegrityError` (500) from the composite FK: ugly for an internal tool,
-  not a correctness gap.
+- **Tenant-owned dropdowns** (decided 14.12.2026): on change forms they show
+  only the object's salon's rows. On add forms each row is labelled with its
+  salon's name, and saving validates that all chosen rows belong to one
+  salon, with a field error instead of the composite FK's `IntegrityError`
+  (500).
+- **`Salon.timezone`** is checked by a field validator that Django admin and
+  the salon import both use; admin offers a dropdown of valid zones
+  (decided 14.12.2026).
 
 ### Identity
 
@@ -786,8 +846,13 @@ Re-check each item after the Stage 20 widget redesign.
 - **Guest → Account linking happens only at email verification,** only in
   the same salon, by email; never by phone. Verification adopts a Customer
   only if the Account has none yet.
+- **The Account → Customer link is read-only in Django admin, and a linked
+  Customer's email cannot be changed there** (decided 14.12.2026). What
+  happens to the Customer when its Account is deleted (it can then be
+  claimed by a new registration) is proposed in the Stage 19 build plan
+  (see register).
 - **Account linked to a Customer held by another Account** (reachable only
-  through admin edits): booking raises 409 `account_link_unavailable` with a
+  through admin edits made before the read-only link): booking raises 409 `account_link_unavailable` with a
   neutral message ("Не вдалося оформити запис з облікового запису.
   Зверніться до салону."), never revealing that another account exists;
   verification still sets `email_verified_at` and skips the link, so the
@@ -857,7 +922,9 @@ Re-check each item after the Stage 20 widget redesign.
 
 ### Timezone
 
-- **One timezone per salon** (`Salon.timezone`, default `Europe/Kyiv`).
+- **One timezone per salon** (`Salon.timezone`, default `Europe/Kyiv`,
+  validated by a field validator in Django admin and the salon import, see
+  "Django admin").
   Timestamps are stored in UTC (`USE_TZ=True`, `TIME_ZONE="UTC"`);
   local-time rendering is application code driven by the salon's zone, never
   a global setting. Convert to the salon zone before taking `.date()`.
@@ -894,7 +961,7 @@ Re-check each item after the Stage 20 widget redesign.
   appointment must be detected and explicitly resolved, never silently
   orphaned:** rebook with another specialist, rebook later with the same
   one, or cancel with a full refund (resolution flow: after the pilot; until
-  then the import refuses such changes, see register Stage 19).
+  then the import refuses such changes, see "Salon onboarding").
 - **Reviews require a `COMPLETED` appointment, one per appointment,**
   immutable, no public salon reply in v1.
 - **Completion is automatic** (`CONFIRMED → COMPLETED` once `end_datetime`
@@ -902,7 +969,10 @@ Re-check each item after the Stage 20 widget redesign.
 - **`NO_SHOW`** is staff-marked, with no automatic effects in v1.
 - **Booking window: at least 3h ahead, at most 60 days ahead**
   (`min_lead_time_hours`, `max_advance_days`, salon defaults).
-- **Slot granularity: 15 minutes** (`slot_granularity_minutes`, per salon).
+- **Slot granularity: 15 minutes** (`slot_granularity_minutes`, per salon),
+  one of 5, 10, 15, 20, 30 or 60; a service lasts at least 5 minutes, in
+  multiples of 5 (`Service.duration_minutes`). Both are DB checks (decided
+  14.12.2026).
 - **A `PENDING_PAYMENT` appointment holds its slot for 15 minutes,** a
   platform constant (long enough for 3-D Secure, short enough that an
   abandoned checkout blocks briefly).
@@ -1005,21 +1075,50 @@ Decided 13.11.2026.
 - **For the pilot the platform operator onboards each salon by hand.**
   Self-signup comes later, when there are too many salons to onboard
   personally.
-- **An import management command, one data file per salon:** salon settings,
-  categories, services with translations, specialists, their services and
-  weekly hours, FAQ, photos. It validates the whole file before writing
+- **An import management command, one data file per salon:** salon settings
+  and look, salon profile and opening hours, categories, services with
+  translations, specialists, their services and weekly hours, gallery, FAQ,
+  assistant starters, photos. It validates the whole file before writing
   anything (time zone, required languages, references between rows, prices)
   and reports errors by location in the file; writes everything in one
   transaction; is idempotent (a re-run updates instead of duplicating); and
-  works on one salon per run. It reuses the create-or-update helpers of
-  `seed_bella_demo` where they fit. The file template doubles as the
+  works on one salon per run. The file template doubles as the
   questionnaire for the salon owner; it asks for the logo as PNG (the upload
   pipeline does not accept SVG). Salon data files contain personal data
-  and are kept outside the repository.
-- **Django admin stays the fallback, with two safety fixes:** dropdowns of
-  tenant-owned rows show only the current salon's rows, and the salon time
-  zone is validated on save. Salon owners never get Django admin (it shows
-  every salon's data).
+  and are kept outside the repository. Decided 14.12.2026:
+  - **Create or update:** it creates the salon if it does not exist and
+    updates it otherwise. Unlike the seed, it runs full model validation and
+    the completeness check on everything it writes.
+  - **Stable keys:** categories, services, specialists and gallery items
+    carry a key, stored in the DB and unique per salon; the import matches
+    rows by key, never by name.
+  - **Rows missing from the file:** categories, services and specialists
+    are deactivated, gallery items are deleted with their files.
+    Deactivating categories and services is allowed even with bookings
+    (existing bookings keep their snapshots, as in the Catalog API);
+    deactivating a specialist with future bookings is refused, listing them
+    (the rule of "Specialists").
+  - **Refusals besides those:** working-hour or day-off changes that leave
+    bookings outside working time (see "Business rules"); specialist hours
+    outside the salon's opening hours on that weekday; overlapping
+    working-hour intervals of one specialist on one day; more than 6
+    gallery items flagged for the home page (checked by the import with a
+    test, not by the DB); a missing photo file.
+  - **Dry run by default:** without `--yes` it only prints the plan of
+    changes.
+  - **Format:** one `.xlsx` workbook per salon, one sheet per kind of data
+    (the sheets are proposed in the build plan), translations as
+    per-language columns. Every cell is read as text and parsed by the
+    command, because Excel changes phone numbers, times and decimals.
+    Photos sit next to the workbook and are referenced by file name.
+    openpyxl is added under the "Dependency pins" rule.
+  - **Where the files live:** salon folders are outside the repo; their
+    path is set in `.env` and mounted read-only into the backend container
+    (on the server: see register).
+- **Django admin stays the fallback, with the safety fixes in "Django
+  admin"** (dropdowns limited to one salon, the time zone validated, photo
+  fields and the gallery read-only). Salon owners never get Django admin
+  (it shows every salon's data).
 - **Before the pilot, the salon owner's dashboard (Stage 21) provides** the
   appointments list and in-app notifications for new bookings and
   cancellations, which stay unread until seen. No email or Telegram
@@ -1040,6 +1139,40 @@ Decided 13.11.2026.
   metadata such as GPS); limits on file size and pixel count; a random file
   name, never the uploaded one; files stored per salon; a photo can be
   attached only to the salon's own objects.
+- **Photo storage and processing** (decided 14.12.2026):
+  - A file field on the owning object: `Salon` cover and logo,
+    `Specialist` photo, the gallery photo and its optional "before" photo.
+    The former `Specialist.photo` URL field is replaced and its values
+    dropped (no production data). Categories have no photo: the approved
+    design shows them as text pills only, so `ServiceCategory.photo` is
+    removed with its API output (read and write).
+    Every photo write goes through one shared function (validate, process,
+    save).
+  - The cover is required by the import but nullable in the DB (Stage 20
+    shows a simple fallback).
+  - Input: JPEG, PNG and WebP only; at most 15 MB and 40 megapixels, both
+    checked before decoding; animated images are rejected with a clear
+    error. EXIF orientation is applied and colours are converted to sRGB
+    with the embedded ICC profile before the metadata and the profile are
+    dropped.
+  - Output, downscaled only (never upscaled or cropped), longest side: cover
+    2400 px, gallery and "before" 1600 px, specialist 800 px,
+    logo 512 px. Photos are WebP quality 82; the logo is PNG (transparency,
+    email clients).
+  - Each photo stores a focus point (x and y in percent, default 50/50), set
+    in the import file; pages crop around it (Stage 20).
+  - Path `salons/<salon id>/<kind>/<random name>` (the id, not the slug). In
+    development Django serves `/media/` only when `DEBUG`; `media/` is in
+    `.gitignore`.
+  - Replacing or deleting a photo deletes the old file after the transaction
+    commits (`on_commit`). Each stored photo keeps a hash of its source
+    file, so a repeated import skips unchanged photos.
+  - The read API keeps `photo: string | null`. The string is an absolute
+    URL from the storage (`MEDIA_URL` from env, in development
+    `http://localhost:8001/media/`), never built from the request host:
+    Next.js server fetches reach the backend through the internal container
+    host. No width or height in the API.
+  - Pillow is added under the "Dependency pins" rule.
 
 ### Salon look
 
@@ -1058,7 +1191,7 @@ Decided 13.11.2026.
   слонова кістка; the salon does not pick a free colour; decided
   15.11.2026; light or dark is the visitor's choice, not a salon setting,
   decided 03.12.2026, see "Frontend: Design system"), logo, photos
-  (cover, categories, specialists), heading font from a small curated set, button shape (fully round (default) or softly
+  (cover, specialists), heading font from a small curated set, button shape (fully round (default) or softly
   rounded; decided 23.11.2026, square dropped), which site sections are
   shown (reviews, gallery, team), the home page headline placement (A, the
   first line in the glass card on the cover, default; or B, large heading
@@ -1076,17 +1209,50 @@ Decided 13.11.2026.
   every salon site, which the salon cannot turn off (decided 22.11.2026).
   For the pilot the operator sets these through the import
   command; owners do not edit them yet.
-- **Photos on the site:** category photos (replacing today's grey circle with
-  a letter), specialist photos (replacing the grey placeholder) and the salon
-  cover. Services have no photos: a list where only some services have a
+- **Look settings fields on `Salon`** (decided 14.12.2026): palette (the
+  five keys, default `bordo-cream`), button shape (`round` | `soft`,
+  default `round`), heading font (the eight keys, default `yeseva-one`),
+  three show flags for reviews, gallery and team (default on), headline
+  placement (A | B, default A), empty works and reviews blocks (hidden |
+  caption, default hidden), specialist wording (feminine | general, default
+  feminine), and the home headline (translatable `JSONField`, at most 60
+  characters per language as a DB check, under the completeness rule).
+  Every choice field has `choices` plus a DB `CheckConstraint`. The first
+  three keep the names in "Frontend: Design system"; the other field and
+  value names are proposed in the Stage 19 build plan. The backend keeps
+  its own Python allowlists and never reads `shared/` at runtime: the
+  palette list comes from its checked-in copy of `shared/palettes.json`
+  (see "Frontend: Design system"), and button shapes and heading fonts move
+  into a shared JSON file in `shared/` that both the frontend and backend
+  lists are drift-tested against.
+- **Salon APIs** (decided 14.12.2026): `GET /api/v1/salons/<slug>/` gains
+  only palette, button shape and heading font, because the frontend proxy
+  reads it on every page view. A separate salon profile endpoint serves the
+  page content: about, home headline, contacts, address, map, "how to find
+  us" hint, opening hours with the salon time zone, section flags, headline
+  placement, empty blocks, specialist wording.
+- **Photos on the site:** specialist photos (replacing the grey placeholder)
+  and the salon cover. Categories have no photos (decided 14.12.2026: the
+  approved design shows them as text pills only). Services have no photos: a list where only some services have a
   photo looks uneven, so the service list stays consistent without images.
-- **Contacts and specialists on the site** (decided 14.11.2026): the salon
-  enables contact methods (phone, messengers, Instagram, email), each with
-  its link; "Звʼязатися" shows only the enabled ones, and when only one is
-  enabled the button acts on it directly. The contacts block has a map
-  location and a "how to find us" hint, translated like other salon
-  content. Each specialist has a role (e.g. "стилістка, колористка"),
-  translated like the bio.
+- **Contacts and specialists on the site** (decided 14.11.2026, contact set
+  and storage 14.12.2026): a fixed set of contacts, each a separate
+  optional field: phone, WhatsApp, Telegram, Viber, Instagram, Facebook;
+  an empty one is not shown. Email is not a customer contact
+  (`Salon.contact_email` stays alerts-only). Each is stored as a number or
+  account name, never as a link; the backend builds the links, and the
+  import normalises the input (for example `@name` or
+  `instagram.com/name`) or rejects it. `Salon.instagram_url` is replaced by
+  an Instagram account name. "Звʼязатися" shows only the filled contacts,
+  and when only one is filled the button acts on it directly. The contacts
+  block has the address (translatable), a map location as coordinates
+  (latitude, longitude; the backend returns ready Google Maps and Apple
+  Maps links) and an optional "how to find us" hint (translatable, at most
+  200 characters). Each specialist has a role (e.g. "стилістка,
+  колористка"), translatable like the bio, at most 60 characters, required
+  by the import.
+- **Opening hours** are salon content (decided 14.12.2026), see
+  "Scheduling".
 - **Gallery of works, a new site section required before the pilot:** a grid
   of photos of finished work (nails, hair, brows), each opening large on
   tap. Each photo is linked to one of the salon's services (required, chosen
@@ -1099,7 +1265,13 @@ Decided 13.11.2026.
   template has no separate category pages. "Записатися на цю послугу" in
   the large view is hidden when the service is disabled. Gallery photos go through
   the same upload pipeline as all photos; for the pilot the operator adds
-  them through the import command.
+  them through the import command. Decided 14.12.2026: the service FK is
+  `PROTECT` and the specialist FK `SET_NULL`, both with the same-salon
+  composite FK guard; when the specialist is inactive the photo stays, her
+  name is not shown and she is not in the specialist filter; "newest" means
+  time added, and the gallery is sorted newest first; the at-most-6 rule is
+  checked by the import, not the DB; photos have no captions (the service
+  name, and the specialist if any, label each photo).
 - **The design system is built on variables** (colour, font, button shape,
   and the visitor's light/dark), so the per-salon settings plug into every page and further
   templates can be added later without reworking the pages.
@@ -1185,9 +1357,9 @@ Decided 13.11.2026.
   exist because `core.exceptions.exception_handler` turns only
   `UniqueViolation` into a 400: with the DB check alone, an over-long text
   through the API is a 500.
-  `ServiceCategory.photo`: a URL field like `Specialist.photo` (no upload
-  infrastructure yet). Real photo upload: operator upload through the import
-  command for the pilot, owner upload later (see "Salon onboarding").
+  Categories have no photo: Stage 19 removes `ServiceCategory.photo` and
+  its `photo` output from the category API (decided 14.12.2026, see "Salon
+  onboarding").
 
 ### Specialists
 
@@ -1198,8 +1370,9 @@ Decided 13.11.2026.
 - **Deactivating a specialist with future non-cancelled appointments is
   refused (409)** with `{future_appointment_count, future_appointment_ids}`.
   "Future" means `end_datetime > now()`; "still expected" reuses booking's
-  `ACTIVE_APPOINTMENT_STATUSES`. Revisit with the conflict flow (after the
-  pilot).
+  `ACTIVE_APPOINTMENT_STATUSES`. The salon import applies the same rule and
+  lists the bookings (decided 14.12.2026). Revisit with the conflict flow
+  (after the pilot).
 - **`?service=<id>`** filters specialists to those who perform the service
   (server-side, so it works past page 1).
 - **Read serializer:** `photo`; `services` as nested `{id, name}`;
@@ -1234,8 +1407,9 @@ functions touch the ORM and need tenant context.
   error, it just yields nothing).
 - **`granularity <= 0` or `occupied <= 0` raise
   `InvalidSteppingParametersError` (500):** misconfiguration, and the naive
-  loop would hang. Lower bounds are not enforced at the source yet (see
-  register). A duration longer than every window returns an empty list.
+  loop would hang. The DB checks on granularity and duration (see "Business
+  rules") keep them out at the source. A duration longer than every window
+  returns an empty list.
 - **"Any specialist" = at least one qualified active specialist is free.**
   Query count is about `1 + 3*N` (accepted). Which specialists are free at a
   chosen time is a second, separate lookup
@@ -1245,8 +1419,13 @@ functions touch the ORM and need tenant context.
   salon must equal it, otherwise `ValueError` (not `assert`). The "any" path
   checks the service up front and each specialist as used. The composite FK
   stays as the last line of defence for a direct save.
-- **Buffer at shift end must fit inside the specialist's own window** (no
-  salon closing time exists yet).
+- **Buffer at shift end must fit inside the specialist's own window** (the
+  salon's opening hours are not used by the engine, see below).
+- **Salon opening hours are content only** (decided 14.12.2026): weekly,
+  one interval per weekday; a missing weekday means closed; closing is later
+  than opening (DB check, no overnight hours). Availability is still
+  computed from specialist working hours only; the import refuses specialist
+  working hours that fall outside the salon's hours on that weekday.
 - **"Is this start offered"** is one shared function used by booking and the
   assistant.
 - **Slots endpoint:** one `GET` with service, date range and optional
@@ -1970,8 +2149,8 @@ Language decisions dated 13.11.2026 unless marked otherwise.
 - **Completeness rule** (30.11.2026, widened 01.12.2026): a translatable
   field that has text in any language must have text in the main language
   and in every enabled language (salon name, `about`, home page headline,
-  category and service names, service descriptions, specialist names and
-  bios, each assistant starter). Its shape is checked too: a dict of
+  address, "how to find us" hint, category and service names, service
+  descriptions, specialist names, bios and roles, each assistant starter). Its shape is checked too: a dict of
   `SUPPORTED_LANGUAGES` codes to strings (each starter is such a dict, under
   the starters' own validator). Checked when a language is enabled and on
   every save afterwards, in one shared place used by Django admin, the staff
@@ -2049,9 +2228,12 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   dev-database check is the proof: all 30 rows forward, back and forward
   again. The `bella-demo` seed writes Ukrainian
   descriptions only, so enabling `en` there needs English descriptions
-  first. Notification templates are translatable too. **Not translatable:**
-  `Review.text`, `TimeOff.reason`, `Appointment.cancellation_reason`, salon
-  `address`.
+  first. Translatable from Stage 19 (decided 14.12.2026): the salon address,
+  the home headline (max 60 per language, DB check), the "how to find us"
+  hint (optional, max 200) and `Specialist` role (max 60, required by the
+  import). Notification templates are translatable too. **Not
+  translatable:** `Review.text`, `TimeOff.reason`,
+  `Appointment.cancellation_reason`.
 - **`FAQItem` is one language, English:** only the assistant reads it, models
   understand English best, and the assistant translates the answer into the
   customer's language. Revisited when salon owners edit FAQ in the
@@ -2616,8 +2798,11 @@ presentation constants are in `docs/design/foundations.md`.
   shared formatting cases. A generator writes the colour variables into a
   checked-in generated file that `globals.css` imports; a test fails if
   that file differs from the generator's output, so the CSS and the
-  completeness and contrast tests cannot drift apart. The Stage 20 HTML
-  emails (Python) read the same file. The generated CSS writes each dark
+  completeness and contrast tests cannot drift apart. The backend keeps a
+  checked-in copy of `shared/palettes.json` inside its source, and a test
+  fails unless the copy is identical to it; the backend palette allowlist
+  and the Stage 20 HTML emails both read that copy, and nothing reads
+  `shared/` at runtime (decided 14.12.2026). The generated CSS writes each dark
   value twice, under the device media query and under
   `[data-theme="dark"]`; CSS `light-dark()` is not used: it needs iOS 17.5,
   above the browser minimum.
@@ -2650,12 +2835,14 @@ presentation constants are in `docs/design/foundations.md`.
   valid look; a failed or timed-out salon request, and the apex (marketing
   site), give the defaults. The palette allowlist and default come from
   `shared/palettes.json`; the frontend keeps a TypeScript copy guarded by a
-  drift test. Client-sent copies of these headers are deleted, the
+  drift test. The button shapes and heading fonts move into a shared JSON
+  file in `shared/` in Stage 19, and the frontend and backend lists are
+  drift-tested against it (decided 14.12.2026). Client-sent copies of these headers are deleted, the
   same rule as `x-site-language`. Until Stage 19 adds the model fields the
   defaults are used; the frontend already reads the fields when the API
   returns them.
 - **Names of the look values** (the contract for Stage 19's model and
-  salon-info API): fields `palette`, `button_shape`, `heading_font`.
+  salon-info API, confirmed 14.12.2026): fields `palette`, `button_shape`, `heading_font`.
   Palettes `bordo-cream` (Бордо і крем), `mocha-powder` (Мокко і пудра),
   `chocolate-vanilla` (Шоколад і ваніль), `olive-linen` (Олива і льон),
   `wine-ivory` (Вино і слонова кістка); button shapes `round`, `soft`;
@@ -3016,15 +3203,17 @@ register).
 
 ### Salon data for the assistant
 
-- `Salon.phone` (max 32, no format rule), `address` (max 255, not
-  translatable), `instagram_url`: customer-facing contacts, read by the
-  assistant through `get_salon_info`, not exposed in the salon API yet.
-  `Salon.contact_email` stays alerts-only.
+- `Salon.phone` (max 32), `address` (max 255, translatable from Stage 19)
+  and the other customer-facing contacts (see "Salon look"; Stage 19
+  replaces `instagram_url` with an Instagram account name): read by the
+  assistant through `get_salon_info`, and from Stage 19 by the salon profile
+  endpoint. `Salon.contact_email` stays alerts-only.
 - `Salon.assistant_starters`: up to 3 items, each a translation dict of up to
   60 characters per language, validated in `clean()`; exposed resolved per
   `?lang=` in `GET /api/v1/salons/<slug>/` (empty strings omitted). That
   endpoint returns exactly `currency`, `name`, `assistant_enabled`,
-  `assistant_starters`.
+  `assistant_starters`, `main_language`, `enabled_languages`, and from
+  Stage 19 `palette`, `button_shape`, `heading_font` (see "Salon look").
 - **`FAQItem`** (in `tenants`: it describes the salon): `question` (200),
   `answer` (1000), `ordering`, `is_active`; one language, English (see
   Localization); at most 50 active per salon, checked in `clean()` (the
@@ -3301,11 +3490,18 @@ language.
 
 ### Demo salon (`bella-demo`)
 
-- `seed_bella_demo` creates or updates demo categories, services,
+- **From Stage 19 `bella-demo` is loaded through the salon import**
+  (decided 14.12.2026) from a demo workbook kept in the repo (fictional
+  data) with free-licence or generated photos, including full look settings
+  and photos, FAQ and assistant starters; Stage 22 only changes that file's
+  content. The import does not create reviews, so `seed_bella_demo` shrinks
+  to the demo reviews with the customers and completed appointments they
+  need; everything else it does today moves to the import.
+- Until then `seed_bella_demo` creates or updates demo categories, services,
   specialists, hours, FAQ, contacts, reviews and the salon name's `uk` text
   (merged in, other languages kept); it never deletes, and every
   run overwrites seeded fields (the tables in `tenants/demo/bella_demo.py`
-  are the source of truth). `reset_bella_demo --yes` deletes the salon's
+  are the source of truth). `reset_bella_demo --yes` (kept) deletes the salon's
   bookings, payments, tokens, notifications, reviews, customers and client
   accounts, keeping the catalogue, admin accounts, platform users, counters
   and the test account `item8-new@example.com`. Both act only on

@@ -24,7 +24,7 @@ Block order follows the customer's questions: services (what and how much), mast
 First screen:
 - Phone: interior photo in a rounded frame (radius 22, 8 from the screen edges, 440 high) with a soft accent tint (soft-light); at the bottom of the photo a glass card with rating, address and opening hours with icons.
 - Desktop: photo 520 high, under it one line with rating, address and hours. No big hero block.
-- The cover photo is always present (no layout without a photo).
+- The cover photo is required by the salon import; how the page looks without one is decided in Stage 20 (see the open items register in docs/DECISIONS.md).
 - Salon headline (written by the salon, up to 60 characters, translated like other salon content), placement is a salon setting: A, first line in the glass card (default), or B, large heading font on the photo above the card. Desktop placement of the headline is not designed yet: ask before implementing.
 Services:
 - Category switcher: a capsule when there are up to 4 categories, dark pills when there are 5 or more. Desktop: categories as a list on the left (220), services in 2 columns.
@@ -38,7 +38,7 @@ Masters:
 - No photo: beige circle with a person silhouette.
 Works:
 - 6 works (phone grid of 3, desktop grid of 6), no filters or captions; the salon marks up to 6 works for the home page, otherwise the 6 newest are shown. "до / після" tag (10 on the phone home page).
-- Tap opens the full-screen viewer (dark background): before/after slider when there is a "before" photo, caption "послуга · майстриня", and "Записатися на цю послугу" (books this service with this master if set; hidden if the service is disabled). Opened from a master, the viewer pages only through her works ("1 з 3 · роботи: Ніно").
+- Tap opens the full-screen viewer (dark background): before/after slider when there is a "before" photo, caption "послуга · майстриня" (only the service when the photo's master is inactive or not set), and "Записатися на цю послугу" (books this service with this master; without a preselected master when she is inactive or not set; hidden if the service is disabled). Opened from a master, the viewer pages only through her works ("1 з 3 · роботи: Ніно").
 Reviews:
 - Rating 4,9 (40) with stars and count on top; review cards (see components.md), newest first, the salon cannot hide a review. Salon reply: after v1 (designed; shown only when a reply exists). Phone: cards 280 wide scrolling sideways. Link "Усі відгуки (N)".
 Contacts ("Як нас знайти"):
@@ -55,8 +55,8 @@ Footer: "Сайт зроблено на SalonHub" on every salon site; the salon
 - Desktop: title centred with a rule; all masters in one row, cards as on the home page; click opens the same master window as on the home page.
 
 ## "Роботи"
-- Phone: grid by two with caption "послуга · майстриня" and "до / після" (12); filters as two outline capsules "Усі послуги ▾" (lists categories) and "Усі майстрині ▾", the choice opens a small glass window under its button with the works behind blurred; filters scroll with the page.
-- Desktop: filters on the left (220): they expand in place inside the same frame (selected value on top, other options below, transparent background, the next filter moves down, no blur); works 4 per row with "до / після" and caption.
+- Phone: grid by two with caption "послуга · майстриня" (only the service when the master is inactive or not set) and "до / після" (12); filters as two outline capsules "Усі послуги ▾" (lists categories) and "Усі майстрині ▾", the choice opens a small glass window under its button with the works behind blurred; filters scroll with the page.
+- Desktop: filters on the left (220): they expand in place inside the same frame (selected value on top, other options below, transparent background, the next filter moves down, no blur); works 4 per row with "до / після" and the same caption.
 - "Усі роботи" from a master opens the page filtered to her.
 
 ## "Відгуки"
