@@ -438,6 +438,56 @@ describe("proxy: the salon look", () => {
   });
 });
 
+// docs/DECISIONS.md § Frontend › "Design system", Verification: the token
+// showcase frames carry their look in query parameters, applied client-side;
+// the proxy, its header stripping and the root layout do not change. So a
+// query parameter, even one named like a look header, never becomes an
+// x-salon-* request header: on the apex none is forwarded, on a salon host
+// only the salon's own look.
+const FRAME_QUERY =
+  "?view=colours&theme=dark&palette=wine-ivory&button-shape=soft&heading-font=lora" +
+  "&x-salon-palette=mocha-powder&x-salon-button-shape=soft&x-salon-heading-font=forum";
+
+const salonHeaders = (headers: Headers): [string, string][] =>
+  [...headers].filter(([name]) => name.startsWith("x-salon-"));
+
+describe("proxy: the token showcase frame", () => {
+  it.each(["en", "ka"])(
+    "test_frame_query_parameters_never_set_a_salon_header_on_the_apex_(%s)",
+    async (language) => {
+      const req = request(APEX_HOST, `/${language}/dev/tokens/frame${FRAME_QUERY}`);
+
+      const response = await proxy(req);
+
+      expect(response.headers.get("location")).toBeNull();
+      const forwarded = forwardedRequestHeaders(req, response);
+      expect(salonHeaders(forwarded)).toEqual([]);
+      expect(forwarded.get(SITE_LANGUAGE_HEADER)).toBe(language);
+    },
+  );
+
+  it("test_frame_query_parameters_never_replace_the_salon_look", async () => {
+    vi.mocked(getSalonSite).mockResolvedValue(site({ main: "uk", enabled: ["uk"] }, SALON_LOOK));
+    const req = request(SALON_HOST, `/uk/dev/tokens/frame${FRAME_QUERY}`);
+
+    const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+    expect(salonHeaders(forwarded).sort()).toEqual([
+      ["x-salon-button-shape", "round"],
+      ["x-salon-heading-font", "prata"],
+      ["x-salon-palette", "olive-linen"],
+    ]);
+  });
+
+  it("test_frame_query_parameters_set_no_salon_header_when_the_salon_has_no_look", async () => {
+    const req = request(SALON_HOST, `/uk/dev/tokens/frame${FRAME_QUERY}`);
+
+    const forwarded = forwardedRequestHeaders(req, await proxy(req));
+
+    expect(salonHeaders(forwarded)).toEqual([]);
+  });
+});
+
 describe("proxy: matcher", () => {
   // The matcher is a single regular expression group; Next matches it
   // against the whole pathname.
