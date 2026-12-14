@@ -106,7 +106,8 @@
 
 /* Text in the heading font takes the heading weight, and Georgian headings
    use mtavruli (uppercase), only for :lang(ka) and only on elements with the
-   font-heading class, never body text. Nothing uses the class yet (Stage 20). */
+   font-heading class, never body text. Only the dev token showcase uses the
+   class so far; Stage 20 pages are its first real users. */
 @layer utilities {
   .font-heading {
     font-weight: var(--heading-weight);
