@@ -147,10 +147,10 @@ When an item is done, delete its line here and update its topic section.
 - Photo pipeline and file storage (decided 14.12.2026): file fields on the
   owning objects (salon cover and logo, specialist photo, gallery photo and
   its "before" photo), the current `Specialist.photo` URL field replaced,
-  `ServiceCategory.photo` and its API output removed, one shared write
-  function, the input checks, sizes and formats, focus point, storage path, deleting
-  replaced files on commit, the source hash, `MEDIA_URL` from env and dev
-  `/media/` serving; Pillow added. [Salon onboarding]
+  one shared write function, the input checks, sizes and formats, focus
+  point, storage path, deleting replaced files on commit, the source hash,
+  `MEDIA_URL` from env and dev `/media/` serving; Pillow added. [Salon
+  onboarding]
 - Salon opening hours: weekly, one interval per weekday, content only
   (decided 14.12.2026). [Scheduling]
 - Gallery of works backend: service (`PROTECT`) and optional specialist
@@ -1383,9 +1383,8 @@ Decided 13.11.2026.
   exist because `core.exceptions.exception_handler` turns only
   `UniqueViolation` into a 400: with the DB check alone, an over-long text
   through the API is a 500.
-  Categories have no photo: Stage 19 removes `ServiceCategory.photo` and
-  its `photo` output from the category API (decided 14.12.2026, see "Salon
-  onboarding").
+  Categories have no photo, and the category API has no `photo` in reads
+  or writes (decided 14.12.2026, see "Salon onboarding").
 
 ### Specialists
 
