@@ -1192,8 +1192,10 @@ Decided 13.11.2026.
     commits (`on_commit`). Each stored photo keeps a hash of its source
     file, so a repeated import skips unchanged photos.
   - The read API keeps `photo: string | null`. The string is an absolute
-    URL from the storage (`MEDIA_URL` from env, in development
-    `http://localhost:8001/media/`), never built from the request host:
+    URL from the storage (`MEDIA_URL`, a required env variable, in
+    development `http://localhost:<HOST_BACKEND_PORT>/media/`; a startup
+    check refuses anything but an absolute http(s) URL with a host), never
+    built from the request host:
     Next.js server fetches reach the backend through the internal container
     host. No width or height in the API.
   - Pillow is added under the "Dependency pins" rule.
