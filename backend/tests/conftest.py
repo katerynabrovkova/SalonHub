@@ -50,6 +50,19 @@ def _assistant_mock_provider(settings):
     settings.ASSISTANT_OPENAI_API_KEY = ""
 
 
+TEST_MEDIA_URL = "http://media.test/media/"
+
+
+@pytest.fixture(autouse=True)
+def _media_storage(settings, tmp_path):
+    """Every test writes media under its own tmp_path, never into
+    backend/media, and sees a fixed absolute MEDIA_URL whatever the
+    developer's .env says (docs/DECISIONS.md § Salon onboarding, "Photo
+    storage and processing")."""
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    settings.MEDIA_URL = TEST_MEDIA_URL
+
+
 ASSISTANT_TEST_REDIS_DB = 15
 
 

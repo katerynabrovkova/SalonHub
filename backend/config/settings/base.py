@@ -115,6 +115,26 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
+# --- Media (salon photos) -----------------------------------------------------
+#
+# docs/DECISIONS.md § Salon onboarding, "Photo storage and processing". In the
+# container MEDIA_ROOT is /app/media, which is backend/media/ on the host
+# (gitignored, kept out of the image by backend/.dockerignore). MEDIA_URL is
+# required and absolute: the API returns photo URLs from the storage, never
+# built from the request host, because Next.js server fetches reach the
+# backend through the internal container host. The core.E001 system check
+# (core/checks.py) refuses a relative value. In development it matches
+# HOST_BACKEND_PORT.
+MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
+MEDIA_URL = env("MEDIA_URL")
+
+# Setting STORAGES replaces Django's default, so both keys are listed.
+# Production photo storage is decided in Stage 23.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Redis / Celery -------------------------------------------------------

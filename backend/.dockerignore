@@ -1,0 +1,3 @@
+# Stored salon photos stay out of the image (docs/DECISIONS.md § "Photo
+# storage and processing"); in development they live in the bind mount.
+media/
