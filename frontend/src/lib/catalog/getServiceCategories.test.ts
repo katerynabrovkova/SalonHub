@@ -39,8 +39,8 @@ describe("getServiceCategories", () => {
 
   it("test_returns_parsed_results_array_on_success", async () => {
     const results = [
-      { id: 1, name: "Nails", photo: null },
-      { id: 2, name: "Hair", photo: "https://example.com/hair.jpg" },
+      { id: 1, name: "Nails" },
+      { id: 2, name: "Hair" },
     ];
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce(
@@ -65,7 +65,7 @@ describe("getServiceCategories", () => {
     // silently returning a truncated category list (docs/DECISIONS.md §
     // Stage 13 reopened: implementation decisions for the popup, category
     // fetch, and detail-page removal).
-    const results = [{ id: 1, name: "Nails", photo: null }];
+    const results = [{ id: 1, name: "Nails" }];
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ count: 101, next: "...", previous: null, results }) as Response,

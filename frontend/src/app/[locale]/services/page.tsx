@@ -32,21 +32,12 @@ function CategoryGrid({ categories }: { categories: ServiceCategory[] }) {
           href={`/services?category=${category.id}`}
           className="flex flex-col gap-2 rounded border border-zinc-200 p-4 hover:border-zinc-400 dark:border-zinc-700 dark:hover:border-zinc-500"
         >
-          {category.photo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- plain <img>, matches specialists/page.tsx's established convention (no next/image config for salon-hosted photos yet)
-            <img
-              src={category.photo}
-              alt={category.name}
-              className="h-32 w-32 self-center rounded-full object-cover"
-            />
-          ) : (
-            <div
-              className="flex h-32 w-32 items-center justify-center self-center rounded-full bg-zinc-200 text-lg font-semibold text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300"
-              aria-hidden="true"
-            >
-              {initials(category.name) || "?"}
-            </div>
-          )}
+          <div
+            className="flex h-32 w-32 items-center justify-center self-center rounded-full bg-zinc-200 text-lg font-semibold text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300"
+            aria-hidden="true"
+          >
+            {initials(category.name) || "?"}
+          </div>
 
           <h2 className="text-center font-semibold">{category.name}</h2>
         </Link>

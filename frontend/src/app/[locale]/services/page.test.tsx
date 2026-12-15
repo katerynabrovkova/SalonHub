@@ -89,7 +89,7 @@ describe("ServicesPage: salon", () => {
 
 describe("ServicesPage: category-list / service-grid split", () => {
   it("test_no_category_param_renders_category_grid", async () => {
-    mockedGetServiceCategories.mockResolvedValueOnce([{ id: 1, name: "Nails", photo: null }]);
+    mockedGetServiceCategories.mockResolvedValueOnce([{ id: 1, name: "Nails" }]);
 
     const element = await ServicesPage({ searchParams: searchParamsOf({}) });
     render(element);
@@ -99,20 +99,8 @@ describe("ServicesPage: category-list / service-grid split", () => {
     expect(screen.getByText("Nails")).toBeInTheDocument();
   });
 
-  it("test_category_with_photo_renders_image", async () => {
-    mockedGetServiceCategories.mockResolvedValueOnce([
-      { id: 1, name: "Hair", photo: "https://example.com/hair.jpg" },
-    ]);
-
-    const element = await ServicesPage({ searchParams: searchParamsOf({}) });
-    render(element);
-
-    const img = screen.getByRole("img", { name: "Hair" });
-    expect(img).toHaveAttribute("src", "https://example.com/hair.jpg");
-  });
-
-  it("test_category_without_photo_renders_initials_fallback", async () => {
-    mockedGetServiceCategories.mockResolvedValueOnce([{ id: 1, name: "Sugaring", photo: null }]);
+  it("test_category_renders_initials", async () => {
+    mockedGetServiceCategories.mockResolvedValueOnce([{ id: 1, name: "Sugaring" }]);
 
     const element = await ServicesPage({ searchParams: searchParamsOf({}) });
     render(element);
@@ -124,7 +112,7 @@ describe("ServicesPage: category-list / service-grid split", () => {
   });
 
   it("test_category_card_links_to_services_with_category_param", async () => {
-    mockedGetServiceCategories.mockResolvedValueOnce([{ id: 7, name: "Brows", photo: null }]);
+    mockedGetServiceCategories.mockResolvedValueOnce([{ id: 7, name: "Brows" }]);
 
     const element = await ServicesPage({ searchParams: searchParamsOf({}) });
     render(element);

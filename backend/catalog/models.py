@@ -77,7 +77,8 @@ class ServiceCategory(TenantScopedModel, TimeStamped):
     name = models.JSONField(default=dict)
     ordering = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
-    photo = models.CharField(max_length=1024, null=True, blank=True)
+    # No photo: the approved design shows categories as text pills only
+    # (docs/DECISIONS.md § Salon onboarding, "Photo storage and processing").
 
     # The completeness check's field list (core.translation_completeness).
     translatable_fields: ClassVar[tuple[str, ...]] = ("name",)

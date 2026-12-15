@@ -21,7 +21,6 @@ const CATEGORIES_PAGE_SIZE = 100;
 export interface ServiceCategory {
   id: number;
   name: string;
-  photo: string | null;
 }
 
 interface DrfPage<T> {

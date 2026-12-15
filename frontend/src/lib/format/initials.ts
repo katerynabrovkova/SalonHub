@@ -1,9 +1,9 @@
 /**
  * Initials avatar-fallback text for a translated display name (up to two
- * words, uppercased first letters). Shared by specialists/page.tsx and
- * services/page.tsx, both of which fall back to this when the entity has no
- * photo (docs/DECISIONS.md § Stage 13 reopened: implementation decisions
- * for the popup, category fetch, and detail-page removal).
+ * words, uppercased first letters). Used by the specialist card when a
+ * specialist has no photo, and by services/page.tsx for every category,
+ * since categories have no photo (docs/DECISIONS.md § Salon onboarding,
+ * "Photo storage and processing").
  */
 export function initials(name: string): string {
   return name

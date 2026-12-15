@@ -602,13 +602,8 @@ def test_search_matches_across_service_and_category(client, salon):
     assert response.data["count"] == 1
 
 
-# --- RED phase: Service.description / ServiceCategory.photo (planned fields,
-# not yet added to the model) — these tests are written against the decided
-# contract and are expected to fail against the current, unmodified model
-# and serializers: either a TypeError on an unknown constructor kwarg,
-# django.core.exceptions.FieldDoesNotExist on save(update_fields=[...]), a
-# KeyError on a response key that doesn't exist yet, or an assertion failure
-# because there is no field to validate against yet (no 400).
+# --- Service.description: these tests cover the decided contract (exposed in
+# reads, validated on writes, kept out of the mini serializers).
 
 
 def test_service_description_field_exposed(client, salon, service_category):
@@ -749,22 +744,58 @@ def test_service_created_without_description_stores_an_empty_dict(
         assert Service.objects.get(pk=response.data["id"]).description == {}
 
 
-def test_service_category_photo_field_exposed(client, salon, service_category):
+# --- Categories have no photo (Stage 19, docs/DECISIONS.md § Salon onboarding,
+# "Photo storage and processing"): no `photo` in reads, and a `photo` sent
+# in a write is ignored (DRF drops unknown keys) and never stored.
+
+
+def _stored_category_photo(salon, category_id):
+    """The row's `photo` column as stored, or None once the column is gone."""
     with tenant_context(salon.id):
-        service_category.photo = "https://example.com/photos/category.jpg"
-        service_category.save(update_fields=["photo"])
+        return ServiceCategory.objects.filter(pk=category_id).values()[0].get("photo")
 
+
+def test_category_list_has_no_photo_key(client, salon, service_category):
+    response = client.get(_category_list_url(salon))
+
+    assert response.status_code == 200
+    assert response.data["results"][0]["id"] == service_category.id
+    assert "photo" not in response.data["results"][0]
+
+
+def test_category_detail_has_no_photo_key(client, salon, service_category):
     response = client.get(_category_detail_url(salon, service_category))
 
     assert response.status_code == 200
-    assert response.data["photo"] == "https://example.com/photos/category.jpg"
+    assert "photo" not in response.data
 
 
-def test_service_category_photo_field_is_null(client, salon, service_category):
-    response = client.get(_category_detail_url(salon, service_category))
+def test_category_create_ignores_photo(client, salon, admin_account):
+    client.force_authenticate(user=admin_account)
+
+    response = client.post(
+        _category_list_url(salon),
+        {"name": {"en": "Brows"}, "photo": "https://example.com/photos/brows.jpg"},
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert "photo" not in response.data
+    assert _stored_category_photo(salon, response.data["id"]) is None
+
+
+def test_category_patch_ignores_photo(client, salon, admin_account, service_category):
+    client.force_authenticate(user=admin_account)
+
+    response = client.patch(
+        _category_detail_url(salon, service_category),
+        {"photo": "https://example.com/photos/nails.jpg"},
+        format="json",
+    )
 
     assert response.status_code == 200
-    assert response.data["photo"] is None
+    assert "photo" not in response.data
+    assert _stored_category_photo(salon, service_category.id) is None
 
 
 def test_service_mini_serializer_excludes_new_fields(salon, service_category):
@@ -786,9 +817,6 @@ def test_service_mini_serializer_excludes_new_fields(salon, service_category):
 
 def test_service_category_mini_serializer_excludes_new_fields(salon, service_category):
     with tenant_context(salon.id):
-        service_category.photo = "https://example.com/photos/category.jpg"
-        service_category.save(update_fields=["photo"])
-
         data = ServiceCategoryMiniSerializer(
             service_category, context=serializer_context(salon)
         ).data
