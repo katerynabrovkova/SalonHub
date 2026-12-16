@@ -8,5 +8,8 @@ class CoreConfig(AppConfig):
 
     def ready(self) -> None:
         from core.checks import check_media_url
+        from core.photos import connect_photo_cleanup
 
         checks.register(check_media_url)
+        # Deleting a row with a photo deletes its files after commit.
+        connect_photo_cleanup()

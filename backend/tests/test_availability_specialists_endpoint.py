@@ -357,10 +357,10 @@ def test_inactive_service_returns_400_on_the_service_field(
 
 def test_specialist_photo_field_is_null(client, monkeypatch, salon, service):
     """
-    Pins § Stage 6.J's current state: every specialist's `photo` is `null`
-    — no upload flow exists yet. A focused test, kept separate from the
-    happy-path exact-dict test above so a broken photo serialization can't
-    hide behind a broader failure.
+    A specialist with no stored photo (the default) has `photo: null`;
+    stored photos are covered in test_specialist_photo.py. A focused test,
+    kept separate from the happy-path exact-dict test above so a broken
+    photo serialization can't hide behind a broader failure.
     """
     _freeze_now(monkeypatch)
     gia = _make_specialist(salon=salon, name="Gia")

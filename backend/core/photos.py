@@ -3,8 +3,10 @@ The shared photo pipeline (docs/DECISIONS.md § Salon onboarding, "Photo
 storage and processing"): validate and process one uploaded photo.
 
 process_photo() is pure: bytes in, re-encoded bytes out, no storage and no
-database. Saving the result is the caller's job (set_photo, a later
-sub-step). The original is never kept: the output is always a fresh encode
+database. set_photo() saves its result to storage and the row, clear_photo()
+removes a photo, and delete_photo_files() (a post_delete receiver) removes
+the files of a deleted row; files are deleted only after the transaction
+commits. The original is never kept: the output is always a fresh encode
 of the pixels only, so metadata (EXIF with GPS, XMP, text chunks) and the
 colour profile never reach storage.
 
@@ -49,14 +51,23 @@ import hashlib
 import io
 import logging
 import os
+import secrets
 import traceback
 from dataclasses import dataclass
-from typing import IO
+from functools import partial
+from typing import IO, Any, Literal
 
+from django.apps import apps
+from django.core.exceptions import FieldDoesNotExist
+from django.core.files.base import ContentFile
+from django.core.files.storage import Storage
+from django.db import models, transaction
+from django.db.models.signals import post_delete
 from PIL import ExifTags, Image, ImageChops, ImageCms, ImageFile, UnidentifiedImageError
 from rest_framework import status
 
 from core.exceptions import DomainError
+from core.fields import PhotoField
 
 # The kinds and specs live in core.photo_kinds (no DRF import, so models can
 # use them); imported here for process_photo and re-exported.
@@ -318,3 +329,195 @@ def _encode(image: Image.Image, spec: PhotoSpec) -> bytes:
     else:
         image.save(buffer, "PNG", optimize=True)
     return buffer.getvalue()
+
+
+# --- saving and clearing a stored photo -------------------------------------------------
+
+
+class PhotoStorageRenamedError(RuntimeError):
+    """Raised when the storage saved a photo under another name than the one
+    set_photo chose."""
+
+
+def set_photo(
+    obj: models.Model, field_name: str, source: IO[bytes]
+) -> Literal["saved", "unchanged"]:
+    """Process `source` for the photo field `field_name` of the saved row
+    `obj` and store it; the only way a photo is written.
+
+    Returns "unchanged", writing nothing, when the source's SHA-256 matches
+    the stored hash and the stored file exists. Otherwise the processed
+    bytes are saved at salons/<salon id>/<kind>/<32 random hex>.<ext>, the
+    field and its source hash are saved (only those two columns), and the
+    replaced file is deleted after the transaction commits. The focus point
+    is left as it is.
+
+    The read of the stored name and hash, the comparison, the file write and
+    the save run in one transaction with the owner row locked (SELECT ...
+    FOR UPDATE), so two concurrent calls on one row run one after the other
+    and the second compares against the first one's result. If anything in
+    that transaction fails, also after the UPDATE (a post_save receiver, the
+    commit), the UPDATE is rolled back and the new file is deleted. A new
+    file whose outer, caller's transaction rolls back stays in storage (a
+    known gap).
+
+    Raises ValueError for an unsaved row or a field that is not a
+    PhotoField, a PhotoError for a source that cannot be used (nothing is
+    written), and PhotoStorageRenamedError when the storage saved the file
+    under another name (that file is deleted).
+    """
+    field = _photo_field(obj, field_name)
+    hash_field = f"{field_name}_source_sha256"
+    # Decoding and encoding need no lock: done before the row is locked.
+    processed = process_photo(source, field.kind)
+    storage = field.storage
+    in_memory = (getattr(obj, field_name), getattr(obj, hash_field))
+    new_name: str | None = None
+    try:
+        with transaction.atomic():
+            # The stored state under the lock, not the in-memory one: a
+            # stale instance or a concurrent call must not skip a changed
+            # photo or delete a file the row no longer names.
+            stored = _locked_values(obj, field_name, hash_field)
+            old_name = stored[field_name]
+            if (
+                old_name
+                and stored[hash_field] == processed.source_sha256
+                and storage.exists(old_name)
+            ):
+                return "unchanged"
+
+            name = (
+                f"salons/{_salon_id(obj)}/{field.kind}/"
+                f"{secrets.token_hex(16)}.{processed.extension}"
+            )
+            saved_name = storage.save(name, ContentFile(processed.content))
+            if saved_name != name:
+                storage.delete(saved_name)
+                raise PhotoStorageRenamedError(
+                    f"The storage saved {name!r} as {saved_name!r}; the file was deleted."
+                )
+            new_name = name
+
+            setattr(obj, field_name, name)
+            setattr(obj, hash_field, processed.source_sha256)
+            obj.save(update_fields=[field_name, hash_field])
+            if old_name:
+                _delete_file_on_commit(storage, old_name)
+    except BaseException:
+        if new_name is not None:
+            storage.delete(new_name)
+            setattr(obj, field_name, in_memory[0])
+            setattr(obj, hash_field, in_memory[1])
+        raise
+    return "saved"
+
+
+def clear_photo(obj: models.Model, field_name: str) -> bool:
+    """Remove the photo in `field_name` of the saved row `obj`: empty the
+    field and its source hash, reset the focus point to its default where
+    the field has one, and delete the file after the transaction commits.
+    Returns False, changing nothing, when there is no photo.
+
+    The read and the save run in one transaction with the owner row locked
+    (SELECT ... FOR UPDATE), as in set_photo.
+
+    Raises ValueError for an unsaved row or a field that is not a
+    PhotoField."""
+    field = _photo_field(obj, field_name)
+    hash_field = f"{field_name}_source_sha256"
+    updates: dict[str, Any] = {field_name: "", hash_field: ""}
+    for focus_name in (f"{field_name}_focus_x", f"{field_name}_focus_y"):
+        focus_field = _concrete_field(obj, focus_name)
+        if focus_field is not None:
+            updates[focus_name] = focus_field.get_default()
+
+    with transaction.atomic():
+        old_name = _locked_values(obj, field_name)[field_name]
+        if not old_name:
+            return False
+        for name, value in updates.items():
+            setattr(obj, name, value)
+        obj.save(update_fields=list(updates))
+        _delete_file_on_commit(field.storage, old_name)
+    return True
+
+
+def delete_photo_files(sender: type[models.Model], instance: models.Model, **kwargs: Any) -> None:
+    """post_delete receiver: delete every stored photo of a deleted row after
+    the transaction commits (also for rows deleted by a cascade or in the
+    admin).
+
+    It uses the name on the deleted instance, unlike set_photo and
+    clear_photo, which read the stored name: deleting a stale instance (its
+    photo replaced since it was loaded) leaves the file the row named as an
+    orphan, and an instance with the photo field deferred raises
+    DoesNotExist, rolling the delete back. Both are left to the planned
+    cleanup of orphaned files (docs/DECISIONS.md, Open items register)."""
+    for field in sender._meta.concrete_fields:
+        if isinstance(field, PhotoField):
+            name = getattr(instance, field.attname).name
+            if name:
+                _delete_file_on_commit(field.storage, name)
+
+
+def connect_photo_cleanup() -> None:
+    """Connect delete_photo_files to every model with a PhotoField; called
+    from CoreConfig.ready(), once every model is loaded."""
+    for model in apps.get_models():
+        if any(isinstance(field, PhotoField) for field in model._meta.concrete_fields):
+            post_delete.connect(
+                delete_photo_files,
+                sender=model,
+                dispatch_uid=f"delete_photo_files:{model._meta.label}",
+            )
+
+
+def _photo_field(obj: models.Model, field_name: str) -> PhotoField:
+    field = _concrete_field(obj, field_name)
+    if not isinstance(field, PhotoField):
+        raise ValueError(f"{type(obj).__name__}.{field_name} is not a photo field.")
+    if obj.pk is None:
+        raise ValueError(f"{type(obj).__name__} must be saved before its photo is changed.")
+    return field
+
+
+def _concrete_field(obj: models.Model, field_name: str) -> Any:
+    try:
+        field = obj._meta.get_field(field_name)
+    except FieldDoesNotExist:
+        return None
+    return field if getattr(field, "concrete", False) else None
+
+
+def _salon_id(obj: models.Model) -> int:
+    """The salon whose folder holds the row's photos: a Salon's own id,
+    otherwise the row's salon_id."""
+    # Imported here: tenants.models imports core modules at load time.
+    from tenants.models import Salon
+
+    if isinstance(obj, Salon):
+        return obj.pk
+    salon_id: int = obj.salon_id  # type: ignore[attr-defined]
+    return salon_id
+
+
+def _locked_values(obj: models.Model, *fields: str) -> dict[str, Any]:
+    """The stored `fields` of obj's row, locked until the surrounding
+    transaction ends (SELECT ... FOR UPDATE OF the row's own table)."""
+    # The base manager is unfiltered, so the row is read whatever tenant is
+    # bound: the caller already holds the row.
+    values: dict[str, Any] = (
+        type(obj)
+        ._base_manager.select_for_update(of=("self",))
+        .filter(pk=obj.pk)
+        .values(*fields)
+        .get()
+    )
+    return values
+
+
+def _delete_file_on_commit(storage: Storage, name: str) -> None:
+    # robust: a failed delete (logged by Django) leaves an orphan file but
+    # never breaks the other on-commit callbacks.
+    transaction.on_commit(partial(storage.delete, name), robust=True)
