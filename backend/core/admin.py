@@ -15,15 +15,81 @@ TenantContextMissingError the moment an admin page queried it. The fix is
 it as the intended admin bypass.
 """
 
+from collections.abc import Callable
 from typing import Any, ClassVar
 
 from django import forms
 from django.contrib import admin
-from django.db.models import ForeignKey
+from django.db.models import ForeignKey, Model
 from django.http import HttpRequest
+from django.utils.html import format_html
 
+from core.fields import PhotoField
 from core.models import TenantScopedModel
 from core.tenancy import tenant_context
+
+PHOTO_PREVIEW_HTML = '<img src="{}" alt="" style="max-width:160px;max-height:160px">'
+NO_PHOTO = "—"
+
+
+def photo_preview_html(url: str) -> str:
+    """The admin preview of one photo: an <img> of its storage URL, escaped by
+    format_html, or "—" when there is no photo."""
+    if not url:
+        return NO_PHOTO
+    return format_html(PHOTO_PREVIEW_HTML, url)
+
+
+def _photo_fields(model: type[Model]) -> list[PhotoField]:
+    return [field for field in model._meta.concrete_fields if isinstance(field, PhotoField)]
+
+
+class PhotoPreviewAdminMixin(admin.ModelAdmin):
+    """
+    Shows every PhotoField of the model read-only (docs/DECISIONS.md § Salon
+    onboarding, "Photo storage and processing"): photos change only through
+    the photo pipeline, never through an admin form, where an upload through
+    the field raises.
+
+    The raw file field is left out of the form (no file input); in its place
+    the page shows "<field>_preview". The field's focus point and source hash
+    (the pipeline's "<field>_focus_x", "<field>_focus_y" and
+    "<field>_source_sha256", where the model has them) are read-only.
+
+    A ModelAdmin subclass rather than a bare mixin so its __init__ and the
+    super() calls type-check; it goes first in the bases of the admin that
+    uses it.
+    """
+
+    def __init__(self, model: type[Model], admin_site: Any) -> None:
+        super().__init__(model, admin_site)
+        for field in _photo_fields(model):
+            setattr(self, f"{field.name}_preview", _preview_display(field))
+
+    def get_exclude(self, request: HttpRequest, obj: Any = None) -> Any:
+        exclude = super().get_exclude(request, obj) or ()
+        return (*exclude, *(field.name for field in _photo_fields(self.model)))
+
+    def get_readonly_fields(self, request: HttpRequest, obj: Any = None) -> Any:
+        readonly = super().get_readonly_fields(request, obj)
+        model_fields = {field.name for field in self.model._meta.concrete_fields}
+        photo_readonly: list[str] = []
+        for field in _photo_fields(self.model):
+            photo_readonly.append(f"{field.name}_preview")
+            for suffix in ("focus_x", "focus_y", "source_sha256"):
+                name = f"{field.name}_{suffix}"
+                if name in model_fields:
+                    photo_readonly.append(name)
+        return (*readonly, *photo_readonly)
+
+
+def _preview_display(field: PhotoField) -> Callable[[Model], str]:
+    @admin.display(description=f"{field.verbose_name} preview")
+    def preview(obj: Model) -> str:
+        file = getattr(obj, field.name)
+        return photo_preview_html(file.url if file else "")
+
+    return preview
 
 
 class ReadOnlyAdminMixin:

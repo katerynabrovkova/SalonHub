@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 
-from core.admin import SalonScopedAdmin
+from core.admin import PhotoPreviewAdminMixin, SalonScopedAdmin
 from core.i18n import resolve_display_name
 from core.validators import valid_timezones
 from tenants.models import FAQItem, Salon
@@ -30,22 +30,10 @@ class SalonAdminForm(forms.ModelForm):
 
 
 @admin.register(Salon)
-class SalonAdmin(admin.ModelAdmin):
+class SalonAdmin(PhotoPreviewAdminMixin, admin.ModelAdmin):
     form = SalonAdminForm
     list_display = ("resolved_name", "slug", "is_active", "timezone")
     list_filter = ("is_active",)
-    # Photos change only through the photo pipeline (docs/DECISIONS.md §
-    # Salon onboarding, "Photo storage and processing"), never through an
-    # admin form: an upload through the field raises. Left out of the form
-    # until they are shown read-only with a preview.
-    exclude = (
-        "cover",
-        "cover_focus_x",
-        "cover_focus_y",
-        "cover_source_sha256",
-        "logo",
-        "logo_source_sha256",
-    )
 
     @admin.display(description="name")
     def resolved_name(self, obj: Salon) -> str:
