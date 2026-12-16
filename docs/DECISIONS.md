@@ -64,7 +64,7 @@ current stage.
 19. Salon content backend (scope decided 14.12.2026): one shared photo
     pipeline and file storage for the salon cover and logo, specialist
     photos, and gallery photos with their optional "before" photo, each
-    with a focus point; `ServiceCategory.photo` removed; salon opening
+    with a focus point except the logo; `ServiceCategory.photo` removed; salon opening
     hours (content only); per-salon look settings; salon profile fields (contacts, translatable
     address, map coordinates, "how to find us" hint) and the translatable
     specialist role; gallery of works backend; the look fields in the salon
@@ -1172,8 +1172,9 @@ Decided 13.11.2026.
     removed with its API output (read and write).
     Every photo write goes through one shared function (validate, process,
     save).
-  - The cover is required by the import but nullable in the DB (Stage 20
-    shows a simple fallback).
+  - The cover is required by the import but may be empty in the DB: an
+    empty photo field is "" (the column is NOT NULL) and `null` in the API
+    (Stage 20 shows a simple fallback).
   - Input: JPEG, PNG and WebP only; at most 15 MB and 40 megapixels, both
     checked before decoding; animated images are rejected with a clear
     error. EXIF orientation is applied and colours are converted to sRGB
@@ -1183,8 +1184,9 @@ Decided 13.11.2026.
     2400 px, gallery and "before" 1600 px, specialist 800 px,
     logo 512 px. Photos are WebP quality 82; the logo is PNG (transparency,
     email clients).
-  - Each photo stores a focus point (x and y in percent, default 50/50), set
-    in the import file; pages crop around it (Stage 20).
+  - Each photo except the logo stores a focus point (x and y in percent,
+    default 50/50), set in the import file; pages crop around it (Stage 20).
+    The logo has none: it is shown whole.
   - Path `salons/<salon id>/<kind>/<random name>` (the id, not the slug). In
     development Django serves `/media/` only when `DEBUG`; `media/` is in
     `.gitignore`.
