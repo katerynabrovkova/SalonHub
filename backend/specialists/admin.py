@@ -8,6 +8,11 @@ from specialists.models import Specialist, SpecialistService, TimeOff, WorkingHo
 @admin.register(Specialist)
 class SpecialistAdmin(SalonScopedAdmin):
     list_display = ("salon", "resolved_name")
+    # Photos change only through the photo pipeline (docs/DECISIONS.md §
+    # Salon onboarding, "Photo storage and processing"), never through an
+    # admin form: an upload through the field raises. Left out of the form
+    # until they are shown read-only with a preview.
+    exclude = ("photo", "photo_focus_x", "photo_focus_y", "photo_source_sha256")
 
     @admin.display(description="name")
     def resolved_name(self, obj: Specialist) -> str:

@@ -22,7 +22,7 @@ from rest_framework import serializers
 
 from catalog.models import Service
 from catalog.serializers import resolve_description
-from core.serializers import resolve_for_request, validate_translatable
+from core.serializers import PhotoURLField, resolve_for_request, validate_translatable
 from specialists.models import Specialist
 
 
@@ -163,6 +163,7 @@ class SpecialistReadSerializer(serializers.ModelSerializer):
     """
     Read representation: `name`/`bio` resolved to a plain string for the
     request's ``?lang=`` (docs/DECISIONS.md § Stage 11.5), never the raw dict.
+    `photo` is the absolute storage URL or null (core.serializers.PhotoURLField).
     `services` is a nested, read-only list of {id, name} (docs/DECISIONS.md
     § Stage 13 amendment "/specialists page: serializer and card scope").
 
@@ -177,6 +178,7 @@ class SpecialistReadSerializer(serializers.ModelSerializer):
 
     name = serializers.SerializerMethodField()
     bio = serializers.SerializerMethodField()
+    photo = PhotoURLField()
     services = ServiceMiniSerializer(many=True, read_only=True)
     average_rating = serializers.FloatField(read_only=True)
     review_count = serializers.IntegerField(read_only=True)

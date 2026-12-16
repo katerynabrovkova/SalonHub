@@ -135,7 +135,8 @@ class MeSerializer(serializers.ModelSerializer):
     Customer yet -- a real, not-rare state (item 5's recon: an Account can
     be logged in before its guest-Customer merge ever happens). Same
     null-means-absence convention as `Payment.refund_initiated_at`/
-    `Specialist.photo`/`AppointmentAccountSerializer`'s `payment_status`.
+    `AppointmentAccountSerializer`'s `payment_status`/the `photo` field of
+    the specialist API responses.
     """
 
     name = serializers.SerializerMethodField()

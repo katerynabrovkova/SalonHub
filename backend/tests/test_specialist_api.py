@@ -16,7 +16,7 @@ from catalog.models import Service
 from core.tenancy import tenant_context
 from reviews.models import Review
 from specialists.models import Specialist
-from tests.conftest import enable_uk, make_appointment
+from tests.conftest import TEST_MEDIA_URL, enable_uk, make_appointment
 
 pytestmark = pytest.mark.django_db
 
@@ -484,14 +484,18 @@ def _make_service(salon, service_category, *, name: str) -> Service:
 
 
 def test_photo_field_exposed(client, salon, specialist):
-    with tenant_context(salon.id):
-        specialist.photo = "https://example.com/photos/jane.jpg"
-        specialist.save(update_fields=["photo"])
+    # The stored name is set directly, as the photo pipeline would; the API
+    # gives the absolute storage URL (Stage 19, docs/DECISIONS.md § Salon
+    # onboarding, "Photo storage and processing").
+    name = f"salons/{salon.id}/specialist/{'3f2a9c4e' * 4}.webp"
+    Specialist.unscoped_objects.filter(pk=specialist.pk).update(
+        photo=name, photo_source_sha256="0123456789abcdef" * 4
+    )
 
     response = client.get(_specialist_detail_url(salon, specialist))
 
     assert response.status_code == 200
-    assert response.data["photo"] == "https://example.com/photos/jane.jpg"
+    assert response.data["photo"] == f"{TEST_MEDIA_URL}{name}"
 
 
 def test_services_nested_not_bare_ids(client, salon, service_category, specialist):

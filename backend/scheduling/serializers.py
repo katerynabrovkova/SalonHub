@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from catalog.models import Service
-from core.serializers import resolve_for_request
+from core.serializers import PhotoURLField, resolve_for_request
 from specialists.models import Specialist
 
 
@@ -107,9 +107,11 @@ class SpecialistAtTimeSerializer(serializers.ModelSerializer):
     plain string for the request's ``?lang=`` via
     `core.serializers.resolve_for_request`, like every API read. The view
     must build this serializer with ``context={"request": request}``;
-    without it, resolve_for_request raises RuntimeError.
+    without it, resolve_for_request raises RuntimeError. `photo` is the
+    absolute storage URL or null (core.serializers.PhotoURLField).
     """
 
+    photo = PhotoURLField()
     name = serializers.SerializerMethodField()
     bio = serializers.SerializerMethodField()
 

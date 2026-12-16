@@ -2,10 +2,13 @@ from typing import ClassVar
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Cast, Concat
 
 from catalog.models import Service
+from core.fields import PhotoField
 from core.i18n import resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
+from core.photos import PhotoKind
 from core.translation_completeness import check_tenant_object
 
 
@@ -20,7 +23,17 @@ class Specialist(TenantScopedModel, TimeStamped):
     # absence (vacation, sick leave, parental leave) is TimeOff rows, never
     # a status here (docs/DECISIONS.md § Stage 5 decisions).
     is_active = models.BooleanField(default=True)
-    photo = models.CharField(max_length=1024, null=True, blank=True)
+    # The photo (docs/DECISIONS.md § Salon onboarding, "Photo storage and
+    # processing"): written only by the photo pipeline, "" when there is
+    # none. The focus point is in percent of the width and height; the hash
+    # is the SHA-256 of the source file ("" without a photo), so a repeated
+    # import can skip an unchanged photo. The hash is a text column with no
+    # length limit: its shape (64 lowercase hex digits) is the check
+    # constraint below, so a wrong length fails that check, not truncation.
+    photo = PhotoField(kind=PhotoKind.SPECIALIST, blank=True, default="")
+    photo_focus_x = models.SmallIntegerField(default=50)
+    photo_focus_y = models.SmallIntegerField(default=50)
+    photo_source_sha256 = models.TextField(blank=True, default="")
 
     services: "models.ManyToManyField[Service, SpecialistService]" = models.ManyToManyField(
         Service, through="SpecialistService", related_name="specialists"
@@ -35,6 +48,41 @@ class Specialist(TenantScopedModel, TimeStamped):
         # ORDER BY key (was `["name", "id"]`). `id` stays as the deterministic
         # tiebreak, the same role it played before.
         ordering = ["created_at", "id"]
+        constraints = [
+            *TenantScopedModel.Meta.constraints,
+            models.CheckConstraint(
+                condition=models.Q(photo_focus_x__gte=0, photo_focus_x__lte=100),
+                name="specialist_photo_focus_x_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(photo_focus_y__gte=0, photo_focus_y__lte=100),
+                name="specialist_photo_focus_y_range",
+            ),
+            # A hash exactly when there is a photo, as hashlib's hexdigest()
+            # writes it (lowercase).
+            models.CheckConstraint(
+                condition=(models.Q(photo="") & models.Q(photo_source_sha256=""))
+                | (~models.Q(photo="") & models.Q(photo_source_sha256__regex=r"^[0-9a-f]{64}$")),
+                name="specialist_photo_source_sha256_matches_photo",
+            ),
+            # A stored photo is exactly the pipeline's name in the row's own
+            # salon folder for its kind: salons/<salon id>/specialist/, then
+            # 32 lowercase hex digits and .webp. Nothing else is allowed after
+            # the folder (no "..", no subfolder), and the slash after the id
+            # keeps salon 5 out of salons/50/.
+            models.CheckConstraint(
+                condition=models.Q(photo="")
+                | models.Q(
+                    photo__regex=Concat(
+                        models.Value("^salons/"),
+                        Cast("salon_id", models.CharField()),
+                        models.Value(f"/{PhotoKind.SPECIALIST}/[0-9a-f]{{32}}\\.webp$"),
+                        output_field=models.CharField(),
+                    )
+                ),
+                name="specialist_photo_path_own_salon",
+            ),
+        ]
 
     def __str__(self) -> str:
         # Operator display order (docs/DECISIONS.md § Localization (content),

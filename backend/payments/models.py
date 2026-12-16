@@ -58,7 +58,7 @@ class Payment(TenantScopedModel, TimeStamped):
     # The instant this payment transitioned SUCCEEDED -> REFUND_PENDING,
     # stamped once by initiate_refund and never moved afterward. null for
     # every payment that never entered a refund — the honest "no refund"
-    # state, same null-vs-"" reasoning as Specialist.photo. This is the
+    # state (null, not a placeholder value). This is the
     # sweep's own clock for "how long stuck", deliberately not updated_at
     # (auto_now moves on every save, untrustworthy for that measurement;
     # docs/DECISIONS.md § Stage 8.G decisions).

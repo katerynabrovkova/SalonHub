@@ -1,7 +1,7 @@
 """
-The one place API read serializers resolve a translatable value for the
-request (docs/DECISIONS.md § Localization (content), "Read API" and
-"Helpers").
+Shared serializer helpers: the one place API read serializers resolve a
+translatable value for the request (docs/DECISIONS.md § Localization
+(content), "Read API" and "Helpers"), and the read field for a photo.
 
 The salon's languages come from `request.salon`, the Salon that
 TenantResolutionMiddleware already loaded for /api/v1/salons/<slug>/...
@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from django.db.models import Model
+from django.db.models.fields.files import FieldFile
 from rest_framework import serializers
 
 from core.i18n import (
@@ -53,6 +54,24 @@ def resolve_for_request(
         enabled_languages=salon.enabled_languages,
     )
     return resolve_for_salon(salon, obj, field, lang, value)
+
+
+class PhotoURLField(serializers.Field):
+    """
+    Read-only `photo: string | null` (docs/DECISIONS.md § Salon onboarding,
+    "Photo storage and processing"): the absolute URL from the storage
+    (MEDIA_URL), or null when no photo is stored. Never built from the
+    request host, unlike DRF's own FileField/ImageField, which call
+    request.build_absolute_uri(): Next.js server fetches reach the backend
+    through the internal container host.
+    """
+
+    def __init__(self, **kwargs: Any) -> None:
+        kwargs["read_only"] = True
+        super().__init__(**kwargs)
+
+    def to_representation(self, value: FieldFile) -> str | None:
+        return value.url if value else None
 
 
 def validate_translatable(context: Mapping[str, Any], value: object) -> dict[str, str]:
