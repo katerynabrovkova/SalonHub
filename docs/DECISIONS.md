@@ -704,6 +704,12 @@ Re-check each item after the Stage 20 widget redesign.
   profile's change-password page, through login if needed). [Accounts]
 - Shared appointment-email builder refactor.
 - No email when a refund completes at the bank. [Notifications]
+- Orphaned photo files, left to a later cleanup command that deletes files
+  no row names: a file written by `set_photo` whose outer transaction then
+  rolls back (known gap, agreed 15.12.2026), and the file of a row deleted
+  through a stale instance (its photo replaced since it was loaded); a
+  delete of an instance with its photo field deferred fails and rolls back
+  (agreed 16.12.2026). [Salon onboarding]
 
 ### Deliberately not scheduled
 
@@ -1190,9 +1196,10 @@ Decided 13.11.2026.
   - Path `salons/<salon id>/<kind>/<random name>` (the id, not the slug). In
     development Django serves `/media/` only when `DEBUG`; `media/` is in
     `.gitignore`.
-  - Replacing or deleting a photo deletes the old file after the transaction
-    commits (`on_commit`). Each stored photo keeps a hash of its source
-    file, so a repeated import skips unchanged photos.
+  - Replacing or deleting a photo, or deleting the row that holds it (also
+    by a cascade or in the admin; agreed 15.12.2026), deletes the old file
+    after the transaction commits (`on_commit`). Each stored photo keeps a
+    hash of its source file, so a repeated import skips unchanged photos.
   - The read API keeps `photo: string | null`. The string is an absolute
     URL from the storage (`MEDIA_URL`, a required env variable, in
     development `http://localhost:<HOST_BACKEND_PORT>/media/`; a startup
