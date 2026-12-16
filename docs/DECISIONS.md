@@ -144,12 +144,9 @@ When an item is done, delete its line here and update its topic section.
 
 ### Stage 19 (salon content backend)
 
-- Photo pipeline and file storage (decided 14.12.2026): file fields on the
-  owning objects (salon cover and logo, specialist photo, gallery photo and
-  its "before" photo), the current `Specialist.photo` URL field replaced,
-  one shared write function, the input checks, sizes and formats, focus
-  point, storage path, deleting replaced files on commit, the source hash,
-  `MEDIA_URL` from env and dev `/media/` serving; Pillow added. [Salon
+- Gallery photo and its "before" photo: their photo kinds (1600 px, WebP)
+  and fields through the shared pipeline, with the same DB checks as the
+  other photo fields, in the gallery block (decided 14.12.2026). [Salon
   onboarding]
 - Salon opening hours: weekly, one interval per weekday, content only
   (decided 14.12.2026). [Scheduling]
@@ -203,8 +200,8 @@ When an item is done, delete its line here and update its topic section.
   settings and photos; `seed_bella_demo` reduced to the demo reviews with
   their customers and completed appointments (decided 14.12.2026). [Demo
   salon]
-- Photo fields read-only in Django admin with a small preview (decided
-  14.12.2026). [Django admin]
+- Read-only photo previews in Django admin for the gallery photo fields, in
+  the gallery block (decided 14.12.2026). [Django admin]
 - Backend copy of `shared/palettes.json` with its identity test (decided
   14.12.2026). [Frontend: Design system]
 - Build plan check: confirm there is no forced buffer between appointments
@@ -810,8 +807,11 @@ Re-check each item after the Stage 20 widget redesign.
   data (`Customer`, catalog, specialists, schedules, `Salon`, `FAQItem`).
   Gallery items are read-only in admin, and every photo field is shown
   read-only with a small preview: photos change only through the salon
-  import (decided 14.12.2026). An admin upload button may be added later,
-  through the same photo pipeline.
+  import (decided 14.12.2026). `PhotoPreviewAdminMixin` (on the `Salon` and
+  `Specialist` admins) leaves the file input out of the form and shows an
+  image of the storage URL, or "—" without a photo; the photo's focus point
+  and source hash are read-only too. An admin upload button may be added
+  later, through the same photo pipeline.
 - **Account change form: `email` is read-only** (the add form is not). A hand
   edit would skip lowercasing and leave `email_verified_at` claiming an
   unproven address; clients change email through the verified flow.
@@ -1176,8 +1176,12 @@ Decided 13.11.2026.
     dropped (no production data). Categories have no photo: the approved
     design shows them as text pills only, so `ServiceCategory.photo` is
     removed with its API output (read and write).
-    Every photo write goes through one shared function (validate, process,
-    save).
+    Every photo write goes through the shared pipeline in `core/photos.py`:
+    `process_photo` validates and re-encodes (pure: no storage, no
+    database), `set_photo` stores its result, `clear_photo` removes a photo.
+    The file field (`PhotoField`) refuses any other write: its `upload_to`
+    raises `PhotoWriteOutsidePipelineError`, so `FileField.save()` and an
+    upload through a form fail before anything reaches storage.
   - The cover is required by the import but may be empty in the DB: an
     empty photo field is "" (the column is NOT NULL) and `null` in the API
     (Stage 20 shows a simple fallback).
@@ -1193,13 +1197,36 @@ Decided 13.11.2026.
   - Each photo except the logo stores a focus point (x and y in percent,
     default 50/50), set in the import file; pages crop around it (Stage 20).
     The logo has none: it is shown whole.
-  - Path `salons/<salon id>/<kind>/<random name>` (the id, not the slug). In
+  - Storage name `salons/<salon id>/<kind>/<32 random lowercase hex>.<ext>`
+    (the id, not the slug: a `Salon`'s own id, otherwise the row's
+    `salon_id`); the uploaded name is never used. A DB check per photo field
+    allows only "" or exactly that name in the row's own salon folder for
+    the field's kind: nothing else after the folder (no `..`, no subfolder),
+    and the slash after the id keeps salon 5 out of `salons/50/`. In
     development Django serves `/media/` only when `DEBUG`; `media/` is in
     `.gitignore`.
-  - Replacing or deleting a photo, or deleting the row that holds it (also
+  - Each photo keeps the SHA-256 of its source file as received in
+    `<field>_source_sha256` (a text column, "" without a photo); a DB check
+    requires 64 lowercase hex digits when the photo is set and "" when it is
+    empty. `set_photo` writes nothing and returns "unchanged" when the
+    source hash matches the stored one and the stored file exists, so a
+    repeated import skips unchanged photos.
+  - `set_photo` and `clear_photo` read the stored name and hash, compare and
+    save in one transaction with the owner row locked (`SELECT ... FOR
+    UPDATE`), so concurrent calls on one row run one after the other and a
+    stale instance never skips a changed photo or deletes a file the row no
+    longer names. They save only the photo's own columns; `clear_photo` also
+    resets the focus point to its default. If that transaction fails, the
+    new file is deleted (a new file whose caller's outer transaction rolls
+    back stays: see "Orphaned photo files" in the Open items register).
+  - Replacing or clearing a photo, or deleting the row that holds it (also
     by a cascade or in the admin; agreed 15.12.2026), deletes the old file
-    after the transaction commits (`on_commit`). Each stored photo keeps a
-    hash of its source file, so a repeated import skips unchanged photos.
+    after the transaction commits (`on_commit`, robust: a failed delete
+    leaves an orphan file and never breaks the other callbacks). Row
+    deletion goes through a `post_delete` receiver connected at startup to
+    every model with a `PhotoField`; it uses the name on the deleted
+    instance (the stale-instance and deferred-field cases are in the same
+    register item).
   - The read API keeps `photo: string | null`. The string is an absolute
     URL from the storage (`MEDIA_URL`, a required env variable, in
     development `http://localhost:<HOST_BACKEND_PORT>/media/`; a startup

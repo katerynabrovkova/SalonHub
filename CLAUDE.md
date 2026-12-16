@@ -58,6 +58,9 @@ When implementing:
   tests, or `git add` before experimenting. Same for proving red/green: a run under `-k`, `-x`,
   `-m` or `--lf` only proves it for the selected subset; confirm the specific test ran by
   running it unfiltered or quoting its verbatim pytest result line.
+- **When RED is approved, record the SHA-256 hashes of the test files and compare them at
+  GREEN.** An approved test changes only with explicit approval, and a new hash is recorded
+  after that change.
 
 ## Project purpose
 
@@ -218,6 +221,10 @@ docker compose exec backend python manage.py seed_bella_demo          # dev only
   its versions may not match the container's. Host-side `frontend/node_modules` is
   intentionally shadowed by a named Docker volume, so an empty one is not an error and a
   host-side `npm install` has no effect.
+- **Python and pip run only inside the containers** (`docker compose exec ...`); the deny rules
+  in `.claude/settings.json` enforce it. From Git Bash, pass container paths with
+  `MSYS_NO_PATHCONV=1`, or Git Bash rewrites them into Windows paths.
+- **Never install packages outside the project images.**
 - **Never assume the host port.** Read it from `.env`, or reach the backend from inside the
   Docker network at `backend:8000`.
 

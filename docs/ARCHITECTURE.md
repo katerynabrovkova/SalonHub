@@ -657,6 +657,23 @@ any staff/admin interface language. Full contract: `docs/DECISIONS.md`
 
 ---
 
+## Photos
+
+Photos (the salon cover and logo, the specialist photo) are files in file storage, held
+by a `PhotoField` on the owning row with the SHA-256 of the source file beside it and,
+except for the logo, a focus point. Every write goes through one pipeline in
+`core/photos.py`: `process_photo` validates the upload and re-encodes it (no storage, no
+database; the original and its metadata are never kept), `set_photo` stores the result
+and `clear_photo` removes a photo, each in one transaction with the owner row locked. The
+field itself refuses any other write. A stored name is always
+`salons/<salon id>/<kind>/<32 hex>.<ext>`, and DB checks hold every row to it: only that
+exact name in the row's own salon folder, and a source hash exactly when there is a
+photo. A replaced, cleared or deleted row's file is deleted only after the transaction
+commits. The API returns an absolute URL from the storage (`MEDIA_URL`), never one built
+from the request host. Full contract: `docs/DECISIONS.md` § "Salon onboarding".
+
+---
+
 ## State machines
 
 Modeled separately, as required — an appointment can be `CONFIRMED` while its payment
