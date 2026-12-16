@@ -8,7 +8,7 @@ from catalog.models import Service
 from core.fields import PhotoField
 from core.i18n import resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
-from core.photos import PhotoKind
+from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.translation_completeness import check_tenant_object
 
 
@@ -76,7 +76,10 @@ class Specialist(TenantScopedModel, TimeStamped):
                     photo__regex=Concat(
                         models.Value("^salons/"),
                         Cast("salon_id", models.CharField()),
-                        models.Value(f"/{PhotoKind.SPECIALIST}/[0-9a-f]{{32}}\\.webp$"),
+                        models.Value(
+                            f"/{PhotoKind.SPECIALIST}/[0-9a-f]{{32}}"
+                            f"\\.{PHOTO_SPECS[PhotoKind.SPECIALIST].extension}$"
+                        ),
                         output_field=models.CharField(),
                     )
                 ),

@@ -180,6 +180,10 @@ def test_photo_path_outside_own_salon_specialist_folder_is_rejected(
         pytest.param(
             lambda own, other: f"salons/{own.id}/specialist/sub/{HEX32}.webp", id="subfolder"
         ),
+        pytest.param(
+            lambda own, other: f"salons/{own.id}/specialist/{HEX32[:15]}/{HEX32[:16]}.webp",
+            id="slash_inside_32",
+        ),
         pytest.param(lambda own, other: f"salons/{own.id}/specialist/{HEX32}.png", id="png"),
         pytest.param(lambda own, other: f"salons/{own.id}/specialist/{HEX32}.jpeg", id="jpeg"),
         pytest.param(

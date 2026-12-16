@@ -51,13 +51,16 @@ import logging
 import os
 import traceback
 from dataclasses import dataclass
-from enum import StrEnum
-from typing import IO, Literal
+from typing import IO
 
 from PIL import ExifTags, Image, ImageChops, ImageCms, ImageFile, UnidentifiedImageError
 from rest_framework import status
 
 from core.exceptions import DomainError
+
+# The kinds and specs live in core.photo_kinds (no DRF import, so models can
+# use them); imported here for process_photo and re-exported.
+from core.photo_kinds import PHOTO_SPECS, PhotoKind, PhotoSpec
 
 logger = logging.getLogger(__name__)
 
@@ -89,26 +92,6 @@ _ORIENTATION_TRANSPOSE = {
 _SIXTEEN_BIT_GREY_MODES = ("I;16", "I;16B", "I;16L")
 
 _SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
-
-
-class PhotoKind(StrEnum):
-    COVER = "cover"
-    LOGO = "logo"
-    SPECIALIST = "specialist"
-
-
-@dataclass(frozen=True)
-class PhotoSpec:
-    max_side: int
-    image_format: Literal["WEBP", "PNG"]
-    extension: str
-
-
-PHOTO_SPECS: dict[PhotoKind, PhotoSpec] = {
-    PhotoKind.COVER: PhotoSpec(max_side=2400, image_format="WEBP", extension="webp"),
-    PhotoKind.SPECIALIST: PhotoSpec(max_side=800, image_format="WEBP", extension="webp"),
-    PhotoKind.LOGO: PhotoSpec(max_side=512, image_format="PNG", extension="png"),
-}
 
 
 @dataclass(frozen=True)

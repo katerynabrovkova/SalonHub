@@ -4,12 +4,14 @@ from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Length
+from django.db.models.functions import Cast, Concat, Length
 from django.db.models.lookups import LessThanOrEqual
 
 from core import translation_completeness as completeness
+from core.fields import PhotoField
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
+from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
 
 SALON_ABOUT_MAX_LENGTH = 2000
@@ -42,6 +44,34 @@ def _about_length_condition() -> models.Q:
             )
             for lang in SUPPORTED_LANGUAGES
         )
+    )
+
+
+def _photo_hash_condition(photo_field: str) -> models.Q:
+    """A source hash exactly when there is a photo, as hashlib's hexdigest()
+    writes it (64 lowercase hex digits); "" without a photo."""
+    hash_field = f"{photo_field}_source_sha256"
+    return models.Q(**{photo_field: "", hash_field: ""}) | (
+        ~models.Q(**{photo_field: ""}) & models.Q(**{f"{hash_field}__regex": r"^[0-9a-f]{64}$"})
+    )
+
+
+def _photo_path_condition(photo_field: str, kind: PhotoKind) -> models.Q:
+    """A stored photo is exactly the pipeline's name in the salon's own
+    folder for its kind: salons/<the row's own id>/<kind>/, then 32 lowercase
+    hex digits and the kind's extension. Nothing else is allowed after the
+    folder (no "..", no subfolder), and the slash after the id keeps salon 5
+    out of salons/50/."""
+    extension = PHOTO_SPECS[kind].extension
+    return models.Q(**{photo_field: ""}) | models.Q(
+        **{
+            f"{photo_field}__regex": Concat(
+                models.Value("^salons/"),
+                Cast("id", models.CharField()),
+                models.Value(f"/{kind}/[0-9a-f]{{32}}\\.{extension}$"),
+                output_field=models.CharField(),
+            )
+        }
     )
 
 
@@ -176,6 +206,21 @@ class Salon(TimeStamped):
         models.CharField(max_length=8), default=default_enabled_languages
     )
 
+    # The cover and the logo (docs/DECISIONS.md § Salon onboarding, "Photo
+    # storage and processing"): written only by the photo pipeline, "" when
+    # there is none. The cover is required by the import but may be empty
+    # here. Each keeps the SHA-256 of its source file ("" without a photo),
+    # so a repeated import can skip an unchanged photo; the hash is a text
+    # column with no length limit, its shape is a check constraint below.
+    # Only the cover has a focus point (percent of the width and height):
+    # the logo is shown whole.
+    cover = PhotoField(kind=PhotoKind.COVER, blank=True, default="")
+    cover_focus_x = models.SmallIntegerField(default=50)
+    cover_focus_y = models.SmallIntegerField(default=50)
+    cover_source_sha256 = models.TextField(blank=True, default="")
+    logo = PhotoField(kind=PhotoKind.LOGO, blank=True, default="")
+    logo_source_sha256 = models.TextField(blank=True, default="")
+
     # The completeness check's field lists (core.translation_completeness).
     translatable_fields: ClassVar[tuple[str, ...]] = ("name", "about")
     translatable_list_fields: ClassVar[tuple[str, ...]] = ("assistant_starters",)
@@ -211,6 +256,33 @@ class Salon(TimeStamped):
             models.CheckConstraint(
                 condition=models.Q(enabled_languages__contains=[models.F("main_language")]),
                 name="salon_main_language_enabled",
+            ),
+            # Photos: the cover focus point, each source hash together with
+            # its photo, and each stored name in the salon's own folder
+            # (the row's own id, see _photo_path_condition).
+            models.CheckConstraint(
+                condition=models.Q(cover_focus_x__gte=0, cover_focus_x__lte=100),
+                name="salon_cover_focus_x_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cover_focus_y__gte=0, cover_focus_y__lte=100),
+                name="salon_cover_focus_y_range",
+            ),
+            models.CheckConstraint(
+                condition=_photo_hash_condition("cover"),
+                name="salon_cover_source_sha256_matches_cover",
+            ),
+            models.CheckConstraint(
+                condition=_photo_hash_condition("logo"),
+                name="salon_logo_source_sha256_matches_logo",
+            ),
+            models.CheckConstraint(
+                condition=_photo_path_condition("cover", PhotoKind.COVER),
+                name="salon_cover_path_own_salon",
+            ),
+            models.CheckConstraint(
+                condition=_photo_path_condition("logo", PhotoKind.LOGO),
+                name="salon_logo_path_own_salon",
             ),
         ]
 

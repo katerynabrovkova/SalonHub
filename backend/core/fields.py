@@ -14,7 +14,7 @@ from typing import Any
 
 from django.db import models
 
-from core.photos import PhotoKind
+from core.photo_kinds import PhotoKind
 
 
 class PhotoWriteOutsidePipelineError(RuntimeError):
