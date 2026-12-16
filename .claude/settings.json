@@ -78,7 +78,23 @@
       "PowerShell(git cherry-pick *)",
       "PowerShell(git tag *)",
       "PowerShell(git update-ref *)",
-      "PowerShell(git filter-branch *)"
+      "PowerShell(git filter-branch *)",
+      "Bash(python *)",
+      "Bash(python3 *)",
+      "Bash(py *)",
+      "Bash(pip *)",
+      "Bash(pip3 *)",
+      "Bash(python.exe *)",
+      "Bash(py.exe *)",
+      "Bash(pip.exe *)",
+      "PowerShell(python *)",
+      "PowerShell(python3 *)",
+      "PowerShell(py *)",
+      "PowerShell(pip *)",
+      "PowerShell(pip3 *)",
+      "PowerShell(python.exe *)",
+      "PowerShell(py.exe *)",
+      "PowerShell(pip.exe *)"
     ]
   }
 }
