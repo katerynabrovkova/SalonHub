@@ -976,8 +976,10 @@ Re-check each item after the Stage 20 widget redesign.
 
 ### Currency
 
-- **ISO 4217 code on `Salon`** (default UAH), **frozen onto `Payment` at
-  creation.** A historic payment keeps the currency it was paid in.
+- **ISO 4217 code on `Salon`, frozen onto `Payment` at creation.** A
+  historic payment keeps the currency it was paid in. There is deliberately
+  no model-level default: a new salon must specify its currency explicitly,
+  never silently inherit UAH.
 
 ### Business rules
 
