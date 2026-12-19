@@ -148,20 +148,13 @@ When an item is done, delete its line here and update its topic section.
   and fields through the shared pipeline, with the same DB checks as the
   other photo fields, in the gallery block (decided 14.12.2026). [Salon
   onboarding]
-- Salon opening hours: weekly, one interval per weekday, content only
-  (decided 14.12.2026). [Scheduling]
+- Salon opening hours, in block D: the model (weekly, one interval per
+  weekday, content only), its validation in the import, and a key of the
+  salon profile endpoint (decided 14.12.2026). [Scheduling, Salon look]
 - Gallery of works backend: service (`PROTECT`) and optional specialist
   (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
   home page" flag (at most 6, checked by the import), newest first, no
   captions, read-only in admin (decided 14.12.2026). [Salon look]
-- Per-salon look settings fields with choices and DB checks, the backend's
-  own allowlists drift-tested against `shared/`, and the shared JSON file
-  for button shapes and heading fonts (decided 14.12.2026); the build plan
-  proposes names for the new fields (the three look fields keep the names
-  in "Frontend: Design system"). [Salon look, Frontend: Design system]
-- Palette, button shape and heading font in `GET salons/<slug>/`; a
-  separate salon profile endpoint for page content (decided 14.12.2026).
-  [Salon look]
 - Salon profile fields: the fixed contact set stored as numbers and account
   names (`Salon.instagram_url` replaced by an Instagram account name; with
   no `URLField` left, no `assume_scheme` setting is needed, and the Django
@@ -177,6 +170,9 @@ When an item is done, delete its line here and update its topic section.
   text in the main and every enabled language), plan-only without `--yes`,
   deactivation of missing rows; openpyxl added (decided 14.12.2026).
   [Salon onboarding, Localization]
+- In block F (the import): decide whether the import requires
+  `home_headline`. The model allows `{}` and the profile endpoint then
+  returns `""`. [Salon look, Salon onboarding]
 - The salon import requires the main and enabled languages explicitly in the
   data file and never relies on the model default (decided 30.11.2026).
   [Salon onboarding, Localization]
@@ -202,8 +198,6 @@ When an item is done, delete its line here and update its topic section.
   salon]
 - Read-only photo previews in Django admin for the gallery photo fields, in
   the gallery block (decided 14.12.2026). [Django admin]
-- Backend copy of `shared/palettes.json` with its identity test (decided
-  14.12.2026). [Frontend: Design system]
 - Build plan check: confirm there is no forced buffer between appointments
   in the scheduling code (decided 14.12.2026). [Business rules]
 
@@ -315,8 +309,9 @@ When an item is done, delete its line here and update its topic section.
 - Email text changes (decided 17.11.2026): "Переглянути запис", "Оплатити"
   and "Записатися знову" buttons, the cabinet line removed, and the
   specialist label per the salon's specialist wording (decided 28.11.2026).
-  Moved here from Stage 18 (03.12.2026): the buttons need the HTML emails,
-  and the specialist wording field arrives in Stage 19. [Notifications]
+  Moved here from Stage 18 (03.12.2026): the buttons need the HTML emails.
+  The specialist wording is `Salon.specialist_wording` (see "Salon look").
+  [Notifications]
 - Theme toggle (decided 03.12.2026: Stage 18 builds only the mechanism):
   its look and place are designed and built here. [Frontend: Design system]
 - The exception list of the "no hardcoded colours or arbitrary sizes in
@@ -368,6 +363,9 @@ When an item is done, delete its line here and update its topic section.
   [Salon look]
 - Whether photos use Next.js image optimisation (remote patterns) (added
   14.12.2026). [Salon onboarding]
+- No endpoint exposes the specialist photo's focus point yet
+  (`photo_focus_x`, `photo_focus_y`); the specialist pages need it to crop
+  around the face. [Salon onboarding, Specialists]
 - Where customer replies to booking and reminder emails go: `Reply-To` set
   to the salon's `contact_email`, or a clear "do not reply, contact us via
   ..." line in the email (added 14.12.2026). [Notifications]
@@ -531,11 +529,11 @@ When an item is done, delete its line here and update its topic section.
   automatically). [Ops]
 - Measure whether the proxy's per-page-view lookup of the salon's languages
   needs caching. [Frontend: site language]
-- CI must provide the repository's `shared/` folder to both test suites at
-  `/shared` (the price format cases, the palettes and the look value lists);
-  the production images do not need it: nothing reads `shared/` at runtime,
-  the backend reads its own checked-in copy (decided 03.12.2026, backend
-  copy 14.12.2026). [Localization, Frontend: Design system]
+- CI must mount the repository's `shared/` folder at `/shared` for both the
+  backend and the frontend test suites (the price format cases,
+  `palettes.json`, `salon_look.json`): without it the drift and identity
+  tests fail. The production images do not need it (see "Salon look",
+  "Allowlists"). [Localization, Salon look]
 - Once the site is deployed, repeat the email-link check in Firefox and in
   Safari on a phone: the five links with a `#` token (manage, pay,
   reset-password, verify-email, confirm-email-change) opened without a
@@ -831,6 +829,17 @@ Re-check each item after the Stage 20 widget redesign.
 - **`Salon.timezone`** is checked by a field validator that Django admin and
   the salon import both use; admin offers a dropdown of valid zones
   (decided 14.12.2026, the zone list in "Timezone").
+- **The `Salon` change form is grouped into fieldsets** (recorded
+  19.12.2026): Basics, Texts,
+  Contacts, Look, Photos, Booking and payments, Assistant. Django shows only
+  the fields listed in `fieldsets`, so a guard test
+  (`tests/test_admin_salon_fieldsets.py`) fails unless every concrete field
+  except `id` sits in exactly one fieldset; a field added to the model later
+  cannot silently drop off the page. A photo field counts only through its
+  read-only `<field>_preview` (the raw field in a fieldset is an error).
+  An over-long home headline is rejected by the per-language DB check
+  through the model's constraint validation, so the form shows Django's
+  generic constraint message as a non-field error, not a field error.
 
 ### Identity
 
@@ -1271,28 +1280,83 @@ Decided 13.11.2026.
   every salon site, which the salon cannot turn off (decided 22.11.2026).
   For the pilot the operator sets these through the import
   command; owners do not edit them yet.
-- **Look settings fields on `Salon`** (decided 14.12.2026): palette (the
-  five keys, default `bordo-cream`), button shape (`round` | `soft`,
-  default `round`), heading font (the eight keys, default `yeseva-one`),
-  three show flags for reviews, gallery and team (default on), headline
-  placement (A | B, default A), empty works and reviews blocks (hidden |
-  caption, default hidden), specialist wording (feminine | general, default
-  feminine), and the home headline (translatable `JSONField`, at most 60
-  characters per language as a DB check, under the completeness rule).
-  Every choice field has `choices` plus a DB `CheckConstraint`. The first
-  three keep the names in "Frontend: Design system"; the other field and
-  value names are proposed in the Stage 19 build plan. The backend keeps
-  its own Python allowlists and never reads `shared/` at runtime: the
-  palette list comes from its checked-in copy of `shared/palettes.json`
-  (see "Frontend: Design system"), and button shapes and heading fonts move
-  into a shared JSON file in `shared/` that both the frontend and backend
-  lists are drift-tested against.
-- **Salon APIs** (decided 14.12.2026): `GET /api/v1/salons/<slug>/` gains
-  only palette, button shape and heading font, because the frontend proxy
-  reads it on every page view. A separate salon profile endpoint serves the
-  page content: about, home headline, contacts, address, map, "how to find
-  us" hint, opening hours with the salon time zone, section flags, headline
-  placement, empty blocks, specialist wording.
+- **Look settings fields on `Salon`** (decided 14.12.2026). Values are
+  listed in their order, which is also the admin dropdown order; the first is
+  the default:
+  - `palette`: `bordo-cream`, `mocha-powder`, `chocolate-vanilla`,
+    `olive-linen`, `wine-ivory`.
+  - `button_shape`: `round`, `soft`.
+  - `heading_font`: `yeseva-one`, `playfair-display`, `cormorant-garamond`,
+    `prata`, `lora`, `forum`, `montserrat`, `raleway`.
+  - `headline_placement`: `card` (A, the first line in the glass card on the
+    cover), `cover` (B, large heading font on the cover above the card).
+  - `empty_block_display`: `hidden`, `caption`.
+  - `specialist_wording`: `feminine`, `general`.
+  - `show_reviews`, `show_gallery`, `show_team`: booleans, default on.
+  - `home_headline`: translatable `JSONField`, `{}` when unset, at most 60
+    characters per language as a DB check
+    (`salon_home_headline_max_length_60_per_language`), under the
+    completeness rule.
+
+  Every choice field has `choices` plus a DB `CheckConstraint`
+  (`salon_<field>_valid`); choices, defaults and constraints are built from
+  `tenants/look.py`. The first three keep the names in "Frontend: Design
+  system". **Choice labels are the raw keys on purpose** (recorded
+  19.12.2026): they match what
+  the import workbook will contain. Changing the labels later is a state-only
+  `AlterField` with no database change.
+- **Allowlists** (decided 14.12.2026). The reference lists are in
+  `shared/`:
+  - `shared/palettes.json` holds the palettes and the default palette.
+  - `shared/salon_look.json` holds the button shapes and heading fonts, each
+    with its default.
+
+  Each side keeps its own copy:
+  - The backend keeps `tenants/look.py` (the button shapes and heading fonts
+    as Python lists, plus the three backend-only lists, which the frontend
+    gets as stored values from the profile endpoint) and a byte-identical
+    copy, `tenants/palettes.json`, which `tenants/look.py` reads for the
+    palettes.
+  - The frontend keeps `src/lib/theme/salonLook.ts`.
+
+  Drift tests on both sides compare these copies with `shared/`:
+  - The button shapes and heading fonts are compared in order, with their
+    defaults.
+  - The backend compares the palette list in order; the frontend compares
+    it as a set, with the default.
+  - A missing `/shared` mount fails the tests, never skips them.
+
+  Nothing reads `shared/` at runtime. The palette CSS generated from
+  `shared/palettes.json` is committed, so production builds need no
+  `shared/` either.
+- **Salon APIs** (decided 14.12.2026; the exact key lists, the cover, logo
+  and focus point in the profile, and the caching rule recorded 19.12.2026).
+  Both reads are public (no
+  authentication), GET only. Both serialize `request.salon`, the row the
+  tenant middleware already loaded, never a URL argument and never a second
+  fetch, so each costs one query.
+  - **Salon-info, `GET /api/v1/salons/<slug>/`:** the frontend proxy reads it
+    on every page view, so it stays narrow. It returns exactly `name`,
+    `currency`, `assistant_enabled`, `assistant_starters`, `main_language`,
+    `enabled_languages`, `palette`, `button_shape`, `heading_font`. The
+    languages and the three look values are raw keys that never change with
+    `?lang=`.
+  - **Profile, `GET /api/v1/salons/<slug>/profile/`** (route
+    `tenants:salon-profile`): the page content. It returns exactly `about`,
+    `home_headline`, `cover`, `cover_focus`, `logo`, `show_reviews`,
+    `show_gallery`, `show_team`, `headline_placement`,
+    `empty_block_display`, `specialist_wording`. It does not repeat the name,
+    look keys or languages, which stay in salon-info.
+    - `about` and `home_headline` resolve for `?lang=` like `name` (see
+      Localization, "Read API"), `""` when empty.
+    - `cover` and `logo` are absolute URLs from `MEDIA_URL`, `null` when
+      empty.
+    - `cover_focus` is `{"x", "y"}` in percent, `null` without a cover.
+    - Block D adds the contacts, the address, the map links, the "how to
+      find us" hint and the opening hours with the salon time zone, as new
+      keys.
+  - **No `Cache-Control` on either read.** If caching is added later, the
+    cache key must include the slug and the language.
 - **Photos on the site:** specialist photos (replacing the grey placeholder)
   and the salon cover. Categories have no photos (decided 14.12.2026: the
   approved design shows them as text pills only). Services have no photos: a list where only some services have a
@@ -2275,7 +2339,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   the guard; nothing before it may remove the guard.
 - **Translatable:** `ServiceCategory.name`, `Service.name`, `Salon.name`,
   `Salon.about` (max 2000 per language, DB `CheckConstraint`; an absent key
-  passes), `Salon.assistant_starters` (a list of dicts), `Specialist.name`,
+  passes), `Salon.home_headline` (max 60 per language, DB
+  `CheckConstraint`; an absent key passes), `Salon.assistant_starters` (a
+  list of dicts), `Specialist.name`,
   `Specialist.bio`, `Service.description` (model change approved 01.12.2026:
   optional, `{}` for none; max 600 per language, checked by the write
   serializer and a DB `CheckConstraint`; the API returns `null` when there is
@@ -2290,9 +2356,8 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   again. The `bella-demo` seed writes Ukrainian
   descriptions only, so enabling `en` there needs English descriptions
   first. Translatable from Stage 19 (decided 14.12.2026): the salon address,
-  the home headline (max 60 per language, DB check), the "how to find us"
-  hint (optional, max 200) and `Specialist` role (max 60, required by the
-  import). Notification templates are translatable too. **Not
+  the "how to find us" hint (optional, max 200) and `Specialist` role (max
+  60, required by the import). Notification templates are translatable too. **Not
   translatable:** `Review.text`, `TimeOff.reason`,
   `Appointment.cancellation_reason`.
 - **`FAQItem` is one language, English:** only the assistant reads it, models
@@ -2859,11 +2924,10 @@ presentation constants are in `docs/design/foundations.md`.
   shared formatting cases. A generator writes the colour variables into a
   checked-in generated file that `globals.css` imports; a test fails if
   that file differs from the generator's output, so the CSS and the
-  completeness and contrast tests cannot drift apart. The backend keeps a
-  checked-in copy of `shared/palettes.json` inside its source, and a test
-  fails unless the copy is identical to it; the backend palette allowlist
-  and the Stage 20 HTML emails both read that copy, and nothing reads
-  `shared/` at runtime (decided 14.12.2026). The generated CSS writes each dark
+  completeness and contrast tests cannot drift apart. The backend's
+  byte-identical copy, `tenants/palettes.json`, feeds its palette allowlist
+  and the Stage 20 HTML emails; the copies and their drift tests are in
+  "Salon look", "Allowlists". The generated CSS writes each dark
   value twice, under the device media query and under
   `[data-theme="dark"]`; CSS `light-dark()` is not used: it needs iOS 17.5,
   above the browser minimum.
@@ -2894,16 +2958,14 @@ presentation constants are in `docs/design/foundations.md`.
   that field's default (Бордо і крем, `round`, Yeseva One). The look is
   parsed independently of the languages: invalid languages do not discard a
   valid look; a failed or timed-out salon request, and the apex (marketing
-  site), give the defaults. The palette allowlist and default come from
-  `shared/palettes.json`; the frontend keeps a TypeScript copy guarded by a
-  drift test. The button shapes and heading fonts move into a shared JSON
-  file in `shared/` in Stage 19, and the frontend and backend lists are
-  drift-tested against it (decided 14.12.2026). Client-sent copies of these headers are deleted, the
-  same rule as `x-site-language`. Until Stage 19 adds the model fields the
-  defaults are used; the frontend already reads the fields when the API
-  returns them.
-- **Names of the look values** (the contract for Stage 19's model and
-  salon-info API, confirmed 14.12.2026): fields `palette`, `button_shape`, `heading_font`.
+  site), give the defaults. The frontend's allowlists are
+  `src/lib/theme/salonLook.ts`, drift-tested against `shared/` (see "Salon
+  look", "Allowlists"). Client-sent copies of these headers are deleted, the
+  same rule as `x-site-language`. The values come from the salon-info
+  endpoint's `palette`, `button_shape` and `heading_font`.
+- **Names of the look values** (the contract between the `Salon` model,
+  the salon-info API and the frontend, confirmed 14.12.2026): fields
+  `palette`, `button_shape`, `heading_font`.
   Palettes `bordo-cream` (Бордо і крем), `mocha-powder` (Мокко і пудра),
   `chocolate-vanilla` (Шоколад і ваніль), `olive-linen` (Олива і льон),
   `wine-ivory` (Вино і слонова кістка); button shapes `round`, `soft`;
@@ -3267,14 +3329,13 @@ register).
 - `Salon.phone` (max 32), `address` (max 255, translatable from Stage 19)
   and the other customer-facing contacts (see "Salon look"; Stage 19
   replaces `instagram_url` with an Instagram account name): read by the
-  assistant through `get_salon_info`, and from Stage 19 by the salon profile
-  endpoint. `Salon.contact_email` stays alerts-only.
+  assistant through `get_salon_info`. The salon profile endpoint does not
+  serve them yet; block D adds them to it. `Salon.contact_email` stays
+  alerts-only.
 - `Salon.assistant_starters`: up to 3 items, each a translation dict of up to
   60 characters per language, validated in `clean()`; exposed resolved per
   `?lang=` in `GET /api/v1/salons/<slug>/` (empty strings omitted). That
-  endpoint returns exactly `currency`, `name`, `assistant_enabled`,
-  `assistant_starters`, `main_language`, `enabled_languages`, and from
-  Stage 19 `palette`, `button_shape`, `heading_font` (see "Salon look").
+  endpoint's exact key list is in "Salon look", "Salon APIs".
 - **`FAQItem`** (in `tenants`: it describes the salon): `question` (200),
   `answer` (1000), `ordering`, `is_active`; one language, English (see
   Localization); at most 50 active per salon, checked in `clean()` (the

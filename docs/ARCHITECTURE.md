@@ -43,10 +43,20 @@ Domain entities, all modeled in code (field-level detail lives in the models):
 
 - **Salon** — tenant root. Everything else scopes to it via a `salon` FK. `is_active`
   (default `True`) gates tenant resolution — an inactive or unknown slug resolves the
-  same way, `404` (`docs/DECISIONS.md` § "Multi-tenancy"). `name` and `about`
-  (salon-profile free text, blank/optional) are translatable
-  `JSONField`s — `{lang_code: string}` dicts, falling back to the salon's main
-  language — per § Content localization.
+  same way, `404` (`docs/DECISIONS.md` § "Multi-tenancy"). `name`, `about`
+  (salon-profile free text, blank/optional) and `home_headline` (the home page
+  headline, blank/optional) are translatable `JSONField`s — `{lang_code: string}`
+  dicts, falling back to the salon's main language — per § Content localization.
+  The salon's look is stored on the row: `palette`, `button_shape`,
+  `heading_font`, `headline_placement`, `empty_block_display` and
+  `specialist_wording` (each limited to an allowlist by `choices` and a DB check),
+  and the `show_reviews` / `show_gallery` / `show_team` section flags. Two public
+  reads serve the salon, both from the row the tenant middleware already loaded.
+  Salon-info is the narrow one the frontend reads on every page view: the name,
+  currency, assistant settings, languages, and the palette, button shape and
+  heading font. Profile carries the page content: the texts, cover and logo, and
+  the other look settings. Their exact contracts are in `docs/DECISIONS.md`
+  § "Salon look".
 - **User** — Django auth identity, platform-wide (not salon-scoped). It
   authenticates only via the session-based Django `/admin/` (platform operators) — it
   is not the customer or salon-staff login. `email_verified_at` (nullable) has no
@@ -628,8 +638,8 @@ adding a language needs no new columns (only a migration for its per-language
 constraints). Translatable fields: `ServiceCategory.name`,
 `Service.name`, `Service.description` (600 characters per language, DB check; read as
 `null` when there is none in the resolved language), `Salon.name`, `Salon.about` (2000 characters per language, DB check),
-`Salon.assistant_starters`, `Specialist.name`, `Specialist.bio`, and the notification
-message templates (§ 9).
+`Salon.home_headline` (60 characters per language, DB check), `Salon.assistant_starters`,
+`Specialist.name`, `Specialist.bio`, and the notification message templates (§ 9).
 Not translatable — customer-authored or internal-only: `Review.text`, `TimeOff.reason`,
 `Appointment.cancellation_reason`.
 

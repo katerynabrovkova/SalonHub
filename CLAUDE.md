@@ -31,6 +31,12 @@ manager is default/first-declared, and any migration containing `RemoveField`, `
 or `DeleteModel`. Generating the migration to see what it contains is fine; applying it, or
 writing the model change that produces it, is not, until approved.
 
+**Salon look allowlists (`tenants/look.py`, `shared/salon_look.json`, `shared/palettes.json`):**
+adding a value (an `AlterField` of the choices plus the updated `CheckConstraint`) is
+approved through the normal stage plan. Removing or renaming a value needs its own
+explicit approval and a data migration that moves existing rows off the value first: the
+new constraint would fail on any row that still holds it.
+
 ## Stage-by-stage workflow
 
 This project is built one stage at a time, in the order recorded in `docs/DECISIONS.md` under
@@ -248,12 +254,14 @@ docker compose exec frontend npm run typecheck
   re-run. `typecheck` passes `--incremental false` because `tsc` cannot write
   `tsconfig.tsbuildinfo` into the root-owned `/app` mount.
 - **Both test suites read `shared/` at `/shared`,** a read-only mount in `docker-compose.yml`:
-  the price format cases; `palettes.json`, the single source of the palette colours, is read by
-  the frontend suite (it generates its colour CSS from it) and, from Stage 19, by a backend test
-  that fails unless the backend's checked-in copy is identical (the backend allowlist and the
-  Stage 20 HTML emails read only that copy; nothing reads `shared/` at runtime). Change a
-  value there, then update the backend copy to match; after changing the mounts,
-  `docker compose up -d` (a restart does not pick them up).
+  the price format cases; `palettes.json`, the single source of the palette colours, read by
+  the frontend suite (it generates its colour CSS from it) and by a backend test that fails
+  unless the backend's checked-in copy `tenants/palettes.json` is byte-identical (the backend
+  allowlist and the Stage 20 HTML emails read only that copy); and `salon_look.json`, the
+  button shapes and heading fonts that `tenants/look.py` and `salonLook.ts` are drift-tested
+  against. Nothing reads `shared/` at runtime. Change a value there, then update the backend
+  copy and the code lists to match; after changing the mounts, `docker compose up -d` (a
+  restart does not pick them up).
 - **After `makemigrations`, run `ruff check --fix` and `ruff format` on the new migration
   files** (Django's own style fails `ruff format --check`).
 - **After changing code that Celery runs (notifications, sweeps, tasks), restart the worker
