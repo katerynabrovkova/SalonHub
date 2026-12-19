@@ -1,0 +1,130 @@
+{
+  "$comment": "Single source of the palette colours (docs/design/foundations.md § Palettes, docs/DECISIONS.md § Frontend › Design system). After a change, run `npm run generate:palettes` in the frontend container.",
+  "default": "bordo-cream",
+  "shared": {
+    "light": { "error": "#9B2C2F", "success": "#2F7A45" },
+    "dark": { "error": "#E8858A", "success": "#86C79C" }
+  },
+  "palettes": {
+    "bordo-cream": {
+      "light": {
+        "bg": "#F4EDE3",
+        "card": "#FBF7F1",
+        "raised": "#FFFFFF",
+        "ink": "#3B2A20",
+        "muted": "#75573F",
+        "line": "#D9C9B5",
+        "accent": "#4A0F18",
+        "accent-text": "#4A0F18",
+        "on-accent": "#F4EDE3"
+      },
+      "dark": {
+        "bg": "#2A201B",
+        "card": "#352A23",
+        "raised": "#3C3029",
+        "ink": "#F1E7DA",
+        "muted": "#B5A08C",
+        "line": "#4A3C33",
+        "accent": "#7E2335",
+        "accent-text": "#E0A3AD",
+        "on-accent": "#F1E7DA"
+      }
+    },
+    "mocha-powder": {
+      "light": {
+        "bg": "#F1EDE8",
+        "card": "#F9F7F5",
+        "raised": "#FFFFFF",
+        "ink": "#3A2A24",
+        "muted": "#7B6861",
+        "line": "#E6D6CF",
+        "accent": "#6B4A3A",
+        "accent-text": "#6B4A3A",
+        "on-accent": "#F1EDE8"
+      },
+      "dark": {
+        "bg": "#251B22",
+        "card": "#30262D",
+        "raised": "#372C32",
+        "ink": "#F3E8E3",
+        "muted": "#B8A39A",
+        "line": "#4B3D37",
+        "accent": "#86614E",
+        "accent-text": "#E3BFAE",
+        "on-accent": "#F3E8E3"
+      }
+    },
+    "chocolate-vanilla": {
+      "light": {
+        "bg": "#F8F1E4",
+        "card": "#FCF9F3",
+        "raised": "#FFFFFF",
+        "ink": "#2A1A12",
+        "muted": "#7B6553",
+        "line": "#E3D5BF",
+        "accent": "#3D2418",
+        "accent-text": "#3D2418",
+        "on-accent": "#F8F1E4"
+      },
+      "dark": {
+        "bg": "#241A14",
+        "card": "#2F231B",
+        "raised": "#362820",
+        "ink": "#F5EBDC",
+        "muted": "#B9A58C",
+        "line": "#45362A",
+        "accent": "#7A5236",
+        "accent-text": "#E2C39C",
+        "on-accent": "#F5EBDC"
+      }
+    },
+    "olive-linen": {
+      "light": {
+        "bg": "#F1EEE6",
+        "card": "#F9F7F4",
+        "raised": "#FFFFFF",
+        "ink": "#2F3122",
+        "muted": "#6A6B57",
+        "line": "#D8D5C6",
+        "accent": "#4B5233",
+        "accent-text": "#4B5233",
+        "on-accent": "#F1EEE6"
+      },
+      "dark": {
+        "bg": "#181A12",
+        "card": "#24251D",
+        "raised": "#2A2C24",
+        "ink": "#EEEBE0",
+        "muted": "#AEAD98",
+        "line": "#40432F",
+        "accent": "#666E45",
+        "accent-text": "#C9D1A6",
+        "on-accent": "#EEEBE0"
+      }
+    },
+    "wine-ivory": {
+      "light": {
+        "bg": "#FAF6EF",
+        "card": "#FDFBF8",
+        "raised": "#FFFFFF",
+        "ink": "#2E1E18",
+        "muted": "#7A6A5E",
+        "line": "#E5DCCF",
+        "accent": "#5C1A26",
+        "accent-text": "#5C1A26",
+        "on-accent": "#FAF6EF"
+      },
+      "dark": {
+        "bg": "#261A1A",
+        "card": "#312323",
+        "raised": "#382929",
+        "ink": "#F7F1E8",
+        "muted": "#BBA99D",
+        "line": "#4A3836",
+        "accent": "#85293A",
+        "accent-text": "#E8AAB4",
+        "on-accent": "#F7F1E8"
+      }
+    }
+  }
+}

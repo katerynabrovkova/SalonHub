@@ -1,0 +1,20 @@
+{
+  "$comment": "Allowed salon button shapes and heading fonts with their defaults; the order is the admin dropdown order (docs/DECISIONS.md § Salon look, § Frontend › Design system). The frontend (src/lib/theme/salonLook.ts) and the backend (tenants/look.py) keep their own lists, drift-tested against this file; nothing reads it at runtime.",
+  "button_shapes": {
+    "default": "round",
+    "values": ["round", "soft"]
+  },
+  "heading_fonts": {
+    "default": "yeseva-one",
+    "values": [
+      "yeseva-one",
+      "playfair-display",
+      "cormorant-garamond",
+      "prata",
+      "lora",
+      "forum",
+      "montserrat",
+      "raleway"
+    ]
+  }
+}
