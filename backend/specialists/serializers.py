@@ -8,7 +8,7 @@ convention as catalog/serializers.py.
 
 Read/write split (docs/DECISIONS.md § Stage 11.5 "Read/write serializer split
 for catalog and specialists"): `SpecialistReadSerializer` resolves the
-translatable `name`/`bio` to a plain string for the request's ``?lang=``;
+translatable `name`/`bio`/`role` to a plain string for the request's ``?lang=``;
 `SpecialistWriteSerializer` takes/echoes the full ``{lang_code: string}`` dict
 and validates its shape and completeness through
 `core.serializers.validate_translatable`. Unlike
@@ -23,13 +23,14 @@ from rest_framework import serializers
 from catalog.models import Service
 from catalog.serializers import resolve_description
 from core.serializers import PhotoURLField, resolve_for_request, validate_translatable
-from specialists.models import Specialist
+from specialists.models import SPECIALIST_ROLE_MAX_LENGTH, Specialist
 
 
 class SpecialistWriteSerializer(serializers.ModelSerializer):
     """
-    Write representation: `name`/`bio` are the full ``{lang_code: string}``
-    dicts, echoed back as-is; `services` is the writable M2M link. Read
+    Write representation: `name`/`bio`/`role` are the full
+    ``{lang_code: string}`` dicts, echoed back as-is; `services` is the
+    writable M2M link. Read
     requests use SpecialistReadSerializer instead.
 
     `services` is the M2M link to catalog.Service, through SpecialistService
@@ -68,7 +69,17 @@ class SpecialistWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Specialist
-        fields = ["id", "salon", "name", "bio", "is_active", "services", "created_at", "updated_at"]
+        fields = [
+            "id",
+            "salon",
+            "name",
+            "bio",
+            "role",
+            "is_active",
+            "services",
+            "created_at",
+            "updated_at",
+        ]
         read_only_fields = ["id", "salon", "created_at", "updated_at"]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -91,6 +102,18 @@ class SpecialistWriteSerializer(serializers.ModelSerializer):
 
     def validate_bio(self, value: dict[str, str]) -> dict[str, str]:
         return validate_translatable(self.context, value)
+
+    def validate_role(self, value: dict[str, str]) -> dict[str, str]:
+        """Like `bio`, then at most SPECIALIST_ROLE_MAX_LENGTH characters per
+        language, here for a field-level 400: the DB CheckConstraint is the
+        guarantee, but a CheckViolation reaching the exception handler would
+        be a 500 (as catalog's validate_description)."""
+        value = validate_translatable(self.context, value)
+        if any(len(text) > SPECIALIST_ROLE_MAX_LENGTH for text in value.values()):
+            raise serializers.ValidationError(
+                f"Ensure each text has at most {SPECIALIST_ROLE_MAX_LENGTH} characters."
+            )
+        return value
 
     def create(self, validated_data: dict[str, Any]) -> Specialist:
         services = validated_data.pop("services", [])
@@ -161,8 +184,9 @@ class ServiceWithPricingSerializer(serializers.ModelSerializer):
 
 class SpecialistReadSerializer(serializers.ModelSerializer):
     """
-    Read representation: `name`/`bio` resolved to a plain string for the
-    request's ``?lang=`` (docs/DECISIONS.md § Stage 11.5), never the raw dict.
+    Read representation: `name`/`bio`/`role` resolved to a plain string for
+    the request's ``?lang=`` (docs/DECISIONS.md § Stage 11.5), never the raw
+    dict; "" when there is no text.
     `photo` is the absolute storage URL or null (core.serializers.PhotoURLField).
     `services` is a nested, read-only list of {id, name} (docs/DECISIONS.md
     § Stage 13 amendment "/specialists page: serializer and card scope").
@@ -178,6 +202,7 @@ class SpecialistReadSerializer(serializers.ModelSerializer):
 
     name = serializers.SerializerMethodField()
     bio = serializers.SerializerMethodField()
+    role = serializers.SerializerMethodField()
     photo = PhotoURLField()
     services = ServiceMiniSerializer(many=True, read_only=True)
     average_rating = serializers.FloatField(read_only=True)
@@ -190,6 +215,7 @@ class SpecialistReadSerializer(serializers.ModelSerializer):
             "salon",
             "name",
             "bio",
+            "role",
             "photo",
             "is_active",
             "services",
@@ -205,6 +231,9 @@ class SpecialistReadSerializer(serializers.ModelSerializer):
 
     def get_bio(self, obj: Specialist) -> str:
         return resolve_for_request(self.context, obj, "bio")
+
+    def get_role(self, obj: Specialist) -> str:
+        return resolve_for_request(self.context, obj, "role")
 
 
 class SpecialistDetailReadSerializer(SpecialistReadSerializer):

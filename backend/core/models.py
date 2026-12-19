@@ -2,12 +2,42 @@ from typing import TypeVar
 
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import models
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Length
+from django.db.models.lookups import LessThanOrEqual
 
+from core.i18n import SUPPORTED_LANGUAGES
 from core.tenancy import TenantContextMissingError, get_current_salon_id
 
 _M = TypeVar("_M", bound="TenantScopedModel")
 
 SALON_MISMATCH_MESSAGE = "This {field} belongs to a different salon than the one selected."
+
+
+# Enumerated per-language length checks for a translatable `{lang: text}`
+# dict (`Salon.about`, `Salon.home_headline`, `Specialist.role`;
+# docs/DECISIONS.md § Localization (content), "Storage"). A dict of arbitrary
+# keys can't be length-checked as a whole at the DB level, so each supported
+# language key is checked individually as `length(<field> ->> '<lang>') <= N`
+# (KeyTextTransform is the `->>` text extraction; Postgres `length` counts
+# characters, not bytes). A missing key makes `<field> ->> '<lang>'` SQL NULL,
+# so `LENGTH(NULL) <= N` is NULL — not false — and an untranslated language
+# passes the constraint. Built from SUPPORTED_LANGUAGES, so adding a language
+# changes these checks and needs a migration
+# (tests/test_per_language_db_constraints.py for `about`,
+# tests/test_salon_home_headline.py for `home_headline`,
+# tests/test_specialist_role.py for `role`). catalog keeps its own inline
+# copy for `Service.description`.
+def max_length_per_language(field: str, max_length: int) -> models.Q:
+    return models.Q(
+        *(
+            LessThanOrEqual(
+                Length(KeyTextTransform(lang, field)),
+                models.Value(max_length),
+            )
+            for lang in SUPPORTED_LANGUAGES
+        )
+    )
 
 
 class TimeStamped(models.Model):

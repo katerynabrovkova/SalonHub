@@ -29,8 +29,9 @@ from specialists.services import annotate_rating, soft_delete_specialist
 class _SpecialistSerializerMixin:
     """
     Read/write serializer split (docs/DECISIONS.md § Stage 11.5 "Read/write
-    serializer split for catalog and specialists"): GET resolves `name`/`bio`
-    to a plain string for ``?lang=``; writes take/echo the full language dict.
+    serializer split for catalog and specialists"): GET resolves
+    `name`/`bio`/`role` to a plain string for ``?lang=``; writes take/echo the
+    full language dict.
     Mirrors catalog's `_ServiceSerializerMixin`.
     """
 

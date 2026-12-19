@@ -3,14 +3,12 @@ from typing import ClassVar
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Cast, Concat, Length
-from django.db.models.lookups import LessThanOrEqual
+from django.db.models.functions import Cast, Concat
 
 from core import translation_completeness as completeness
 from core.fields import PhotoField
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
-from core.models import TenantScopedModel, TimeStamped
+from core.models import TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
 from tenants import look
@@ -28,29 +26,6 @@ ASSISTANT_STARTER_MAX_LENGTH = 60
 # backend, "Salon data for the assistant"): get_faq sends the whole active
 # list to the model.
 FAQ_ITEMS_MAX_ACTIVE = 50
-
-
-# Enumerated per-language length checks for a translatable `{lang: text}`
-# dict (`about`, `home_headline`; docs/DECISIONS.md § Localization (content),
-# "Storage"). A dict of arbitrary keys can't be length-checked as a whole at
-# the DB level, so each supported language key is checked individually as
-# `length(<field> ->> '<lang>') <= N` (KeyTextTransform is the `->>` text
-# extraction; Postgres `length` counts characters, not bytes). A missing key
-# makes `<field> ->> '<lang>'` SQL NULL, so `LENGTH(NULL) <= N` is NULL — not
-# false — and an untranslated language passes the constraint. Built from
-# SUPPORTED_LANGUAGES, so adding a language changes these checks and needs a
-# migration (tests/test_per_language_db_constraints.py for `about`,
-# tests/test_salon_home_headline.py for `home_headline`).
-def _max_length_per_language(field: str, max_length: int) -> models.Q:
-    return models.Q(
-        *(
-            LessThanOrEqual(
-                Length(KeyTextTransform(lang, field)),
-                models.Value(max_length),
-            )
-            for lang in SUPPORTED_LANGUAGES
-        )
-    )
 
 
 def _photo_hash_condition(photo_field: str) -> models.Q:
@@ -316,11 +291,11 @@ class Salon(TimeStamped):
                 name="salon_contact_email_not_empty",
             ),
             models.CheckConstraint(
-                condition=_max_length_per_language("about", SALON_ABOUT_MAX_LENGTH),
+                condition=max_length_per_language("about", SALON_ABOUT_MAX_LENGTH),
                 name="salon_about_max_length_2000_per_language",
             ),
             models.CheckConstraint(
-                condition=_max_length_per_language("home_headline", SALON_HOME_HEADLINE_MAX_LENGTH),
+                condition=max_length_per_language("home_headline", SALON_HOME_HEADLINE_MAX_LENGTH),
                 name="salon_home_headline_max_length_60_per_language",
             ),
             # Language rules at the DB level; duplicates are checked only in

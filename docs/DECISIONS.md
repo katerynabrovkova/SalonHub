@@ -163,9 +163,9 @@ When an item is done, delete its line here and update its topic section.
   `URLField` deprecation warnings that the Salon admin form raises in the
   tests go with it), translatable address, map coordinates with ready
   Google Maps and Apple Maps links, translatable `how_to_find_us` hint;
-  translatable specialist role; the new profile keys; the assistant tools
-  (decided 14.12.2026, details decided 19.12.2026). Sub-steps, in order
-  (decided 19.12.2026): D1 `Specialist.role`; D2 contacts; D3 translatable
+  the new profile keys; the assistant tools (decided 14.12.2026, details
+  decided 19.12.2026). Sub-steps, in order (decided 19.12.2026): D1
+  `Specialist.role` (implemented 19.12.2026); D2 contacts; D3 translatable
   address and `how_to_find_us`; D4 coordinates and the link builders
   (`tenants/contacts.py`, pure functions); D5 opening hours; D6 profile
   keys, where the approved profile query-count test changes from 1 to 2
@@ -1473,11 +1473,17 @@ Decided 13.11.2026.
 - **The "how to find us" hint** is `Salon.how_to_find_us` (field name and
   JSON key, decided 19.12.2026): translatable, at most 200 characters per
   language. The address is translatable too, at most 255 per language.
-- **`Specialist.role`** (decided 19.12.2026): translatable, at most 60
-  characters per language, `{}` allowed in the DB and required by the
-  import; in `SpecialistReadSerializer` and `SpecialistWriteSerializer`.
-  Not in the availability specialists endpoint in Stage 19 (whether the
-  booking step shows it is a Stage 20 design question).
+- **`Specialist.role`** (decided and implemented 19.12.2026): a
+  translatable `JSONField`, `{}` allowed in the DB (the import will
+  require it), at most 60 characters per language as the DB check
+  `specialist_role_max_length_60_per_language`, under the completeness
+  rule. `SpecialistWriteSerializer` takes the full dict and its
+  `validate_role` refuses a longer text with a 400 on `role` (the DB check
+  alone would surface as a 500); `SpecialistReadSerializer` returns it
+  resolved for `?lang=`, `""` when empty, in the specialists list and
+  detail. Not in the availability specialists endpoint in Stage 19
+  (whether the booking step shows it is a Stage 20 design question), and
+  not in the assistant tools until D7.
 - **Opening hours** are salon content (decided 14.12.2026), see
   "Scheduling".
 - **Gallery of works, a new site section required before the pilot:** a grid
@@ -1601,7 +1607,8 @@ Decided 13.11.2026.
   (after the pilot).
 - **`?service=<id>`** filters specialists to those who perform the service
   (server-side, so it works past page 1).
-- **Read serializer:** `photo`; `services` as nested `{id, name}`;
+- **Read serializer:** `name`, `bio` and `role` resolved for `?lang=`
+  (see "Salon look", `Specialist.role`); `photo`; `services` as nested `{id, name}`;
   `services_detail` (name, duration, price, description) for booking
   step 2, as a separate field so `ServiceMiniSerializer` stays minimal;
   `average_rating` (null when no reviews, never 0) and `review_count`.
@@ -2471,11 +2478,12 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   first. Translatable from Stage 19 (decided 14.12.2026, details
   19.12.2026): the salon address (max 255), the "how to find us" hint
   `how_to_find_us` (optional, max 200) and `Specialist.role` (max 60, `{}`
-  allowed in the DB, required by the import), each limit per language as a
-  DB check. The address migration copies existing text into
-  `{salon.main_language: text}` and `""` into `{}`, deliberately unlike
-  catalog/0007's fixed `uk`. The per-language length helper may move to
-  `core/` for `specialists`; catalog's own copy is not touched in block D.
+  allowed in the DB, required by the import; implemented 19.12.2026), each
+  limit per language as a DB check. The address migration copies existing
+  text into `{salon.main_language: text}` and `""` into `{}`, deliberately
+  unlike catalog/0007's fixed `uk`. The per-language length helper is
+  `core.models.max_length_per_language`, shared by `tenants` and
+  `specialists`; catalog keeps its own inline copy.
   Notification templates are translatable too. **Not
   translatable:** `Review.text`, `TimeOff.reason`,
   `Appointment.cancellation_reason`.

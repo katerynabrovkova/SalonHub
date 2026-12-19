@@ -7,9 +7,11 @@ from django.db.models.functions import Cast, Concat
 from catalog.models import Service
 from core.fields import PhotoField
 from core.i18n import resolve_display_name
-from core.models import TenantScopedModel, TimeStamped
+from core.models import TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.translation_completeness import check_tenant_object
+
+SPECIALIST_ROLE_MAX_LENGTH = 60
 
 
 class Specialist(TenantScopedModel, TimeStamped):
@@ -18,6 +20,12 @@ class Specialist(TenantScopedModel, TimeStamped):
     # (core.serializers.resolve_for_request), not done here.
     name = models.JSONField(default=dict)
     bio = models.JSONField(default=dict, blank=True)
+    # The role shown with the name (e.g. "стилістка, колористка"),
+    # translatable like the bio: {} allowed here, to be required by the salon
+    # import (block F); at most SPECIALIST_ROLE_MAX_LENGTH characters per language, the
+    # specialist_role_max_length_60_per_language check below
+    # (docs/DECISIONS.md § "Salon look", "Contacts and specialists on the site").
+    role = models.JSONField(default=dict, blank=True)
     # Employment status only: True = currently employed, False = no longer
     # employed. Not a general availability/visibility flag — temporary
     # absence (vacation, sick leave, parental leave) is TimeOff rows, never
@@ -40,7 +48,7 @@ class Specialist(TenantScopedModel, TimeStamped):
     )
 
     # The completeness check's field list (core.translation_completeness).
-    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "bio")
+    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "bio", "role")
 
     class Meta(TenantScopedModel.Meta):
         abstract = False
@@ -85,6 +93,10 @@ class Specialist(TenantScopedModel, TimeStamped):
                 ),
                 name="specialist_photo_path_own_salon",
             ),
+            models.CheckConstraint(
+                condition=max_length_per_language("role", SPECIALIST_ROLE_MAX_LENGTH),
+                name="specialist_role_max_length_60_per_language",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -95,7 +107,7 @@ class Specialist(TenantScopedModel, TimeStamped):
         )
 
     def clean(self) -> None:
-        # Shape and completeness of `name` and `bio` against this row's
+        # Shape and completeness of `name`, `bio` and `role` against this row's
         # salon (docs/DECISIONS.md § Localization (content), "Completeness
         # rule").
         super().clean()
