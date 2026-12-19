@@ -8,7 +8,7 @@ from rest_framework.permissions import AllowAny
 
 from accounts.views import PublicEndpointMixin
 from tenants.models import Salon
-from tenants.serializers import SalonInfoSerializer
+from tenants.serializers import SalonInfoSerializer, SalonProfileSerializer
 
 
 class SalonInfoDetailView(PublicEndpointMixin, generics.RetrieveAPIView):
@@ -26,6 +26,23 @@ class SalonInfoDetailView(PublicEndpointMixin, generics.RetrieveAPIView):
 
     permission_classes = [AllowAny]
     serializer_class = SalonInfoSerializer
+
+    def get_object(self) -> Salon:
+        salon: Salon = self.request.salon  # type: ignore[attr-defined]
+        return salon
+
+
+class SalonProfileDetailView(PublicEndpointMixin, generics.RetrieveAPIView):
+    """
+    Public read of the current request's own salon profile (`GET
+    /api/v1/salons/<slug>/profile/`): the page content (docs/DECISIONS.md §
+    "Salon look", "Salon APIs"). Same access and the same target row as
+    SalonInfoDetailView: AllowAny with no authentication, and
+    `request.salon`, never fetched again and never resolved from a URL kwarg.
+    """
+
+    permission_classes = [AllowAny]
+    serializer_class = SalonProfileSerializer
 
     def get_object(self) -> Salon:
         salon: Salon = self.request.salon  # type: ignore[attr-defined]

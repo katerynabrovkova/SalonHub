@@ -6,7 +6,7 @@ details").
 
 from rest_framework import serializers
 
-from core.serializers import resolve_for_request
+from core.serializers import PhotoURLField, resolve_for_request
 from tenants.models import Salon
 
 
@@ -60,3 +60,54 @@ class SalonInfoSerializer(serializers.ModelSerializer):
             for item in obj.assistant_starters
         )
         return [text for text in resolved if text != ""]
+
+
+class SalonProfileSerializer(serializers.ModelSerializer):
+    """
+    Public salon profile read, used by SalonProfileDetailView
+    (tenants/views.py): the page content that salon-info does not carry
+    (docs/DECISIONS.md § "Salon look", "Salon APIs"). GET-only, so every field
+    is read-only. Not the salon's name, look keys or languages: those stay in
+    SalonInfoSerializer.
+
+    `about` and `home_headline` resolve to a plain string for the request's
+    ``?lang=`` through `core.serializers.resolve_for_request`, as
+    SalonInfoSerializer's `name` does. `cover` and `logo` are absolute storage
+    URLs or null (`core.serializers.PhotoURLField`). `cover_focus` is the
+    cover's focus point, `{"x": int, "y": int}` in percent, or null when there
+    is no cover. The other fields are the stored values.
+    """
+
+    about = serializers.SerializerMethodField()
+    home_headline = serializers.SerializerMethodField()
+    cover = PhotoURLField()
+    cover_focus = serializers.SerializerMethodField()
+    logo = PhotoURLField()
+
+    class Meta:
+        model = Salon
+        fields = [
+            "about",
+            "home_headline",
+            "cover",
+            "cover_focus",
+            "logo",
+            "show_reviews",
+            "show_gallery",
+            "show_team",
+            "headline_placement",
+            "empty_block_display",
+            "specialist_wording",
+        ]
+        read_only_fields = fields
+
+    def get_about(self, obj: Salon) -> str:
+        return resolve_for_request(self.context, obj, "about")
+
+    def get_home_headline(self, obj: Salon) -> str:
+        return resolve_for_request(self.context, obj, "home_headline")
+
+    def get_cover_focus(self, obj: Salon) -> dict[str, int] | None:
+        if not obj.cover:
+            return None
+        return {"x": obj.cover_focus_x, "y": obj.cover_focus_y}
