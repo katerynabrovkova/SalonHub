@@ -16,6 +16,7 @@ from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timez
 from tenants import look
 
 SALON_ABOUT_MAX_LENGTH = 2000
+SALON_HOME_HEADLINE_MAX_LENGTH = 60
 
 # Limits for Salon.assistant_starters (docs/DECISIONS.md § Stage 16 planning,
 # "Sub-step 1 details"). Enforced in Salon.clean(), not in the database.
@@ -27,21 +28,23 @@ ASSISTANT_STARTER_MAX_LENGTH = 60
 FAQ_ITEMS_MAX_ACTIVE = 50
 
 
-# Enumerated per-language length checks for the translatable `about` dict
-# (docs/DECISIONS.md § Stage 11.5 sub-step 1). A dict of arbitrary keys can't
-# be length-checked as a whole at the DB level, so each supported language
-# key is checked individually as `length(about ->> '<lang>') <= N`
-# (KeyTextTransform is the `->>` text extraction). A missing key makes
-# `about ->> '<lang>'` SQL NULL, so `LENGTH(NULL) <= N` is NULL — not false —
-# and an untranslated language passes the constraint. Built from
-# SUPPORTED_LANGUAGES, so adding a language changes this check and needs a
-# migration (tests/test_per_language_db_constraints.py).
-def _about_length_condition() -> models.Q:
+# Enumerated per-language length checks for a translatable `{lang: text}`
+# dict (`about`, `home_headline`; docs/DECISIONS.md § Localization (content),
+# "Storage"). A dict of arbitrary keys can't be length-checked as a whole at
+# the DB level, so each supported language key is checked individually as
+# `length(<field> ->> '<lang>') <= N` (KeyTextTransform is the `->>` text
+# extraction; Postgres `length` counts characters, not bytes). A missing key
+# makes `<field> ->> '<lang>'` SQL NULL, so `LENGTH(NULL) <= N` is NULL — not
+# false — and an untranslated language passes the constraint. Built from
+# SUPPORTED_LANGUAGES, so adding a language changes these checks and needs a
+# migration (tests/test_per_language_db_constraints.py for `about`,
+# tests/test_salon_home_headline.py for `home_headline`).
+def _max_length_per_language(field: str, max_length: int) -> models.Q:
     return models.Q(
         *(
             LessThanOrEqual(
-                Length(KeyTextTransform(lang, "about")),
-                models.Value(SALON_ABOUT_MAX_LENGTH),
+                Length(KeyTextTransform(lang, field)),
+                models.Value(max_length),
             )
             for lang in SUPPORTED_LANGUAGES
         )
@@ -285,8 +288,15 @@ class Salon(TimeStamped):
         default=look.DEFAULT_SPECIALIST_WORDING,
     )
 
+    # The home page headline, translatable: {lang_code: string}, {} when unset.
+    # Salon content, so under the completeness rule like `about`; each
+    # language's text is capped by the
+    # salon_home_headline_max_length_60_per_language CheckConstraint below
+    # (docs/DECISIONS.md § "Salon look").
+    home_headline = models.JSONField(default=dict, blank=True)
+
     # The completeness check's field lists (core.translation_completeness).
-    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "about")
+    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "about", "home_headline")
     translatable_list_fields: ClassVar[tuple[str, ...]] = ("assistant_starters",)
 
     class Meta:
@@ -303,8 +313,12 @@ class Salon(TimeStamped):
                 name="salon_contact_email_not_empty",
             ),
             models.CheckConstraint(
-                condition=_about_length_condition(),
+                condition=_max_length_per_language("about", SALON_ABOUT_MAX_LENGTH),
                 name="salon_about_max_length_2000_per_language",
+            ),
+            models.CheckConstraint(
+                condition=_max_length_per_language("home_headline", SALON_HOME_HEADLINE_MAX_LENGTH),
+                name="salon_home_headline_max_length_60_per_language",
             ),
             # Language rules at the DB level; duplicates are checked only in
             # clean(). The supported list is a per-language constraint: adding

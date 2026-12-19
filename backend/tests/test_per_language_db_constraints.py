@@ -1,9 +1,11 @@
 """
-Stage 18 sub-step 2: every per-language database constraint covers every
+Stage 18 sub-step 2: these per-language database constraints cover every
 language in SUPPORTED_LANGUAGES (docs/DECISIONS.md § Localization (content),
 "Storage"): the `Salon.about` and `Service.description` length checks and the
 category and service name uniqueness. Parametrized over SUPPORTED_LANGUAGES,
-so a language added to the list without its constraints fails here.
+so a language added to the list without its constraints fails here. The
+`Salon.home_headline` length check is tested over every language in
+tests/test_salon_home_headline.py.
 
 Every case writes with .objects.create(), never full_clean(): that is the
 proof the rule holds at the database level. Each failing create() runs in its
