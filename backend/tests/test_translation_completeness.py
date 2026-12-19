@@ -26,6 +26,7 @@ from core import i18n
 from core.tenancy import tenant_context
 from specialists.models import Specialist
 from tenants.models import Salon
+from tests.admin_forms import change_url, form_post_data, rendered_form
 
 pytestmark = pytest.mark.django_db
 
@@ -391,27 +392,11 @@ def test_a_malformed_row_does_not_crash_the_salon_check(salon):
 # --- E. Django admin ----------------------------------------------------------------
 
 
-def _salon_admin_payload(salon: Salon, **overrides) -> dict[str, str]:
-    payload = {
-        "name": json.dumps(salon.name),
-        "slug": salon.slug,
-        "about": json.dumps(salon.about),
-        "is_active": "on",
-        "timezone": salon.timezone,
-        "currency": salon.currency,
-        "contact_email": salon.contact_email,
-        "deposit_percentage": str(salon.deposit_percentage),
-        "min_lead_time_hours": str(salon.min_lead_time_hours),
-        "max_advance_days": str(salon.max_advance_days),
-        "slot_granularity_minutes": str(salon.slot_granularity_minutes),
-        "assistant_starters": json.dumps(salon.assistant_starters),
-        "phone": salon.phone,
-        "address": salon.address,
-        "instagram_url": salon.instagram_url,
-        "main_language": salon.main_language,
-        "enabled_languages": ",".join(salon.enabled_languages),
-        "_save": "Save",
-    }
+def _salon_admin_payload(client, salon: Salon, **overrides) -> dict[str, str]:
+    # The Salon change form exactly as rendered (tests/admin_forms.py), so the
+    # payload keeps every field the form has, with its current value, when
+    # fields are added; then the test's own changes.
+    payload = form_post_data(rendered_form(client, change_url(salon)))
     payload.update(overrides)
     return payload
 
@@ -427,7 +412,10 @@ def test_admin_salon_form_refuses_to_enable_a_language_with_gaps(client, superus
     response = client.post(
         f"/admin/tenants/salon/{salon.pk}/change/",
         _salon_admin_payload(
-            salon, name=json.dumps({"en": "Salon", "uk": "Салон"}), enabled_languages="en,uk"
+            client,
+            salon,
+            name=json.dumps({"en": "Salon", "uk": "Салон"}),
+            enabled_languages="en,uk",
         ),
     )
 
@@ -503,7 +491,10 @@ def test_admin_salon_form_enables_a_language_when_everything_has_it(client, supe
     response = client.post(
         f"/admin/tenants/salon/{salon.pk}/change/",
         _salon_admin_payload(
-            salon, name=json.dumps({"en": "Salon", "uk": "Салон"}), enabled_languages="en,uk"
+            client,
+            salon,
+            name=json.dumps({"en": "Salon", "uk": "Салон"}),
+            enabled_languages="en,uk",
         ),
     )
 

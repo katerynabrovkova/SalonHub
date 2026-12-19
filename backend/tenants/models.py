@@ -13,6 +13,7 @@ from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
+from tenants import look
 
 SALON_ABOUT_MAX_LENGTH = 2000
 
@@ -73,6 +74,37 @@ def _photo_path_condition(photo_field: str, kind: PhotoKind) -> models.Q:
             )
         }
     )
+
+
+# The look choice fields and their allowlists (tenants/look.py). Each field
+# takes its `choices` from here, and every one gets the same DB check,
+# `salon_<field>_valid`, built in Salon.Meta from this mapping. The allowlists
+# are enumerated in the constraints, so adding a value changes them in a
+# migration.
+_LOOK_CHOICE_FIELDS: dict[str, tuple[str, ...]] = {
+    "palette": look.PALETTES,
+    "button_shape": look.BUTTON_SHAPES,
+    "heading_font": look.HEADING_FONTS,
+    "headline_placement": look.HEADLINE_PLACEMENTS,
+    "empty_block_display": look.EMPTY_BLOCK_DISPLAYS,
+    "specialist_wording": look.SPECIALIST_WORDINGS,
+}
+
+
+def _look_choices(field: str) -> list[tuple[str, str]]:
+    """The field's allowlist as Django choices, in the allowlist's order (the
+    admin dropdown order), each value labelled with itself."""
+    return [(value, value) for value in _LOOK_CHOICE_FIELDS[field]]
+
+
+def _look_constraints() -> list[models.CheckConstraint]:
+    return [
+        models.CheckConstraint(
+            condition=models.Q(**{f"{field}__in": list(values)}),
+            name=f"salon_{field}_valid",
+        )
+        for field, values in _LOOK_CHOICE_FIELDS.items()
+    ]
 
 
 def default_enabled_languages() -> list[str]:
@@ -221,6 +253,38 @@ class Salon(TimeStamped):
     logo = PhotoField(kind=PhotoKind.LOGO, blank=True, default="")
     logo_source_sha256 = models.TextField(blank=True, default="")
 
+    # The salon's look (docs/DECISIONS.md § "Salon look"): choices, defaults
+    # and DB checks from tenants/look.py. Palette, button shape and heading
+    # font are also in the public salon-info read (the frontend proxy reads
+    # them on every page view); the rest is page content.
+    palette = models.CharField(
+        max_length=32, choices=_look_choices("palette"), default=look.DEFAULT_PALETTE
+    )
+    button_shape = models.CharField(
+        max_length=16, choices=_look_choices("button_shape"), default=look.DEFAULT_BUTTON_SHAPE
+    )
+    heading_font = models.CharField(
+        max_length=32, choices=_look_choices("heading_font"), default=look.DEFAULT_HEADING_FONT
+    )
+    show_reviews = models.BooleanField(default=True)
+    show_gallery = models.BooleanField(default=True)
+    show_team = models.BooleanField(default=True)
+    headline_placement = models.CharField(
+        max_length=16,
+        choices=_look_choices("headline_placement"),
+        default=look.DEFAULT_HEADLINE_PLACEMENT,
+    )
+    empty_block_display = models.CharField(
+        max_length=16,
+        choices=_look_choices("empty_block_display"),
+        default=look.DEFAULT_EMPTY_BLOCK_DISPLAY,
+    )
+    specialist_wording = models.CharField(
+        max_length=16,
+        choices=_look_choices("specialist_wording"),
+        default=look.DEFAULT_SPECIALIST_WORDING,
+    )
+
     # The completeness check's field lists (core.translation_completeness).
     translatable_fields: ClassVar[tuple[str, ...]] = ("name", "about")
     translatable_list_fields: ClassVar[tuple[str, ...]] = ("assistant_starters",)
@@ -284,6 +348,8 @@ class Salon(TimeStamped):
                 condition=_photo_path_condition("logo", PhotoKind.LOGO),
                 name="salon_logo_path_own_salon",
             ),
+            # Look: each choice field only takes a value from its allowlist.
+            *_look_constraints(),
         ]
 
     def __str__(self) -> str:
