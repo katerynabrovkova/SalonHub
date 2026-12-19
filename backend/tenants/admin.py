@@ -24,8 +24,8 @@ class SalonAdminForm(forms.ModelForm):
 
     class Meta:
         model = Salon
-        # SalonAdmin decides which fields the page shows (all of them, as
-        # before); a shorter list here would hide fields from the admin page.
+        # SalonAdmin's fieldsets decide which fields the page shows; a shorter
+        # list here would hide fields from the admin page.
         fields = "__all__"  # noqa: DJ007
 
 
@@ -34,6 +34,74 @@ class SalonAdmin(PhotoPreviewAdminMixin, admin.ModelAdmin):
     form = SalonAdminForm
     list_display = ("resolved_name", "slug", "is_active", "timezone")
     list_filter = ("is_active",)
+    # The change form shows only the fields listed here: every concrete field
+    # except `id` must sit in exactly one fieldset
+    # (tests/test_admin_salon_fieldsets.py). The photo fields appear as their
+    # read-only previews (PhotoPreviewAdminMixin leaves the file inputs out
+    # and makes the previews, focus points and hashes read-only).
+    readonly_fields = ("created_at", "updated_at")
+    fieldsets = (
+        (
+            "Basics",
+            {
+                "fields": (
+                    "name",
+                    "slug",
+                    "is_active",
+                    "timezone",
+                    "currency",
+                    "main_language",
+                    "enabled_languages",
+                    "contact_email",
+                    "created_at",
+                    "updated_at",
+                )
+            },
+        ),
+        ("Texts", {"fields": ("about", "home_headline")}),
+        ("Contacts", {"fields": ("phone", "address", "instagram_url")}),
+        (
+            "Look",
+            {
+                "fields": (
+                    "palette",
+                    "button_shape",
+                    "heading_font",
+                    "headline_placement",
+                    "empty_block_display",
+                    "specialist_wording",
+                    "show_reviews",
+                    "show_gallery",
+                    "show_team",
+                )
+            },
+        ),
+        (
+            "Photos",
+            {
+                "fields": (
+                    "cover_preview",
+                    "cover_focus_x",
+                    "cover_focus_y",
+                    "cover_source_sha256",
+                    "logo_preview",
+                    "logo_source_sha256",
+                )
+            },
+        ),
+        (
+            "Booking and payments",
+            {
+                "fields": (
+                    "deposit_percentage",
+                    "min_lead_time_hours",
+                    "max_advance_days",
+                    "slot_granularity_minutes",
+                )
+            },
+        ),
+        ("Assistant", {"fields": ("assistant_enabled", "assistant_starters")}),
+    )
 
     @admin.display(description="name")
     def resolved_name(self, obj: Salon) -> str:
