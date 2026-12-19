@@ -18,13 +18,15 @@ from tenants import look
 SALON_ABOUT_MAX_LENGTH = 2000
 SALON_HOME_HEADLINE_MAX_LENGTH = 60
 
-# Limits for Salon.assistant_starters (docs/DECISIONS.md § Stage 16 planning,
-# "Sub-step 1 details"). Enforced in Salon.clean(), not in the database.
+# Limits for Salon.assistant_starters (docs/DECISIONS.md § AI assistant:
+# backend, "Salon data for the assistant"). Enforced in Salon.clean(), not in
+# the database.
 ASSISTANT_STARTERS_MAX_ITEMS = 3
 ASSISTANT_STARTER_MAX_LENGTH = 60
 
-# Per-salon cap on active FAQItem rows (docs/DECISIONS.md § Stage 16 planning,
-# "Sub-step 2 details"): get_faq sends the whole active list to the model.
+# Per-salon cap on active FAQItem rows (docs/DECISIONS.md § AI assistant:
+# backend, "Salon data for the assistant"): get_faq sends the whole active
+# list to the model.
 FAQ_ITEMS_MAX_ACTIVE = 50
 
 
@@ -165,8 +167,9 @@ class Salon(TimeStamped):
 
     # Translatable: {lang_code: string}, e.g. {"en": "Bella", "uk": "Белла"}.
     # Empty dict is the "no translations yet" state (docs/DECISIONS.md
-    # § Stage 11.5). Resolution + English fallback is a serializer concern
-    # (sub-step 2), not done here.
+    # § Localization (content), "Storage"). Not resolved here: readers
+    # resolve it through core.i18n, with the main-language fallback
+    # ("Fallback per field").
     name = models.JSONField(default=dict)
     slug = models.SlugField(unique=True)
 
@@ -177,7 +180,7 @@ class Salon(TimeStamped):
     about = models.JSONField(default=dict, blank=True)
 
     # Drives the Stage 3 tenant-resolution middleware's 404 for a deactivated
-    # tenant (docs/DECISIONS.md § Stage 3 decisions) — deliberately not a
+    # tenant (docs/DECISIONS.md § Multi-tenancy) — deliberately not a
     # delete, since Salon is the FK target for every tenant-owned row.
     is_active = models.BooleanField(default=True)
 
@@ -191,7 +194,7 @@ class Salon(TimeStamped):
 
     # ISO 4217, e.g. "UAH". Deliberately no model-level default — a new
     # salon must specify its currency explicitly, never silently inherit
-    # UAH (docs/DECISIONS.md § Stage 8 decisions). Frozen onto each Payment
+    # UAH (docs/DECISIONS.md § Currency). Frozen onto each Payment
     # at creation time; see payments.models.Payment.currency.
     currency = models.CharField(max_length=3, validators=[iso_4217_validator])
 
@@ -202,7 +205,7 @@ class Salon(TimeStamped):
     # is enforced by the salon_contact_email_not_empty CheckConstraint
     # below, deliberately not a field-level validator (a validator is
     # bypassed by .create()/bulk_create/raw SQL; the DB constraint is not).
-    # See docs/DECISIONS.md § Stage 9 decisions.
+    # See docs/DECISIONS.md § Notifications ("Recipient").
     contact_email = models.EmailField(max_length=254)
 
     # Business rules — see docs/DECISIONS.md § Business rules for the "why"
@@ -212,21 +215,21 @@ class Salon(TimeStamped):
     max_advance_days = models.PositiveIntegerField(default=60)
     slot_granularity_minutes = models.PositiveIntegerField(default=15)
 
-    # AI assistant switch (docs/DECISIONS.md § Stage 16 planning, "Scope and
-    # tools"). Off by default; the operator enables it per salon in admin.
+    # AI assistant switch (docs/DECISIONS.md § AI assistant: backend,
+    # "Scope"). Off by default; the operator enables it per salon in admin.
     assistant_enabled = models.BooleanField(default=False)
 
     # Widget starter suggestions: a list of up to 3 translation dicts
     # ({lang_code: string} each). Empty list means no suggestions. Validated
-    # in clean(), not by a CheckConstraint (docs/DECISIONS.md § Stage 16
-    # planning, "Sub-step 1 details").
+    # in clean(), not by a CheckConstraint (docs/DECISIONS.md § AI assistant:
+    # backend, "Salon data for the assistant").
     assistant_starters = models.JSONField(default=list, blank=True)
 
     # Customer-facing contacts, read by the assistant (get_salon_info) and
     # not exposed by the public salon endpoint. Unlike contact_email, which
     # is alerts-only. `phone` has no format rule, same as Customer.phone;
-    # `address` is not translatable (docs/DECISIONS.md § Stage 16 planning,
-    # "Sub-step 1 details").
+    # `address` is not translatable (docs/DECISIONS.md § AI assistant:
+    # backend, "Salon data for the assistant").
     phone = models.CharField(max_length=32, blank=True, default="")
     address = models.CharField(max_length=255, blank=True, default="")
     instagram_url = models.URLField(blank=True, default="")
@@ -414,7 +417,8 @@ class Salon(TimeStamped):
 class FAQItem(TenantScopedModel, TimeStamped):
     """
     One salon FAQ question and its answer, read by the AI assistant's get_faq
-    tool (docs/DECISIONS.md § Stage 16 planning, "Sub-step 2 details"). One
+    tool (docs/DECISIONS.md § AI assistant: backend, "Salon data for the
+    assistant"). One
     language, English, not translatable: the assistant translates the answer
     (docs/DECISIONS.md § Localization (content)). Inactive items stay in admin
     and are left out of get_faq. Nothing references a FAQItem, so a

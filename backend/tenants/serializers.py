@@ -1,7 +1,6 @@
 """
-Tenants API serializers (docs/DECISIONS.md § "Resolution: frontend price
-display shows no currency unit", part (B); § Stage 16 planning, "Sub-step 1
-details").
+Tenants API serializers (docs/DECISIONS.md § "Salon look", "Salon APIs";
+§ AI assistant: backend, "Salon data for the assistant").
 """
 
 from rest_framework import serializers

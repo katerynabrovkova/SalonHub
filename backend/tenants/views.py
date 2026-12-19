@@ -1,6 +1,5 @@
 """
-Tenants API views (docs/DECISIONS.md § "Resolution: frontend price display
-shows no currency unit", part (B)).
+Tenants API views (docs/DECISIONS.md § "Salon look", "Salon APIs").
 """
 
 from rest_framework import generics

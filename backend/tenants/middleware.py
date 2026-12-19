@@ -1,6 +1,6 @@
 """
 Tenant resolution middleware (docs/ARCHITECTURE.md § 5, docs/DECISIONS.md §
-Multi-tenancy / § Stage 3 decisions). This is the only place in the codebase
+Multi-tenancy). This is the only place in the codebase
 that inspects a URL to decide which salon a request belongs to — swapping
 path-prefix resolution for subdomain-based resolution later means editing
 only this file.

@@ -30,8 +30,9 @@ services:
     env_file: .env
     volumes:
       - ./backend:/app
-      # Test data shared with the frontend suite (the price format cases);
-      # read-only, tests only, not part of the production image.
+      # Test data shared with the frontend suite: the price format cases,
+      # palettes.json and salon_look.json, for the drift and identity tests.
+      # Read-only, tests only, not part of the production image.
       - ./shared:/shared:ro
     ports:
       - "${HOST_BACKEND_PORT:-8000}:8000"
