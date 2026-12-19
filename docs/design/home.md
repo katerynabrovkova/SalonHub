@@ -42,7 +42,7 @@ Works:
 Reviews:
 - Rating 4,9 (40) with stars and count on top; review cards (see components.md), newest first, the salon cannot hide a review. Salon reply: after v1 (designed; shown only when a reply exists). Phone: cards 280 wide scrolling sideways. Link "Усі відгуки (N)".
 Contacts ("Як нас знайти"):
-- Small map with "Відкрити в картах", address with "Копіювати", how-to-find hint, opening hours for the whole week with "Відкрито зараз", one action "Маршрут".
+- Small map with "Відкрити в картах" (opens a small choice of Google Maps / Apple Maps showing the salon's place; Apple Maps is hidden on Android; if the platform cannot be detected, both are shown), address with "Копіювати", how-to-find hint, opening hours for the whole week with "Відкрито зараз".
 Footer: "Сайт зроблено на SalonHub" on every salon site; the salon cannot turn it off.
 
 ## "Усі послуги"

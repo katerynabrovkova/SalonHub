@@ -148,20 +148,30 @@ When an item is done, delete its line here and update its topic section.
   and fields through the shared pipeline, with the same DB checks as the
   other photo fields, in the gallery block (decided 14.12.2026). [Salon
   onboarding]
-- Salon opening hours, in block D: the model (weekly, one interval per
-  weekday, content only), its validation in the import, and a key of the
-  salon profile endpoint (decided 14.12.2026). [Scheduling, Salon look]
+- Salon opening hours, in block D: the tenant-scoped `OpeningHours` model
+  (weekly, one interval per weekday, content only) with an inline on the
+  Salon admin, and the `opening_hours` key of the salon profile endpoint
+  (decided 14.12.2026, shape decided 19.12.2026). [Scheduling, Salon look]
 - Gallery of works backend: service (`PROTECT`) and optional specialist
   (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
   home page" flag (at most 6, checked by the import), newest first, no
   captions, read-only in admin (decided 14.12.2026). [Salon look]
-- Salon profile fields: the fixed contact set stored as numbers and account
-  names (`Salon.instagram_url` replaced by an Instagram account name; with
-  no `URLField` left, no `assume_scheme` setting is needed, and the Django
-  6.0 `URLField` deprecation warnings that the Salon admin form raises in
-  the tests go with it), translatable address, map coordinates with ready
-  Google Maps and Apple Maps links, translatable "how to find us" hint; translatable specialist
-  role (decided 14.12.2026). [Salon look, Localization]
+- Salon profile fields, in block D: the fixed contact set stored as
+  numbers (E.164, through `phonenumbers`) and account names
+  (`Salon.instagram_url` replaced by an Instagram account name; with no
+  `URLField` left, no `assume_scheme` setting is needed, and the Django 6.0
+  `URLField` deprecation warnings that the Salon admin form raises in the
+  tests go with it), translatable address, map coordinates with ready
+  Google Maps and Apple Maps links, translatable `how_to_find_us` hint;
+  translatable specialist role; the new profile keys; the assistant tools
+  (decided 14.12.2026, details decided 19.12.2026). Sub-steps, in order
+  (decided 19.12.2026): D1 `Specialist.role`; D2 contacts; D3 translatable
+  address and `how_to_find_us`; D4 coordinates and the link builders
+  (`tenants/contacts.py`, pure functions); D5 opening hours; D6 profile
+  keys, where the approved profile query-count test changes from 1 to 2
+  and its file hash is recorded again; D7 assistant tools. Each line of
+  this file is switched to implemented wording in the sub-step that builds
+  it. [Salon look, Localization, Scheduling, AI assistant: backend]
 - Salon import command: one `.xlsx` workbook per salon with its photos
   (the build plan proposes the sheets), stable keys, create or update, full
   model validation and the shared completeness check
@@ -188,6 +198,13 @@ When an item is done, delete its line here and update its topic section.
   write API checks overlaps too, after the pilot), and deactivating a
   specialist with future bookings (decided 14.12.2026). [Salon onboarding,
   Business rules, Scheduling]
+- In block F (the import): the import requires the salon's opening hours,
+  since it validates specialist hours against them (decided 19.12.2026).
+  [Salon onboarding, Scheduling]
+- In block F (the import): the contact input normalisers (`@name`, pasted
+  profile URLs) live in the import, not in the model, which only turns a
+  phone number with a leading `+` in any spacing into E.164 (decided
+  19.12.2026). [Salon look, Salon onboarding]
 - `Salon.slot_granularity_minutes` one of 5, 10, 15, 20, 30, 60 and
   `Service.duration_minutes` at least 5 and a multiple of 5, both as DB
   checks (decided 14.12.2026). [Scheduling]
@@ -354,11 +371,21 @@ When an item is done, delete its line here and update its topic section.
   headings, check Chrome's support for Georgian `text-transform: uppercase`;
   if still missing, decide between accepting lowercase Mkhedruli in Chrome
   and Firefox and converting the text itself. [Frontend: Design system]
-- On-page map (added 14.12.2026): a Google embed needs an API key and
+- On-page map (added 14.12.2026): an embedded map plus one "open in maps"
+  button (decided 19.12.2026, see "Contacts and specialists on the site");
+  still open is which map is embedded: a Google embed needs an API key and
   sets cookies, which affects the privacy policy; an OpenStreetMap-based
   map needs neither. [Salon look]
 - Where "open now" is computed from the salon's opening hours (added
-  14.12.2026). [Scheduling]
+  14.12.2026; the profile endpoint has no time zone key, decided
+  19.12.2026). [Scheduling]
+- Whether booking step 2 shows the specialist role: the availability
+  specialists endpoint does not return it in Stage 19 (decided
+  19.12.2026). [Salon look, Booking UI]
+- Customer phone inputs (booking, account): a country-code picker, and
+  whether customer phones also move to E.164 with `phonenumbers`
+  validation like the salon contacts, existing data included (added
+  19.12.2026). [Salon look, Accounts]
 - The page fallback when a salon has no cover photo (added 14.12.2026).
   [Salon look]
 - Whether photos use Next.js image optimisation (remote patterns) (added
@@ -673,6 +700,9 @@ Re-check each item after the Stage 20 widget redesign.
 - Collapse older chat parts or lengthen the 30-minute session: if wanted.
 - FAQ in English only: revisit when salon owners start editing FAQ in the
   dashboard. [Localization]
+- WhatsApp usernames are rolling out in 2026: revisit the salon's WhatsApp
+  link (today `wa.me/<digits>`) when an official username link exists
+  (added 19.12.2026). [Salon look]
 
 ### No target yet
 
@@ -1336,7 +1366,10 @@ Decided 13.11.2026.
   Both reads are public (no
   authentication), GET only. Both serialize `request.salon`, the row the
   tenant middleware already loaded, never a URL argument and never a second
-  fetch, so each costs one query.
+  fetch of the salon. Salon-info costs one query, that Salon lookup. The
+  profile costs a fixed number of queries, never one per row (decided
+  19.12.2026): the reused Salon row costs nothing extra, and from block D
+  one query reads the opening hours, so two in all (one until then).
   - **Salon-info, `GET /api/v1/salons/<slug>/`:** the frontend proxy reads it
     on every page view, so it stays narrow. It returns exactly `name`,
     `currency`, `assistant_enabled`, `assistant_starters`, `main_language`,
@@ -1354,9 +1387,25 @@ Decided 13.11.2026.
     - `cover` and `logo` are absolute URLs from `MEDIA_URL`, `null` when
       empty.
     - `cover_focus` is `{"x", "y"}` in percent, `null` without a cover.
-    - Block D adds the contacts, the address, the map links, the "how to
-      find us" hint and the opening hours with the salon time zone, as new
-      keys.
+    - Block D adds five keys (decided 19.12.2026): `contacts`, `address`,
+      `how_to_find_us`, `map`, `opening_hours`.
+      - `contacts` is an object with the fixed keys `phone`, `whatsapp`,
+        `telegram`, `viber`, `instagram`, `facebook`; each is
+        `{"value", "url"}`, or `null` when that contact is empty. For the
+        three numbers `value` is the `phonenumbers` international format,
+        for the account names the stored name; `url` is the link from
+        "Contacts and specialists on the site".
+      - `address` and `how_to_find_us` resolve for `?lang=` like `name`,
+        `""` when empty.
+      - `map` is `null` without coordinates, otherwise `{latitude,
+        longitude, google_maps_url, apple_maps_url}`. The coordinates are
+        JSON numbers, not strings: they are not money.
+      - `opening_hours` is `null` when the salon has no `OpeningHours`
+        rows (the page hides the block), otherwise the open days ordered
+        by weekday, each `{"weekday": <0-6, 0 = Monday>, "opens":
+        "HH:MM", "closes": "HH:MM"}`.
+      - No time zone key: where "open now" is computed stays a Stage 20
+        item in the Open items register.
   - **No `Cache-Control` on either read.** If caching is added later, the
     cache key must include the slug and the language.
 - **Photos on the site:** specialist photos (replacing the grey placeholder)
@@ -1379,6 +1428,56 @@ Decided 13.11.2026.
   200 characters). Each specialist has a role (e.g. "стилістка,
   колористка"), translatable like the bio, at most 60 characters, required
   by the import.
+- **Contact fields on `Salon`** (decided 19.12.2026), each optional, `""`
+  when empty. Each format is a field validator plus a DB check; the links
+  are built by pure functions in `tenants/contacts.py`.
+  - `phone`, `whatsapp`, `viber`: E.164 (e.g. `+995555123456`). Three
+    separate fields because a salon may call from one number and chat from
+    another. Validated and formatted with the `phonenumbers` library, a new
+    backend dependency added under the "Dependency pins" rule. The model
+    normalises input with a leading `+` in any spacing to E.164; the DB
+    check enforces only the E.164 shape: `+`, a first digit 1-9, 8 to 15
+    digits in all. The value shown in the profile and in emails is the
+    library's international format. Links: `tel:<E.164>`,
+    `https://wa.me/<digits>` (opens a WhatsApp chat),
+    `viber://chat?number=<E.164, URL-encoded>` (opens a Viber chat).
+  - `telegram`: a username only, 5 to 32 characters of `A-Z a-z 0-9 _`,
+    starting with a letter and not ending with `_`; link
+    `https://t.me/<name>`.
+  - `instagram`: 1 to 30 characters of `a-z 0-9 . _`, stored lowercase, no
+    leading, trailing or double dot; link
+    `https://www.instagram.com/<name>/`.
+  - `facebook`: a page username or a numeric id, `[A-Za-z0-9.]{5,50}`;
+    link `https://www.facebook.com/<value>`. A numeric id has its own test.
+  - Input normalisers (`@name`, pasted profile URLs) belong to the import
+    (block F), not to the model.
+  - Migration: there is no Instagram URL parser. A data step refuses to run,
+    listing the salon ids, while any `instagram_url` is non-empty; then the
+    field is removed. Another data step removes the spaces from existing
+    phone values; anything still not in the E.164 shape makes the new DB
+    check fail the migration.
+- **Map location** (decided 19.12.2026): `latitude` and `longitude` are
+  decimals with 6 decimal places, both set or both empty, each within its
+  range (-90 to 90, -180 to 180), all three as DB checks. The links are
+  Google Maps `https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`
+  (the query encoded) and Apple Maps
+  `https://maps.apple.com/?ll=<lat>,<lng>&q=<salon name resolved for
+  ?lang=, encoded>`; the coordinates are formatted from the `Decimal` with
+  6 decimals, never through a float. On the page (Stage 20 design): an
+  embedded map plus one "open in maps" button that opens a small choice of
+  Google Maps and Apple Maps; Apple Maps is hidden on Android, and both are
+  shown when the platform cannot be detected. There is no separate route
+  action: both links open the salon's place, not directions, and the
+  customer starts a route inside the maps app (route links to Apple Maps
+  with coordinates are unreliable). The backend always returns both links.
+- **The "how to find us" hint** is `Salon.how_to_find_us` (field name and
+  JSON key, decided 19.12.2026): translatable, at most 200 characters per
+  language. The address is translatable too, at most 255 per language.
+- **`Specialist.role`** (decided 19.12.2026): translatable, at most 60
+  characters per language, `{}` allowed in the DB and required by the
+  import; in `SpecialistReadSerializer` and `SpecialistWriteSerializer`.
+  Not in the availability specialists endpoint in Stage 19 (whether the
+  booking step shows it is a Stage 20 design question).
 - **Opening hours** are salon content (decided 14.12.2026), see
   "Scheduling".
 - **Gallery of works, a new site section required before the pilot:** a grid
@@ -1553,6 +1652,15 @@ functions touch the ORM and need tenant context.
   than opening (DB check, no overnight hours). Availability is still
   computed from specialist working hours only; the import refuses specialist
   working hours that fall outside the salon's hours on that weekday.
+  Storage (decided 19.12.2026): a separate tenant-scoped model
+  `OpeningHours` with `salon`, `weekday` (0 = Monday to 6), `opens` and
+  `closes`; `UniqueConstraint(salon, weekday)` for one interval per
+  weekday, a check `opens < closes`, a check that `weekday` is 0-6, and
+  whole minutes only (seconds and microseconds 0), with no 5-minute rule.
+  In Django admin it is an inline on the Salon. Rejected: 14 time fields on
+  `Salon` (rigid if the shape changes later) and a `JSONField` (no clean DB
+  check). The profile endpoint's `opening_hours` key: see "Salon look",
+  "Salon APIs".
 - **"Is this start offered"** is one shared function used by booking and the
   assistant.
 - **Slots endpoint:** one `GET` with service, date range and optional
@@ -1936,7 +2044,10 @@ functions touch the ORM and need tenant context.
   refund-deadline sentence is in the genitive ("до 14:00 п'ятниці, 13
   листопада"); the greeting uses
   `Customer.name` exactly as entered, not declined; the `<phone> · <address>`
-  line leaves out an empty contact and is omitted when both are empty. The
+  line leaves out an empty contact and is omitted when both are empty; from
+  block D (decided 19.12.2026) the phone in it is the `phonenumbers`
+  international format and the translatable address resolves for the email
+  language with the usual fallback (see Localization). The
   last line is the "за номером вище" / "at the number above" variant only
   when the salon has a phone. The greeting name is the appointment's
   Customer (`appointment.customer.name`). Without a succeeded Payment the
@@ -2357,9 +2468,15 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   dev-database check is the proof: all 30 rows forward, back and forward
   again. The `bella-demo` seed writes Ukrainian
   descriptions only, so enabling `en` there needs English descriptions
-  first. Translatable from Stage 19 (decided 14.12.2026): the salon address,
-  the "how to find us" hint (optional, max 200) and `Specialist` role (max
-  60, required by the import). Notification templates are translatable too. **Not
+  first. Translatable from Stage 19 (decided 14.12.2026, details
+  19.12.2026): the salon address (max 255), the "how to find us" hint
+  `how_to_find_us` (optional, max 200) and `Specialist.role` (max 60, `{}`
+  allowed in the DB, required by the import), each limit per language as a
+  DB check. The address migration copies existing text into
+  `{salon.main_language: text}` and `""` into `{}`, deliberately unlike
+  catalog/0007's fixed `uk`. The per-language length helper may move to
+  `core/` for `specialists`; catalog's own copy is not touched in block D.
+  Notification templates are translatable too. **Not
   translatable:** `Review.text`, `TimeOff.reason`,
   `Appointment.cancellation_reason`.
 - **`FAQItem` is one language, English:** only the assistant reads it, models
@@ -3328,12 +3445,16 @@ register).
 
 ### Salon data for the assistant
 
-- `Salon.phone` (max 32), `address` (max 255, translatable from Stage 19)
-  and the other customer-facing contacts (see "Salon look"; Stage 19
-  replaces `instagram_url` with an Instagram account name): read by the
-  assistant through `get_salon_info`. The salon profile endpoint does not
-  serve them yet; block D adds them to it. `Salon.contact_email` stays
-  alerts-only.
+- The customer-facing contacts (see "Salon look", "Contacts and specialists
+  on the site"; today `Salon.phone`, `address` and `instagram_url`, which
+  block D replaces with the contact set and a translatable address): read
+  by the assistant through `get_salon_info`. Block D adds them to the salon
+  profile endpoint too. `Salon.contact_email` stays alerts-only.
+- Block D's last sub-step (D7, decided 19.12.2026): the specialist role in
+  `get_specialist_info`; the opening hours and `how_to_find_us` in
+  `get_salon_info`, whose tool description must state that the salon's
+  opening hours are not availability and that free times always come from
+  `check_availability`.
 - `Salon.assistant_starters`: up to 3 items, each a translation dict of up to
   60 characters per language, validated in `clean()`; exposed resolved per
   `?lang=` in `GET /api/v1/salons/<slug>/` (empty strings omitted). That
@@ -3625,7 +3746,10 @@ language.
   specialists, hours, FAQ, contacts, reviews and the salon name's `uk` text
   (merged in, other languages kept); it never deletes, and every
   run overwrites seeded fields (the tables in `tenants/demo/bella_demo.py`
-  are the source of truth). `reset_bella_demo --yes` (kept) deletes the salon's
+  are the source of truth). Block D changes the seed only as far as it
+  needs to keep working: the address as `{"uk": ...}` and a placeholder
+  phone that is a valid E.164 number; the demo workbook in block F replaces
+  the rest (decided 19.12.2026). `reset_bella_demo --yes` (kept) deletes the salon's
   bookings, payments, tokens, notifications, reviews, customers and client
   accounts, keeping the catalogue, admin accounts, platform users, counters
   and the test account `item8-new@example.com`. Both act only on
