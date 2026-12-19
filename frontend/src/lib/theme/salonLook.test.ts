@@ -37,6 +37,21 @@ const HEADING_FONTS = [
 ] as const;
 
 const PALETTES_JSON = "/shared/palettes.json";
+// Button shapes and heading fonts with their defaults; the order is the admin
+// dropdown order, so the lists are compared in order. A missing /shared mount
+// or file makes readFileSync throw, so these tests fail, never skip.
+const SALON_LOOK_JSON = "/shared/salon_look.json";
+
+interface SharedLookList {
+  default: string;
+  values: string[];
+}
+
+const readSharedSalonLook = () =>
+  JSON.parse(readFileSync(SALON_LOOK_JSON, "utf8")) as {
+    button_shapes: SharedLookList;
+    heading_fonts: SharedLookList;
+  };
 
 describe("parseSalonLook: allowlisted values", () => {
   it.each(PALETTES)("test_accepts_the_palette_(%s)", async (palette) => {
@@ -111,5 +126,31 @@ describe("salon look defaults", () => {
 
     expect([...modulePalettes].sort()).toEqual(Object.keys(file.palettes).sort());
     expect(DEFAULT_SALON_LOOK.palette).toBe(file.default);
+  });
+});
+
+describe("salon look lists match shared/salon_look.json", () => {
+  it("test_the_button_shapes_match_shared_salon_look_json_in_order", async () => {
+    const { BUTTON_SHAPES: moduleButtonShapes } = await loadSalonLook();
+
+    expect([...moduleButtonShapes]).toEqual(readSharedSalonLook().button_shapes.values);
+  });
+
+  it("test_the_default_button_shape_matches_shared_salon_look_json", async () => {
+    const { DEFAULT_SALON_LOOK } = await loadSalonLook();
+
+    expect(DEFAULT_SALON_LOOK.buttonShape).toBe(readSharedSalonLook().button_shapes.default);
+  });
+
+  it("test_the_heading_fonts_match_shared_salon_look_json_in_order", async () => {
+    const { HEADING_FONTS: moduleHeadingFonts } = await loadSalonLook();
+
+    expect([...moduleHeadingFonts]).toEqual(readSharedSalonLook().heading_fonts.values);
+  });
+
+  it("test_the_default_heading_font_matches_shared_salon_look_json", async () => {
+    const { DEFAULT_SALON_LOOK } = await loadSalonLook();
+
+    expect(DEFAULT_SALON_LOOK.headingFont).toBe(readSharedSalonLook().heading_fonts.default);
   });
 });

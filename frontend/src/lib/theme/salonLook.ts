@@ -6,8 +6,11 @@
  * headers. Values are accepted only from these allowlists, by both the proxy
  * and the layout; anything else is dropped and the field renders its default.
  *
- * The palettes and the default palette are a copy of `shared/palettes.json`
- * (the bundle cannot read `/shared`), guarded by a drift test.
+ * The palettes and the default palette are a copy of `shared/palettes.json`,
+ * and the button shapes, heading fonts and their defaults a copy of
+ * `shared/salon_look.json` (the bundle cannot read `/shared`); drift tests in
+ * salonLook.test.ts keep them in step, the shapes and fonts in order (the
+ * admin dropdown order).
  */
 
 export const PALETTES = [
