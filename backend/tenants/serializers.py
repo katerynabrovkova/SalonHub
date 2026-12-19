@@ -16,12 +16,15 @@ class SalonInfoSerializer(serializers.ModelSerializer):
     Read-only: the endpoint is GET-only (a RetrieveAPIView with no write
     method), so every field is read-only — there is no write path to guard.
     Deliberately narrow: `name` and `currency`, the assistant widget fields
-    (`assistant_enabled`, `assistant_starters`) and the site languages
+    (`assistant_enabled`, `assistant_starters`), the site languages
     (`main_language`, `enabled_languages`, raw codes the frontend proxy reads
-    to pick the page language, never resolved by ``?lang=``). Every other Salon
-    field stays backend-internal, including the customer-facing contacts
-    (`phone`, `address`, `instagram_url`), which the assistant reads through
-    its own tool until a frontend consumer exists.
+    to pick the page language) and the look the proxy applies on every page
+    view (`palette`, `button_shape`, `heading_font`, raw allowlist keys;
+    docs/DECISIONS.md § "Salon look"). Languages and look are never resolved
+    by ``?lang=``. The rest of the look is page content and is not here.
+    Every other Salon field stays backend-internal, including the
+    customer-facing contacts (`phone`, `address`, `instagram_url`), which the
+    assistant reads through its own tool until a frontend consumer exists.
 
     `name` and each `{lang_code: string}` item of `assistant_starters`
     resolve to a plain string for the request's ``?lang=`` through
@@ -42,6 +45,9 @@ class SalonInfoSerializer(serializers.ModelSerializer):
             "assistant_starters",
             "main_language",
             "enabled_languages",
+            "palette",
+            "button_shape",
+            "heading_font",
         ]
         read_only_fields = fields
 

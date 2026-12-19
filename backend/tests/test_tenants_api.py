@@ -35,6 +35,9 @@ def test_get_salon_info_returns_currency(client, salon):
         "assistant_starters": [],
         "main_language": "en",
         "enabled_languages": ["en"],
+        "palette": "bordo-cream",
+        "button_shape": "round",
+        "heading_font": "yeseva-one",
     }
 
 
@@ -87,6 +90,9 @@ def test_get_salon_info_only_exposes_allowlisted_fields(client, salon):
         "assistant_starters",
         "main_language",
         "enabled_languages",
+        "palette",
+        "button_shape",
+        "heading_font",
     }
 
 
@@ -162,6 +168,9 @@ def test_get_salon_info_returns_each_salons_own_assistant_settings(client, salon
         "assistant_starters": ["Book a manicure"],
         "main_language": "en",
         "enabled_languages": ["en"],
+        "palette": "bordo-cream",
+        "button_shape": "round",
+        "heading_font": "yeseva-one",
     }
     assert other_response.status_code == 200
     assert other_response.json() == {
@@ -171,6 +180,9 @@ def test_get_salon_info_returns_each_salons_own_assistant_settings(client, salon
         "assistant_starters": ["Book a pedicure"],
         "main_language": "en",
         "enabled_languages": ["en"],
+        "palette": "bordo-cream",
+        "button_shape": "round",
+        "heading_font": "yeseva-one",
     }
 
 
@@ -241,3 +253,60 @@ def test_get_salon_info_returns_each_salons_own_languages(client):
         assert uk_body["enabled_languages"] == ["uk", "en"]
         assert en_body["main_language"] == "en"
         assert en_body["enabled_languages"] == ["en"]
+
+
+# --- look: palette, button shape, heading font as raw keys ------------------
+
+
+def _set_look(salon: Salon, palette: str, button_shape: str, heading_font: str) -> None:
+    salon.palette = palette
+    salon.button_shape = button_shape
+    salon.heading_font = heading_font
+    salon.save(update_fields=["palette", "button_shape", "heading_font"])
+
+
+def test_get_salon_info_returns_each_salons_own_look(client, salon, other_salon):
+    _set_look(salon, palette="olive-linen", button_shape="soft", heading_font="lora")
+    _set_look(other_salon, palette="wine-ivory", button_shape="round", heading_font="montserrat")
+
+    salon_body = client.get(_salon_detail_url(salon)).json()
+    other_body = client.get(_salon_detail_url(other_salon)).json()
+
+    assert (salon_body["palette"], salon_body["button_shape"], salon_body["heading_font"]) == (
+        "olive-linen",
+        "soft",
+        "lora",
+    )
+    assert (other_body["palette"], other_body["button_shape"], other_body["heading_font"]) == (
+        "wine-ivory",
+        "round",
+        "montserrat",
+    )
+
+
+def test_get_salon_info_look_is_raw_keys_whatever_the_lang(client, salon):
+    enable_uk(salon)
+    salon.name = {"en": "Bella", "uk": "Белла"}
+    salon.save(update_fields=["name"])
+    _set_look(salon, palette="mocha-powder", button_shape="soft", heading_font="playfair-display")
+
+    for params in ({}, {"lang": "en"}, {"lang": "uk"}):
+        body = client.get(_salon_detail_url(salon), params).json()
+
+        assert (body["palette"], body["button_shape"], body["heading_font"]) == (
+            "mocha-powder",
+            "soft",
+            "playfair-display",
+        )
+    # `?lang=` did take effect on the translated field of the same response.
+    assert client.get(_salon_detail_url(salon), {"lang": "uk"}).json()["name"] == "Белла"
+
+
+def test_get_salon_info_query_count(client, salon, django_assert_num_queries):
+    # 1 query: the Salon lookup in TenantResolutionMiddleware, which loads the
+    # whole row (no .only()/.defer()), so the view serializes request.salon
+    # with no second fetch and reading the look fields costs nothing extra.
+    # The view is public (no authentication, so no account or session query).
+    with django_assert_num_queries(1):
+        response = client.get(_salon_detail_url(salon))
+    assert response.status_code == 200
