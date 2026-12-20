@@ -36,8 +36,9 @@ SALON_SLUG = "bella-demo"
 # The test account kept by the reset, with its Customer (decided 08.11.2026).
 KEPT_ACCOUNT_EMAIL = "item8-new@example.com"
 
-# Obviously fake: the assistant gives the salon phone to customers.
-PLACEHOLDER_PHONE = "+380 00 000 00 00"
+# Obviously fake (the Chernivtsi code and zeros), but a valid E.164 number,
+# as Salon.phone requires: the assistant gives the salon phone to customers.
+PLACEHOLDER_PHONE = "+380372000000"
 ADDRESS = "м. Чернівці, бульвар Героїв Крут, 17"
 
 # The salon name in the main language (uk): the completeness rule needs it

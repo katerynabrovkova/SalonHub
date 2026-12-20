@@ -52,6 +52,7 @@ NOW = dt.datetime(2026, 11, 10, 9, 0, tzinfo=dt.UTC)
 START = dt.datetime(2026, 11, 14, 12, 0, tzinfo=dt.UTC)
 
 PHONE = "+380 44 123 4567"
+PHONE_E164 = "+380441234567"
 ADDRESS = "вул. Хрещатик, 1, Київ"
 SALON_EN = "Bella Demo Salon"
 SALON_UK = "Белла Демо"
@@ -86,7 +87,7 @@ def _salon_identity(salon, service, specialist):
     language (docs/DECISIONS.md § Localization (content), "Email
     language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
-    salon.phone = PHONE
+    salon.phone = PHONE_E164
     salon.address = ADDRESS
     salon.enabled_languages = ["en", "uk"]
     salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
@@ -438,7 +439,7 @@ _LAST_LINES = {
     [
         (
             "uk",
-            PHONE,
+            PHONE_E164,
             f"Повернення передоплати в {SALON_UK}",
             lambda salon: _uk_body(salon, contacts=f"{PHONE} · {ADDRESS}"),
         ),
@@ -450,7 +451,7 @@ _LAST_LINES = {
         ),
         (
             "en",
-            PHONE,
+            PHONE_E164,
             f"Deposit refund from {SALON_EN}",
             lambda salon: _en_body(salon, contacts=f"{PHONE} · {ADDRESS}"),
         ),
@@ -529,7 +530,7 @@ def test_late_payment_refund_email_of_salon_b_carries_only_salon_b(
     salon, other_salon, specialist, service, django_capture_on_commit_callbacks
 ):
     other_salon.name = {"en": "Other Salon", "uk": "Інший салон"}
-    other_salon.phone = "+380 32 765 4321"
+    other_salon.phone = "+380327654321"
     other_salon.address = "пл. Ринок, 2, Львів"
     # `uk` enabled: a stored language the salon has not enabled gets the main
     # language (docs/DECISIONS.md § Localization (content), "Email language").
@@ -578,7 +579,7 @@ def test_late_payment_refund_email_of_salon_b_carries_only_salon_b(
     assert emails_b[0].subject == "Повернення передоплати в Інший салон"
     lines_b = text_b.splitlines()
     assert "Інший салон" in lines_b
-    assert "+380 32 765 4321 · пл. Ринок, 2, Львів" in lines_b
+    assert "+380 3276 54321 · пл. Ринок, 2, Львів" in lines_b
     assert _services_link(other_salon) in lines_b
     for salon_a_value in (SALON_UK, SALON_EN, PHONE, ADDRESS, salon.slug):
         assert salon_a_value not in text_b

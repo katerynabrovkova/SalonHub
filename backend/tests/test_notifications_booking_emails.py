@@ -43,6 +43,7 @@ NOW = dt.datetime(2026, 11, 10, 9, 0, tzinfo=dt.UTC)
 START = dt.datetime(2026, 11, 14, 12, 0, tzinfo=dt.UTC)
 
 PHONE = "+380 44 123 4567"
+PHONE_E164 = "+380441234567"
 ADDRESS = "вул. Хрещатик, 1, Київ"
 SALON_EN = "Bella Demo Salon"
 SALON_UK = "Белла Демо"
@@ -68,7 +69,7 @@ def _salon_identity(salon, service, specialist):
     a stored language the salon has not enabled gets the main language
     (docs/DECISIONS.md § Localization (content), "Email language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
-    salon.phone = PHONE
+    salon.phone = PHONE_E164
     salon.address = ADDRESS
     salon.enabled_languages = ["en", "uk"]
     salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
@@ -373,7 +374,7 @@ def test_salon_with_neither_phone_nor_address_has_no_contact_line(salon, special
 
 
 def test_salon_with_only_a_phone_shows_the_phone_without_a_separator(salon, specialist, service):
-    _set_contacts(salon, phone=PHONE, address="")
+    _set_contacts(salon, phone=PHONE_E164, address="")
     customer = _customer(salon, name="Олена", lang="uk")
     appointment = _booking(salon, customer, specialist, service)
 
@@ -492,7 +493,7 @@ def test_email_for_salon_b_carries_only_salon_b_identity_and_currency(
     cents (50.50 of 200.00) so both amount rules are exercised. Salon A's
     identity (fixtures above, UAH) must not appear in B's email."""
     other_salon.name = {"en": "Studio B", "uk": "Студія Б"}
-    other_salon.phone = "+995 32 200 0000"
+    other_salon.phone = "+995322000000"
     other_salon.address = "Rustaveli Ave 1, Tbilisi"
     other_salon.currency = "EUR"
     other_salon.enabled_languages = ["en", "uk"]
@@ -522,7 +523,7 @@ def test_email_for_salon_b_carries_only_salon_b_identity_and_currency(
     lines = body.splitlines()
     assert "Передоплата: 50,50 € (сплачено)" in lines
     assert "Оплата при візиті: 149,50 €" in lines
-    assert "+995 32 200 0000 · Rustaveli Ave 1, Tbilisi" in lines
+    assert "+995 32 200 00 00 · Rustaveli Ave 1, Tbilisi" in lines
     assert "Студія Б" in lines
     for leaked in (SALON_UK, SALON_EN, PHONE, ADDRESS, "₴"):
         assert leaked not in subject

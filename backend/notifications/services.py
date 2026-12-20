@@ -45,6 +45,7 @@ from notifications.models import (
 from notifications.models import NotificationChannel as ChannelChoices
 from payments.models import PaymentStatus
 from tenants.models import Salon
+from tenants.phone_numbers import international_format
 
 
 def _resolve_recipient(notification: Notification) -> str:
@@ -422,15 +423,17 @@ def _duration_line(appointment: Appointment, texts: dict[str, str], *, lang_code
 def _footer_lines(
     salon: Salon, salon_name: str, texts: dict[str, str], *, last_prefix: str | None = "last"
 ) -> list[str]:
-    """The salon name, the `<phone> · <address>` line (an empty contact left
-    out, the line omitted when both are empty) and the last line, whose "at
+    """The salon name, the `<phone> · <address>` line (the phone in the
+    international format; an empty contact left out, the line omitted when
+    both are empty) and the last line, whose "at
     the number above" variant needs a phone. `last_prefix` picks the last
     line's pair of texts; None leaves the last line out (BOOKING_EXPIRED,
     PAYMENT_FAILED and LATE_PAYMENT_REFUNDED say nothing came of the booking,
     so there is nothing to report, and BOOKING_CREATED already carried the
     line; docs/DECISIONS.md "Notifications")."""
     lines = [salon_name]
-    contacts = " · ".join(value for value in (salon.phone, salon.address) if value)
+    phone = international_format(salon.phone)
+    contacts = " · ".join(value for value in (phone, salon.address) if value)
     if contacts:
         lines.append(contacts)
     if last_prefix is not None:

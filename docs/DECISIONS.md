@@ -165,7 +165,9 @@ When an item is done, delete its line here and update its topic section.
   Google Maps and Apple Maps links, translatable `how_to_find_us` hint;
   the new profile keys; the assistant tools (decided 14.12.2026, details
   decided 19.12.2026). Sub-steps, in order (decided 19.12.2026): D1
-  `Specialist.role` (implemented 19.12.2026); D2 contacts; D3 translatable
+  `Specialist.role` (implemented 19.12.2026); D2 contacts, in two parts: D2a
+  the numbers (implemented 20.12.2026), D2b the account names, the removal
+  of `instagram_url` and the assistant's contact output; D3 translatable
   address and `how_to_find_us`; D4 coordinates and the link builders
   (`tenants/contacts.py`, pure functions); D5 opening hours; D6 profile
   keys, where the approved profile query-count test changes from 1 to 2
@@ -1429,15 +1431,22 @@ Decided 13.11.2026.
   колористка"), translatable like the bio, at most 60 characters, required
   by the import.
 - **Contact fields on `Salon`** (decided 19.12.2026), each optional, `""`
-  when empty. Each format is a field validator plus a DB check; the links
+  when empty. Each format is a field validator plus a DB check, except the
+  three numbers, which `Salon.clean()` checks and normalises (agreed
+  20.12.2026: a validator can't rewrite the value); the links
   are built by pure functions in `tenants/contacts.py`.
-  - `phone`, `whatsapp`, `viber`: E.164 (e.g. `+995555123456`). Three
-    separate fields because a salon may call from one number and chat from
-    another. Validated and formatted with the `phonenumbers` library, a new
-    backend dependency added under the "Dependency pins" rule. The model
-    normalises input with a leading `+` in any spacing to E.164; the DB
-    check enforces only the E.164 shape: `+`, a first digit 1-9, 8 to 15
-    digits in all. The value shown in the profile and in emails is the
+  - `phone`, `whatsapp`, `viber` (implemented 20.12.2026, links and
+    profile keys still to come in D4 and D6): E.164 (e.g. `+995555123456`).
+    Three separate fields because a salon may call from one number and chat
+    from another. Validated and formatted with the `phonenumbers` library, a
+    new backend dependency added under the "Dependency pins" rule; the
+    parse and format helpers are `tenants/phone_numbers.py`. `Salon.clean()`
+    normalises input with a leading `+` and digits in any spacing to E.164
+    and refuses, with the error on that field, input without the `+` (no
+    country is guessed) or a number the library calls invalid. The DB checks
+    `salon_phone_format`, `salon_whatsapp_format` and `salon_viber_format`
+    enforce only the E.164 shape: `+`, a first digit 1-9, 8 to 15 digits in
+    all, or `""`. The value shown in the profile and in emails is the
     library's international format. Links: `tel:<E.164>`,
     `https://wa.me/<digits>` (opens a WhatsApp chat),
     `viber://chat?number=<E.164, URL-encoded>` (opens a Viber chat).
@@ -1453,9 +1462,10 @@ Decided 13.11.2026.
     (block F), not to the model.
   - Migration: there is no Instagram URL parser. A data step refuses to run,
     listing the salon ids, while any `instagram_url` is non-empty; then the
-    field is removed. Another data step removes the spaces from existing
-    phone values; anything still not in the E.164 shape makes the new DB
-    check fail the migration.
+    field is removed. Another data step (implemented 20.12.2026, in
+    `tenants` migration 0015) removes the spaces from existing phone values
+    before the checks are added; anything still not in the E.164 shape makes
+    the new DB check fail the migration.
 - **Map location** (decided 19.12.2026): `latitude` and `longitude` are
   decimals with 6 decimal places, both set or both empty, each within its
   range (-90 to 90, -180 to 180), all three as DB checks. The links are
@@ -2051,9 +2061,10 @@ functions touch the ORM and need tenant context.
   refund-deadline sentence is in the genitive ("до 14:00 п'ятниці, 13
   листопада"); the greeting uses
   `Customer.name` exactly as entered, not declined; the `<phone> · <address>`
-  line leaves out an empty contact and is omitted when both are empty; from
-  block D (decided 19.12.2026) the phone in it is the `phonenumbers`
-  international format and the translatable address resolves for the email
+  line leaves out an empty contact and is omitted when both are empty; the
+  phone in it is the `phonenumbers` international format (decided
+  19.12.2026, implemented 20.12.2026); from block D the translatable
+  address resolves for the email
   language with the usual fallback (see Localization). The
   last line is the "за номером вище" / "at the number above" variant only
   when the salon has a phone. The greeting name is the appointment's
@@ -3756,7 +3767,8 @@ language.
   run overwrites seeded fields (the tables in `tenants/demo/bella_demo.py`
   are the source of truth). Block D changes the seed only as far as it
   needs to keep working: the address as `{"uk": ...}` and a placeholder
-  phone that is a valid E.164 number; the demo workbook in block F replaces
+  phone that is a valid E.164 number (`+380372000000`, implemented
+  20.12.2026); the demo workbook in block F replaces
   the rest (decided 19.12.2026). `reset_bella_demo --yes` (kept) deletes the salon's
   bookings, payments, tokens, notifications, reviews, customers and client
   accounts, keeping the catalogue, admin accounts, platform users, counters

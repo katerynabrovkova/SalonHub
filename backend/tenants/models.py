@@ -11,10 +11,13 @@ from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
-from tenants import look
+from tenants import look, phone_numbers
 
 SALON_ABOUT_MAX_LENGTH = 2000
 SALON_HOME_HEADLINE_MAX_LENGTH = 60
+
+# The Salon contact numbers, each E.164 or "" (tenants/phone_numbers.py).
+CONTACT_NUMBER_FIELDS = ("phone", "whatsapp", "viber")
 
 # Limits for Salon.assistant_starters (docs/DECISIONS.md § AI assistant:
 # backend, "Salon data for the assistant"). Enforced in Salon.clean(), not in
@@ -202,10 +205,14 @@ class Salon(TimeStamped):
 
     # Customer-facing contacts, read by the assistant (get_salon_info) and
     # not exposed by the public salon endpoint. Unlike contact_email, which
-    # is alerts-only. `phone` has no format rule, same as Customer.phone;
-    # `address` is not translatable (docs/DECISIONS.md § AI assistant:
-    # backend, "Salon data for the assistant").
+    # is alerts-only. The three numbers are E.164 or "" (docs/DECISIONS.md §
+    # "Salon look", "Contact fields on `Salon`"): clean() normalises them
+    # through tenants/phone_numbers.py, the salon_<field>_format checks below
+    # enforce the shape. `address` is not translatable (docs/DECISIONS.md §
+    # AI assistant: backend, "Salon data for the assistant").
     phone = models.CharField(max_length=32, blank=True, default="")
+    whatsapp = models.CharField(max_length=32, blank=True, default="")
+    viber = models.CharField(max_length=32, blank=True, default="")
     address = models.CharField(max_length=255, blank=True, default="")
     instagram_url = models.URLField(blank=True, default="")
 
@@ -340,6 +347,15 @@ class Salon(TimeStamped):
                 condition=_photo_path_condition("logo", PhotoKind.LOGO),
                 name="salon_logo_path_own_salon",
             ),
+            # Contact numbers: "" or the E.164 shape (validity is clean()'s).
+            *(
+                models.CheckConstraint(
+                    condition=models.Q(**{field: ""})
+                    | models.Q(**{f"{field}__regex": phone_numbers.E164_PATTERN}),
+                    name=f"salon_{field}_format",
+                )
+                for field in CONTACT_NUMBER_FIELDS
+            ),
             # Look: each choice field only takes a value from its allowlist.
             *_look_constraints(),
         ]
@@ -369,6 +385,15 @@ class Salon(TimeStamped):
             errors["enabled_languages"] = languages_error
         elif self.main_language not in self.enabled_languages:
             errors["main_language"] = "The main language must be one of the enabled languages."
+        # Contact numbers: stored as E.164, an invalid one refused on its field.
+        for field in CONTACT_NUMBER_FIELDS:
+            value = getattr(self, field)
+            if not value:
+                continue
+            try:
+                setattr(self, field, phone_numbers.normalise_e164(value))
+            except phone_numbers.PhoneNumberError as exc:
+                errors[field] = str(exc)
         languages_valid = not ({"enabled_languages", "main_language"} & errors.keys())
         # The completeness rule (docs/DECISIONS.md § Localization (content)):
         # this salon's own fields, then every row of the salon, on every

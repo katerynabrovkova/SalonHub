@@ -45,6 +45,7 @@ START = dt.datetime(2026, 11, 14, 12, 0, tzinfo=dt.UTC)
 HOLD = NOW + dt.timedelta(minutes=15)
 
 PHONE = "+380 44 123 4567"
+PHONE_E164 = "+380441234567"
 ADDRESS = "вул. Хрещатик, 1, Київ"
 SALON_EN = "Bella Demo Salon"
 SALON_UK = "Белла Демо"
@@ -101,7 +102,7 @@ def _salon_identity(salon, service, specialist):
     a stored language the salon has not enabled gets the main language
     (docs/DECISIONS.md § Localization (content), "Email language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
-    salon.phone = PHONE
+    salon.phone = PHONE_E164
     salon.address = ADDRESS
     salon.enabled_languages = ["en", "uk"]
     salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
@@ -611,7 +612,7 @@ def test_booking_expired_in_english(salon, specialist, service):
         ("uk", SALON_UK, "", ADDRESS, [SALON_UK, ADDRESS]),
         ("en", SALON_EN, "", ADDRESS, [SALON_EN, ADDRESS]),
         ("uk", SALON_UK, "", "", [SALON_UK]),
-        ("en", SALON_EN, PHONE, "", [SALON_EN, PHONE]),
+        ("en", SALON_EN, PHONE_E164, "", [SALON_EN, PHONE]),
     ],
     ids=["no_phone_uk", "no_phone_en", "no_contacts_uk", "phone_only_en"],
 )
@@ -806,7 +807,7 @@ def test_hold_time_is_shown_in_the_salon_time_zone(
 
 def _salon_b_booking(other_salon, *, status, payment_status, refund_due=False):
     other_salon.name = {"en": "Studio B", "uk": "Студія Б"}
-    other_salon.phone = "+995 32 200 0000"
+    other_salon.phone = "+995322000000"
     other_salon.address = "Rustaveli Ave 1, Tbilisi"
     other_salon.currency = "EUR"
     # `uk` enabled: a stored language the salon has not enabled gets the main
@@ -889,7 +890,7 @@ def test_email_for_salon_b_carries_only_salon_b_data(
     assert "Студія Б" in subject
     lines = body.splitlines()
     assert "Студія Б" in lines
-    assert "+995 32 200 0000 · Rustaveli Ave 1, Tbilisi" in lines
+    assert "+995 32 200 00 00 · Rustaveli Ave 1, Tbilisi" in lines
     assert "Послуга: Стрижка" in lines
     assert "http://other-salon.testserver/" in body
     if money is not None:

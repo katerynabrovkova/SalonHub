@@ -277,7 +277,7 @@ def test_get_specialist_info_bad_id_is_not_found_without_raising(salon):
 
 
 def test_get_salon_info_returns_rule_and_contacts_but_not_contact_email(salon):
-    salon.phone = "+380 44 000 0000"
+    salon.phone = "+380440000000"
     salon.address = "1 Main Street, Kyiv"
     salon.instagram_url = "https://instagram.com/bella-demo"
     salon.save(update_fields=["phone", "address", "instagram_url"])
@@ -290,7 +290,7 @@ def test_get_salon_info_returns_rule_and_contacts_but_not_contact_email(salon):
     assert result["currency"] == "UAH"
     assert result["deposit_percentage"] == "20.00"
     assert result["refund_cutoff_hours"] == 24
-    assert result["phone"] == "+380 44 000 0000"
+    assert result["phone"] == "+380440000000"
     assert result["address"] == "1 Main Street, Kyiv"
     assert result["instagram_url"] == "https://instagram.com/bella-demo"
     assert "contact_email" not in result

@@ -27,3 +27,9 @@ openai==3.29.0
 # 15.12.2026; requires Python >= 3.11. Runtime dependency. Parses untrusted
 # files; keep updated.
 Pillow==13.0.0
+# Salon contact numbers: E.164 normalisation, validation and the international
+# display format — see docs/DECISIONS.md § "Salon look", "Contact fields on
+# `Salon`". Newest release on 20.12.2026 (uploaded 04.12.2026); no
+# dependencies (requires_dist empty). Runtime dependency. Its metadata
+# (country rules) changes with each release; keep updated.
+phonenumbers==9.0.45
