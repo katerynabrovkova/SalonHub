@@ -71,6 +71,8 @@ class SalonAdmin(PhotoPreviewAdminMixin, admin.ModelAdmin):
                     "facebook",
                     "address",
                     "how_to_find_us",
+                    "latitude",
+                    "longitude",
                 )
             },
         ),

@@ -1,7 +1,9 @@
+from decimal import Decimal
 from typing import ClassVar
 
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Cast, Concat
 
@@ -17,6 +19,10 @@ SALON_ABOUT_MAX_LENGTH = 2000
 SALON_HOME_HEADLINE_MAX_LENGTH = 60
 SALON_ADDRESS_MAX_LENGTH = 255
 SALON_HOW_TO_FIND_US_MAX_LENGTH = 200
+
+# The map location's ranges, in degrees: -90..90 and -180..180.
+LATITUDE_LIMIT = Decimal("90")
+LONGITUDE_LIMIT = Decimal("180")
 
 # The Salon contact numbers, each E.164 or "" (tenants/phone_numbers.py).
 CONTACT_NUMBER_FIELDS = ("phone", "whatsapp", "viber")
@@ -214,7 +220,8 @@ class Salon(TimeStamped):
 
     # Customer-facing contacts (docs/DECISIONS.md § "Salon look", "Contact
     # fields on `Salon`"): read by the assistant (get_salon_info; all but
-    # how_to_find_us, which reaches it in block D's D7) and by the email
+    # the coordinates and how_to_find_us, which reaches it in block D's D7)
+    # and by the email
     # footer (phone and address); neither public salon endpoint
     # (salon-info, profile) returns them yet, the profile gets them in block
     # D's D6. Unlike contact_email, which is alerts-only.
@@ -230,6 +237,10 @@ class Salon(TimeStamped):
     #   dicts, {} when unset, under the completeness rule; each language's
     #   text is capped by the salon_address_max_length_255_per_language and
     #   salon_how_to_find_us_max_length_200_per_language checks below.
+    # - `latitude` and `longitude` are the map location: 6 decimal places,
+    #   both set or both empty, each within its range, all three as DB checks
+    #   (the range also as a field validator, so the error lands on the
+    #   field). The links are built by tenants/contacts.py, from the Decimal.
     phone = models.CharField(max_length=32, blank=True, default="")
     whatsapp = models.CharField(max_length=32, blank=True, default="")
     viber = models.CharField(max_length=32, blank=True, default="")
@@ -244,6 +255,20 @@ class Salon(TimeStamped):
     )
     address = models.JSONField(default=dict, blank=True)
     how_to_find_us = models.JSONField(default=dict, blank=True)
+    latitude = models.DecimalField(
+        max_digits=8,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-LATITUDE_LIMIT), MaxValueValidator(LATITUDE_LIMIT)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-LONGITUDE_LIMIT), MaxValueValidator(LONGITUDE_LIMIT)],
+    )
 
     # Site languages (docs/DECISIONS.md § Localization (content)): which of
     # the platform languages the salon's site shows, and its main language.
@@ -349,6 +374,20 @@ class Salon(TimeStamped):
                     "how_to_find_us", SALON_HOW_TO_FIND_US_MAX_LENGTH
                 ),
                 name="salon_how_to_find_us_max_length_200_per_language",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(latitude__gte=-LATITUDE_LIMIT, latitude__lte=LATITUDE_LIMIT),
+                name="salon_latitude_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(longitude__gte=-LONGITUDE_LIMIT, longitude__lte=LONGITUDE_LIMIT),
+                name="salon_longitude_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(latitude__isnull=True, longitude__isnull=True)
+                | models.Q(latitude__isnull=False, longitude__isnull=False),
+                name="salon_coordinates_both_or_neither",
+                violation_error_message="Enter both latitude and longitude, or leave both empty.",
             ),
             # Language rules at the DB level; duplicates are checked only in
             # clean(). The supported list is a per-language constraint: adding

@@ -171,7 +171,8 @@ When an item is done, delete its line here and update its topic section.
   implemented 20.12.2026); D3 translatable address and `how_to_find_us`
   (implemented 20.12.2026);
   D4 coordinates and the link builders
-  (`tenants/contacts.py`, pure functions); D5 opening hours; D6 profile
+  (`tenants/contacts.py`, pure functions; implemented 20.12.2026); D5
+  opening hours; D6 profile
   keys, where the approved profile query-count test changes from 1 to 2
   and its file hash is recorded again; D7 assistant tools. Each line of
   this file is switched to implemented wording in the sub-step that builds
@@ -1438,8 +1439,8 @@ Decided 13.11.2026.
   three numbers, which `Salon.clean()` checks and normalises (agreed
   20.12.2026: a validator can't rewrite the value); the links
   are built by pure functions in `tenants/contacts.py`.
-  - `phone`, `whatsapp`, `viber` (implemented 20.12.2026, links and
-    profile keys still to come in D4 and D6): E.164 (e.g. `+995555123456`).
+  - `phone`, `whatsapp`, `viber` (implemented 20.12.2026 with their links;
+    profile keys still to come in D6): E.164 (e.g. `+995555123456`).
     Three separate fields because a salon may call from one number and chat
     from another. Validated and formatted with the `phonenumbers` library, a
     new backend dependency added under the "Dependency pins" rule; the
@@ -1453,8 +1454,8 @@ Decided 13.11.2026.
     library's international format. Links: `tel:<E.164>`,
     `https://wa.me/<digits>` (opens a WhatsApp chat),
     `viber://chat?number=<E.164, URL-encoded>` (opens a Viber chat).
-  - The three account names (implemented 20.12.2026, links and profile
-    keys still to come in D4 and D6) are stored exactly as given: the model
+  - The three account names (implemented 20.12.2026 with their links;
+    profile keys still to come in D6) are stored exactly as given: the model
     never normalises them, and a pasted URL or `@name` is refused. Each
     pattern is defined once in `tenants/contacts.py` and used by both the
     field's `RegexValidator` and its DB check (`salon_telegram_format`,
@@ -1482,12 +1483,28 @@ Decided 13.11.2026.
     the new DB check fail the migration.
 - **Map location** (decided 19.12.2026): `latitude` and `longitude` are
   decimals with 6 decimal places, both set or both empty, each within its
-  range (-90 to 90, -180 to 180), all three as DB checks. The links are
+  range (-90 to 90, -180 to 180), all three as DB checks. Implemented
+  20.12.2026: `DecimalField(8, 6)` and `DecimalField(9, 6)`, null when
+  empty; the ranges also as field validators, so the error lands on the
+  field; the checks `salon_latitude_range`, `salon_longitude_range` and
+  `salon_coordinates_both_or_neither`, the last with the message "Enter
+  both latitude and longitude, or leave both empty." (agreed 20.12.2026:
+  model validation shows a check's message in the admin form, and the
+  default one names the constraint). The links are
   Google Maps `https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`
   (the query encoded) and Apple Maps
   `https://maps.apple.com/?ll=<lat>,<lng>&q=<salon name resolved for
   ?lang=, encoded>`; the coordinates are formatted from the `Decimal` with
-  6 decimals, never through a float. On the page (Stage 20 design): an
+  6 decimals, never through a float. The link builders in
+  `tenants/contacts.py` (implemented 20.12.2026, encoding agreed the same
+  day) take the stored values, the map ones the coordinates and, for Apple
+  Maps, the label as a plain string; an empty value or missing coordinates
+  give None. Every contact value and the label is percent-encoded with only
+  unreserved characters kept (a space is `%20`), even though the validators
+  already restrict the contacts:
+  the `+` stays in `tel:`, `wa.me` drops it, Viber encodes it as `%2B`; the
+  comma between the coordinates is `%2C` in Google's query and a plain
+  comma in Apple's `ll=`. On the page (Stage 20 design): an
   embedded map plus one "open in maps" button that opens a small choice of
   Google Maps and Apple Maps; Apple Maps is hidden on Android, and both are
   shown when the platform cannot be detected. There is no separate route
