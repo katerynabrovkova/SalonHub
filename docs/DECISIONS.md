@@ -150,8 +150,9 @@ When an item is done, delete its line here and update its topic section.
   onboarding]
 - Salon opening hours, in block D: the tenant-scoped `OpeningHours` model
   (weekly, one interval per weekday, content only) with an inline on the
-  Salon admin, and the `opening_hours` key of the salon profile endpoint
-  (decided 14.12.2026, shape decided 19.12.2026). [Scheduling, Salon look]
+  Salon admin (implemented 20.12.2026), and the `opening_hours` key of the
+  salon profile endpoint (decided 14.12.2026, shape decided 19.12.2026; D6).
+  [Scheduling, Salon look]
 - Gallery of works backend: service (`PROTECT`) and optional specialist
   (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
   home page" flag (at most 6, checked by the import), newest first, no
@@ -172,7 +173,7 @@ When an item is done, delete its line here and update its topic section.
   (implemented 20.12.2026);
   D4 coordinates and the link builders
   (`tenants/contacts.py`, pure functions; implemented 20.12.2026); D5
-  opening hours; D6 profile
+  opening hours (implemented 20.12.2026); D6 profile
   keys, where the approved profile query-count test changes from 1 to 2
   and its file hash is recorded again; D7 assistant tools. Each line of
   this file is switched to implemented wording in the sub-step that builds
@@ -1713,10 +1714,46 @@ functions touch the ORM and need tenant context.
   `closes`; `UniqueConstraint(salon, weekday)` for one interval per
   weekday, a check `opens < closes`, a check that `weekday` is 0-6, and
   whole minutes only (seconds and microseconds 0), with no 5-minute rule.
-  In Django admin it is an inline on the Salon. Rejected: 14 time fields on
-  `Salon` (rigid if the shape changes later) and a `JSONField` (no clean DB
-  check). The profile endpoint's `opening_hours` key: see "Salon look",
-  "Salon APIs".
+  In Django admin it is an inline on the Salon. Implemented 20.12.2026 in
+  `tenants` (migration 0019), check names and messages agreed the same day:
+  `openinghours_salon_weekday_uniq` ("This salon already has opening hours
+  for this weekday."), `openinghours_opens_before_closes` ("Closing time
+  must be later than opening time."), `openinghours_weekday_0_to_6`,
+  `openinghours_opens_whole_minutes` and `openinghours_closes_whole_minutes`.
+  The weekday range (choices) and whole minutes (a validator) are also field
+  checks, so their errors land on the field. The whole-minutes checks
+  compare each time with itself truncated to the minute: Django's `second`
+  lookup truncates to the second on PostgreSQL, so it would let
+  microseconds through. `DayOfWeek` moved to `core.models` (agreed
+  20.12.2026), re-exported by `specialists.models`, so `tenants.models`
+  never imports from `specialists`. The inline follows the tenant-scoped
+  admin pattern (rows from `unscoped_objects`, `TenantBoundModelForm`)
+  plus what it needs on top. Its formset binds the parent salon (a
+  sentinel id on the add page) while Django builds each row's hidden `id`
+  field from the scoped default manager (without it the page raises), so a
+  posted id of another salon's row gets a visible error, except on a row
+  ticked for deletion, whose errors Django drops; Django's formset,
+  narrowed to the parent, never edits or deletes that row in any case. Its
+  form binds the same sentinel for an unsaved salon (Django's constraint
+  validation touches the scoped manager even for a skipped constraint).
+  The sentinel is salon id `-1`; `Salon`'s check `salon_id_positive`
+  (`id > 0`, agreed 20.12.2026) makes sure no real salon can ever hold
+  it, even through a hand-set id, since a salon with that id would hand
+  its rows to every new salon being validated. The form also
+  checks a new weekday against the salon's saved rows (`unscoped_objects`
+  with an explicit salon filter, the constraint's message): Django leaves
+  the inline foreign key out of model validation, so its own check of
+  `(salon, weekday)` only compares the submitted rows among themselves.
+  Known edge: freeing a weekday and taking it again in the same save
+  (deleting a row, or moving it to another weekday, and adding a row for
+  that weekday) is refused, though the DB would accept it; save in two
+  steps. Known race: two admin saves at the same moment can both pass the
+  form check, and the DB constraint then refuses the second with a 500,
+  as with Django's own uniqueness checks. The plural name "opening hours"
+  is `Meta.verbose_name_plural` (agreed 20.12.2026). Rejected: 14 time
+  fields on `Salon` (rigid if the shape changes later) and a `JSONField`
+  (no clean DB check). The profile endpoint's `opening_hours` key: see
+  "Salon look", "Salon APIs".
 - **"Is this start offered"** is one shared function used by booking and the
   assistant.
 - **Slots endpoint:** one `GET` with service, date range and optional

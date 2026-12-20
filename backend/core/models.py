@@ -40,6 +40,21 @@ def max_length_per_language(field: str, max_length: int) -> models.Q:
     )
 
 
+class DayOfWeek(models.IntegerChoices):
+    """Weekday numbers as `datetime.date.weekday()` gives them (0 = Monday).
+    Shared by specialists.WorkingHours and tenants.OpeningHours; here in core
+    so tenants, the root app, needn't import from specialists (which
+    re-exports it)."""
+
+    MONDAY = 0, "Monday"
+    TUESDAY = 1, "Tuesday"
+    WEDNESDAY = 2, "Wednesday"
+    THURSDAY = 3, "Thursday"
+    FRIDAY = 4, "Friday"
+    SATURDAY = 5, "Saturday"
+    SUNDAY = 6, "Sunday"
+
+
 class TimeStamped(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

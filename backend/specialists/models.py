@@ -7,6 +7,10 @@ from django.db.models.functions import Cast, Concat
 from catalog.models import Service
 from core.fields import PhotoField
 from core.i18n import resolve_display_name
+
+# DayOfWeek lives in core (tenants.OpeningHours uses it too); re-exported
+# here so `from specialists.models import DayOfWeek` keeps working.
+from core.models import DayOfWeek as DayOfWeek
 from core.models import TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.translation_completeness import check_tenant_object
@@ -134,16 +138,6 @@ class SpecialistService(TenantScopedModel, TimeStamped):
                 fields=["specialist", "service"], name="specialistservice_specialist_service_uniq"
             ),
         ]
-
-
-class DayOfWeek(models.IntegerChoices):
-    MONDAY = 0, "Monday"
-    TUESDAY = 1, "Tuesday"
-    WEDNESDAY = 2, "Wednesday"
-    THURSDAY = 3, "Thursday"
-    FRIDAY = 4, "Friday"
-    SATURDAY = 5, "Saturday"
-    SUNDAY = 6, "Sunday"
 
 
 class WorkingHours(TenantScopedModel, TimeStamped):

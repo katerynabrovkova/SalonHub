@@ -1,3 +1,4 @@
+import datetime as dt
 from decimal import Decimal
 from typing import ClassVar
 
@@ -5,12 +6,12 @@ from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models.functions import Cast, Concat
+from django.db.models.functions import Cast, Concat, TruncMinute
 
 from core import translation_completeness as completeness
 from core.fields import PhotoField
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
-from core.models import TenantScopedModel, TimeStamped, max_length_per_language
+from core.models import DayOfWeek, TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
 from tenants import contacts, look, phone_numbers
@@ -450,6 +451,13 @@ class Salon(TimeStamped):
             ),
             # Look: each choice field only takes a value from its allowlist.
             *_look_constraints(),
+            # The Salon admin's opening hours inline binds tenant_context(-1)
+            # for a salon not saved yet (tenants/admin.py): no real salon may
+            # ever hold that id, or a new salon would see its rows.
+            models.CheckConstraint(
+                condition=models.Q(id__gt=0),
+                name="salon_id_positive",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -544,3 +552,67 @@ class FAQItem(TenantScopedModel, TimeStamped):
                 f"A salon can have at most {FAQ_ITEMS_MAX_ACTIVE} active FAQ items. "
                 "Deactivate another item first."
             )
+
+
+# Also shown by the Salon admin inline's own duplicate check (tenants/admin.py).
+OPENING_HOURS_DUPLICATE_WEEKDAY_MESSAGE = "This salon already has opening hours for this weekday."
+
+
+def validate_whole_minutes(value: dt.time) -> None:
+    """Opening hours are whole minutes: seconds and microseconds 0 (no
+    5-minute rule; docs/DECISIONS.md § Scheduling)."""
+    if value.second or value.microsecond:
+        raise ValidationError("Enter a time in whole minutes, without seconds.")
+
+
+class OpeningHours(TenantScopedModel, TimeStamped):
+    """
+    The salon's weekly opening hours, content only (docs/DECISIONS.md §
+    Scheduling, "Salon opening hours are content only"): one interval per
+    weekday, a missing weekday means closed, no overnight hours.
+    Availability never reads it; it comes from specialist working hours.
+    Edited as an inline on the Salon admin.
+
+    The weekday range and whole minutes are field validators too, so
+    full_clean puts their errors on the field; the order and uniqueness
+    checks carry readable messages for the admin form.
+    """
+
+    weekday = models.SmallIntegerField(choices=DayOfWeek.choices)
+    opens = models.TimeField(validators=[validate_whole_minutes])
+    closes = models.TimeField(validators=[validate_whole_minutes])
+
+    class Meta(TenantScopedModel.Meta):
+        abstract = False
+        verbose_name_plural = "opening hours"
+        constraints = [
+            *TenantScopedModel.Meta.constraints,
+            models.UniqueConstraint(
+                fields=["salon", "weekday"],
+                name="openinghours_salon_weekday_uniq",
+                violation_error_message=OPENING_HOURS_DUPLICATE_WEEKDAY_MESSAGE,
+            ),
+            models.CheckConstraint(
+                condition=models.Q(opens__lt=models.F("closes")),
+                name="openinghours_opens_before_closes",
+                violation_error_message="Closing time must be later than opening time.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(weekday__gte=DayOfWeek.MONDAY, weekday__lte=DayOfWeek.SUNDAY),
+                name="openinghours_weekday_0_to_6",
+            ),
+            # Each time equals itself truncated to the minute: no seconds and
+            # no microseconds. Not `__second=0`: Django's Postgres EXTRACT
+            # truncates to the second first, so a microsecond would pass.
+            models.CheckConstraint(
+                condition=models.Q(opens=TruncMinute("opens")),
+                name="openinghours_opens_whole_minutes",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(closes=TruncMinute("closes")),
+                name="openinghours_closes_whole_minutes",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_weekday_display()} {self.opens:%H:%M}-{self.closes:%H:%M}"
