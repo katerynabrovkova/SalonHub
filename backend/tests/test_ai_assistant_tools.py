@@ -278,7 +278,7 @@ def test_get_specialist_info_bad_id_is_not_found_without_raising(salon):
 
 def test_get_salon_info_returns_rule_and_contacts_but_not_contact_email(salon):
     salon.phone = "+380440000000"
-    salon.address = "1 Main Street, Kyiv"
+    salon.address = {"en": "1 Main Street, Kyiv"}
     salon.whatsapp = "+995555123456"
     salon.viber = "+380441234567"
     salon.telegram = "bella_demo"

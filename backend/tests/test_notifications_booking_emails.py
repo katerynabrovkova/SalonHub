@@ -70,7 +70,7 @@ def _salon_identity(salon, service, specialist):
     (docs/DECISIONS.md § Localization (content), "Email language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
     salon.phone = PHONE_E164
-    salon.address = ADDRESS
+    salon.address = {"en": ADDRESS, "uk": ADDRESS}
     salon.enabled_languages = ["en", "uk"]
     salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
     with tenant_context(salon.id):
@@ -338,7 +338,7 @@ def test_appointment_reminder_in_english(salon, specialist, service):
 
 def _set_contacts(salon, *, phone: str, address: str) -> None:
     salon.phone = phone
-    salon.address = address
+    salon.address = {"en": address, "uk": address} if address else {}
     salon.save(update_fields=["phone", "address"])
 
 
@@ -494,7 +494,7 @@ def test_email_for_salon_b_carries_only_salon_b_identity_and_currency(
     identity (fixtures above, UAH) must not appear in B's email."""
     other_salon.name = {"en": "Studio B", "uk": "Студія Б"}
     other_salon.phone = "+995322000000"
-    other_salon.address = "Rustaveli Ave 1, Tbilisi"
+    other_salon.address = {"en": "Rustaveli Ave 1, Tbilisi", "uk": "Rustaveli Ave 1, Tbilisi"}
     other_salon.currency = "EUR"
     other_salon.enabled_languages = ["en", "uk"]
     other_salon.save(update_fields=["name", "phone", "address", "currency", "enabled_languages"])

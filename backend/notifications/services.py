@@ -421,11 +421,17 @@ def _duration_line(appointment: Appointment, texts: dict[str, str], *, lang_code
 
 
 def _footer_lines(
-    salon: Salon, salon_name: str, texts: dict[str, str], *, last_prefix: str | None = "last"
+    salon: Salon,
+    salon_name: str,
+    texts: dict[str, str],
+    *,
+    lang_code: str,
+    last_prefix: str | None = "last",
 ) -> list[str]:
     """The salon name, the `<phone> · <address>` line (the phone in the
-    international format; an empty contact left out, the line omitted when
-    both are empty) and the last line, whose "at
+    international format, the translatable address resolved for the email
+    language with the main-language fallback; an empty contact left out, the
+    line omitted when both are empty) and the last line, whose "at
     the number above" variant needs a phone. `last_prefix` picks the last
     line's pair of texts; None leaves the last line out (BOOKING_EXPIRED,
     PAYMENT_FAILED and LATE_PAYMENT_REFUNDED say nothing came of the booking,
@@ -433,7 +439,8 @@ def _footer_lines(
     line; docs/DECISIONS.md "Notifications")."""
     lines = [salon_name]
     phone = international_format(salon.phone)
-    contacts = " · ".join(value for value in (phone, salon.address) if value)
+    address = resolve_for_salon(salon, salon, "address", lang_code)
+    contacts = " · ".join(value for value in (phone, address) if value)
     if contacts:
         lines.append(contacts)
     if last_prefix is not None:
@@ -579,7 +586,9 @@ def _build_status_email(
     else:
         raise ValueError(f"no status-email builder for trigger_type {trigger!r}")
 
-    lines.extend(_footer_lines(salon, salon_name, texts, last_prefix=last_prefix))
+    lines.extend(
+        _footer_lines(salon, salon_name, texts, lang_code=lang_code, last_prefix=last_prefix)
+    )
     return texts[subject_key].format(salon=salon_name), "\n".join(lines)
 
 
@@ -642,7 +651,7 @@ def _build_booking_email(
             lines.append(texts["deadline_passed"])
     lines.append(texts["reminder_link" if reminder else "confirmed_link"])
     lines.append(_booking_email_link(appointment))
-    lines.extend(_footer_lines(salon, salon_name, texts))
+    lines.extend(_footer_lines(salon, salon_name, texts, lang_code=lang_code))
 
     if reminder:
         subject = texts["reminder_subject"].format(

@@ -265,7 +265,7 @@ def get_salon_info(*, lang: str) -> dict[str, Any]:
         "telegram": salon.telegram,
         "instagram": salon.instagram,
         "facebook": salon.facebook,
-        "address": salon.address,
+        "address": resolve_for_salon(salon, salon, "address", lang),
     }
 
 

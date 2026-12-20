@@ -162,7 +162,7 @@ def test_sets_the_salon_phone_and_address(salon, other_salon):
     # A valid E.164 number (Chernivtsi code, zeros), as phonenumbers 9.0.45
     # printed it; a literal, so the seed can't drift to an invalid number.
     assert salon.phone == "+380372000000"
-    assert salon.address == demo.ADDRESS
+    assert salon.address == {"uk": "м. Чернівці, бульвар Героїв Крут, 17"}
     assert Salon.objects.filter(pk=other_salon.pk).values().get() == other_before
 
 

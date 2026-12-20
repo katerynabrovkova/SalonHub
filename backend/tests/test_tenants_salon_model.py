@@ -24,7 +24,7 @@ def test_new_salon_has_assistant_and_contact_defaults():
     assert salon.assistant_enabled is False
     assert salon.assistant_starters == []
     assert salon.phone == ""
-    assert salon.address == ""
+    assert (salon.address, salon.how_to_find_us) == ({}, {})
     assert (salon.telegram, salon.instagram, salon.facebook) == ("", "", "")
 
 

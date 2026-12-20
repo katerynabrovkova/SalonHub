@@ -103,7 +103,7 @@ def _salon_identity(salon, service, specialist):
     (docs/DECISIONS.md § Localization (content), "Email language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
     salon.phone = PHONE_E164
-    salon.address = ADDRESS
+    salon.address = {"en": ADDRESS, "uk": ADDRESS}
     salon.enabled_languages = ["en", "uk"]
     salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
     with tenant_context(salon.id):
@@ -499,7 +499,7 @@ def test_booking_cancelled_money_line_reads_refund_due_whatever_the_payment_stat
 
 def _set_contacts(salon, *, phone: str, address: str) -> None:
     salon.phone = phone
-    salon.address = address
+    salon.address = {"en": address, "uk": address} if address else {}
     salon.save(update_fields=["phone", "address"])
 
 
@@ -808,7 +808,7 @@ def test_hold_time_is_shown_in_the_salon_time_zone(
 def _salon_b_booking(other_salon, *, status, payment_status, refund_due=False):
     other_salon.name = {"en": "Studio B", "uk": "Студія Б"}
     other_salon.phone = "+995322000000"
-    other_salon.address = "Rustaveli Ave 1, Tbilisi"
+    other_salon.address = {"en": "Rustaveli Ave 1, Tbilisi", "uk": "Rustaveli Ave 1, Tbilisi"}
     other_salon.currency = "EUR"
     # `uk` enabled: a stored language the salon has not enabled gets the main
     # language (docs/DECISIONS.md § Localization (content), "Email language").

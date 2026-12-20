@@ -168,7 +168,8 @@ When an item is done, delete its line here and update its topic section.
   (decided 19.12.2026): D1 `Specialist.role` (implemented 19.12.2026); D2
   contacts, in two parts: D2a the numbers and D2b the account names, the
   removal of `instagram_url` and the assistant's contact output (both
-  implemented 20.12.2026); D3 translatable address and `how_to_find_us`;
+  implemented 20.12.2026); D3 translatable address and `how_to_find_us`
+  (implemented 20.12.2026);
   D4 coordinates and the link builders
   (`tenants/contacts.py`, pure functions); D5 opening hours; D6 profile
   keys, where the approved profile query-count test changes from 1 to 2
@@ -1494,8 +1495,16 @@ Decided 13.11.2026.
   customer starts a route inside the maps app (route links to Apple Maps
   with coordinates are unreliable). The backend always returns both links.
 - **The "how to find us" hint** is `Salon.how_to_find_us` (field name and
-  JSON key, decided 19.12.2026): translatable, at most 200 characters per
-  language. The address is translatable too, at most 255 per language.
+  JSON key, decided 19.12.2026, implemented 20.12.2026): translatable, at
+  most 200 characters per language
+  (`salon_how_to_find_us_max_length_200_per_language`). The address is
+  translatable too, at most 255 per language
+  (`salon_address_max_length_255_per_language`, implemented 20.12.2026).
+  Both are under the completeness rule and edited in the Salon admin's
+  Contacts fieldset as JSON, like the other translatable Salon fields. The
+  email footer and `get_salon_info` resolve the address with the usual
+  fallback; `how_to_find_us` reaches the assistant in D7 and the profile
+  in D6.
 - **`Specialist.role`** (decided and implemented 19.12.2026): a
   translatable `JSONField`, `{}` allowed in the DB (the import will
   require it), at most 60 characters per language as the DB check
@@ -2076,9 +2085,9 @@ functions touch the ORM and need tenant context.
   `Customer.name` exactly as entered, not declined; the `<phone> · <address>`
   line leaves out an empty contact and is omitted when both are empty; the
   phone in it is the `phonenumbers` international format (decided
-  19.12.2026, implemented 20.12.2026); from block D the translatable
-  address resolves for the email
-  language with the usual fallback (see Localization). The
+  19.12.2026, implemented 20.12.2026); the translatable address resolves
+  for the email language with the usual fallback, the temporary English
+  guard included (see Localization; implemented 20.12.2026). The
   last line is the "за номером вище" / "at the number above" variant only
   when the salon has a phone. The greeting name is the appointment's
   Customer (`appointment.customer.name`). Without a succeeded Payment the
@@ -2500,13 +2509,17 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   again. The `bella-demo` seed writes Ukrainian
   descriptions only, so enabling `en` there needs English descriptions
   first. Translatable from Stage 19 (decided 14.12.2026, details
-  19.12.2026): the salon address (max 255), the "how to find us" hint
-  `how_to_find_us` (optional, max 200) and `Specialist.role` (max 60, `{}`
-  allowed in the DB, required by the import; implemented 19.12.2026), each
-  limit per language as a DB check. The address migration copies existing
-  text into `{salon.main_language: text}` and `""` into `{}`, deliberately
-  unlike catalog/0007's fixed `uk`. The per-language length helper is
-  `core.models.max_length_per_language`, shared by `tenants` and
+  19.12.2026): the salon address (max 255) and the "how to find us" hint
+  `how_to_find_us` (optional, max 200), both implemented 20.12.2026, and
+  `Specialist.role` (max 60, `{}` allowed in the DB, required by the
+  import; implemented 19.12.2026), each limit per language as a DB check.
+  The address migration (`tenants` 0017, hand-written like catalog/0007)
+  copies existing text into `{salon.main_language: text}` and `""` into
+  `{}`, deliberately unlike catalog/0007's fixed `uk`; its reverse copies
+  the main-language text back and refuses, listing the salon ids, while any
+  salon has address text in another language or an address value that is
+  not text. The per-language length
+  helper is `core.models.max_length_per_language`, shared by `tenants` and
   `specialists`; catalog keeps its own inline copy.
   Notification templates are translatable too. **Not
   translatable:** `Review.text`, `TimeOff.reason`,
@@ -3478,8 +3491,8 @@ register).
 ### Salon data for the assistant
 
 - The customer-facing contacts (see "Salon look", "Contacts and specialists
-  on the site": since D2b, implemented 20.12.2026, the six contacts and
-  `address`, which D3 makes translatable): read by the assistant through
+  on the site": since D2b and D3, implemented 20.12.2026, the six contacts
+  and the translatable `address`): read by the assistant through
   `get_salon_info`. Block D adds them to the salon
   profile endpoint too. `Salon.contact_email` stays alerts-only.
 - Block D's last sub-step (D7, decided 19.12.2026): the specialist role in
@@ -3543,8 +3556,9 @@ language.
   cancellation rule from `REFUND_ELIGIBILITY_CUTOFF`, contacts. Since D2b
   (implemented 20.12.2026) the contacts are `phone`, `whatsapp`, `viber`
   (in the `phonenumbers` international format, as in the emails),
-  `telegram`, `instagram`, `facebook` and `address`, each key always
-  present and `""` when the salon has not filled it.
+  `telegram`, `instagram`, `facebook` and `address` (resolved for the
+  language the model passes, with the usual fallback, since D3), each key
+  always present and `""` when the salon has not filled it.
 - **`get_faq`:** active items in order.
 - **Names in the customer's language:** tools give service, category and
   specialist names in the language the model passes (`reply_lang`) only when
@@ -3784,8 +3798,8 @@ language.
   run overwrites seeded fields (the tables in `tenants/demo/bella_demo.py`
   are the source of truth). Block D changes the seed only as far as it
   needs to keep working: the address as `{"uk": ...}` and a placeholder
-  phone that is a valid E.164 number (`+380372000000`, implemented
-  20.12.2026); the demo workbook in block F replaces
+  phone that is a valid E.164 number (`+380372000000`), both implemented
+  20.12.2026; the demo workbook in block F replaces
   the rest (decided 19.12.2026). `reset_bella_demo --yes` (kept) deletes the salon's
   bookings, payments, tokens, notifications, reviews, customers and client
   accounts, keeping the catalogue, admin accounts, platform users, counters

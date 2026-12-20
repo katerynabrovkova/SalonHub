@@ -70,6 +70,7 @@ class SalonAdmin(PhotoPreviewAdminMixin, admin.ModelAdmin):
                     "instagram",
                     "facebook",
                     "address",
+                    "how_to_find_us",
                 )
             },
         ),

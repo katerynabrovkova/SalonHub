@@ -15,6 +15,8 @@ from tenants import contacts, look, phone_numbers
 
 SALON_ABOUT_MAX_LENGTH = 2000
 SALON_HOME_HEADLINE_MAX_LENGTH = 60
+SALON_ADDRESS_MAX_LENGTH = 255
+SALON_HOW_TO_FIND_US_MAX_LENGTH = 200
 
 # The Salon contact numbers, each E.164 or "" (tenants/phone_numbers.py).
 CONTACT_NUMBER_FIELDS = ("phone", "whatsapp", "viber")
@@ -210,18 +212,24 @@ class Salon(TimeStamped):
     # backend, "Salon data for the assistant").
     assistant_starters = models.JSONField(default=list, blank=True)
 
-    # Customer-facing contacts, read by the assistant (get_salon_info) and
-    # not exposed by the public salon endpoint. Unlike contact_email, which
-    # is alerts-only. The three numbers are E.164 or "" (docs/DECISIONS.md §
-    # "Salon look", "Contact fields on `Salon`"): clean() normalises them
-    # through tenants/phone_numbers.py, the salon_<field>_format checks below
-    # enforce the shape. The three account names are stored exactly as given,
-    # never normalised: one pattern each in tenants/contacts.py, used by the
-    # field validator and the salon_<field>_format check. Their columns are
-    # wider than the limits on purpose: a varchar limit would refuse an
-    # over-long value before the named check. `address` is not translatable
-    # (docs/DECISIONS.md § AI assistant: backend, "Salon data for the
-    # assistant").
+    # Customer-facing contacts (docs/DECISIONS.md § "Salon look", "Contact
+    # fields on `Salon`"): read by the assistant (get_salon_info; all but
+    # how_to_find_us, which reaches it in block D's D7) and by the email
+    # footer (phone and address); neither public salon endpoint
+    # (salon-info, profile) returns them yet, the profile gets them in block
+    # D's D6. Unlike contact_email, which is alerts-only.
+    # - The three numbers are E.164 or "": clean() normalises them through
+    #   tenants/phone_numbers.py, the salon_<field>_format checks below
+    #   enforce the shape.
+    # - The three account names are stored exactly as given, never
+    #   normalised: one pattern each in tenants/contacts.py, used by the field
+    #   validator and the salon_<field>_format check. Their columns are wider
+    #   than the limits on purpose: a varchar limit would refuse an over-long
+    #   value before the named check.
+    # - `address` and `how_to_find_us` are translatable {lang_code: string}
+    #   dicts, {} when unset, under the completeness rule; each language's
+    #   text is capped by the salon_address_max_length_255_per_language and
+    #   salon_how_to_find_us_max_length_200_per_language checks below.
     phone = models.CharField(max_length=32, blank=True, default="")
     whatsapp = models.CharField(max_length=32, blank=True, default="")
     viber = models.CharField(max_length=32, blank=True, default="")
@@ -234,7 +242,8 @@ class Salon(TimeStamped):
     facebook = models.CharField(
         max_length=64, blank=True, default="", validators=[contacts.facebook_validator]
     )
-    address = models.CharField(max_length=255, blank=True, default="")
+    address = models.JSONField(default=dict, blank=True)
+    how_to_find_us = models.JSONField(default=dict, blank=True)
 
     # Site languages (docs/DECISIONS.md § Localization (content)): which of
     # the platform languages the salon's site shows, and its main language.
@@ -301,7 +310,13 @@ class Salon(TimeStamped):
     home_headline = models.JSONField(default=dict, blank=True)
 
     # The completeness check's field lists (core.translation_completeness).
-    translatable_fields: ClassVar[tuple[str, ...]] = ("name", "about", "home_headline")
+    translatable_fields: ClassVar[tuple[str, ...]] = (
+        "name",
+        "about",
+        "home_headline",
+        "address",
+        "how_to_find_us",
+    )
     translatable_list_fields: ClassVar[tuple[str, ...]] = ("assistant_starters",)
 
     class Meta:
@@ -324,6 +339,16 @@ class Salon(TimeStamped):
             models.CheckConstraint(
                 condition=max_length_per_language("home_headline", SALON_HOME_HEADLINE_MAX_LENGTH),
                 name="salon_home_headline_max_length_60_per_language",
+            ),
+            models.CheckConstraint(
+                condition=max_length_per_language("address", SALON_ADDRESS_MAX_LENGTH),
+                name="salon_address_max_length_255_per_language",
+            ),
+            models.CheckConstraint(
+                condition=max_length_per_language(
+                    "how_to_find_us", SALON_HOW_TO_FIND_US_MAX_LENGTH
+                ),
+                name="salon_how_to_find_us_max_length_200_per_language",
             ),
             # Language rules at the DB level; duplicates are checked only in
             # clean(). The supported list is a per-language constraint: adding

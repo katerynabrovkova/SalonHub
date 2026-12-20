@@ -39,6 +39,7 @@ KEPT_ACCOUNT_EMAIL = "item8-new@example.com"
 # Obviously fake (the Chernivtsi code and zeros), but a valid E.164 number,
 # as Salon.phone requires: the assistant gives the salon phone to customers.
 PLACEHOLDER_PHONE = "+380372000000"
+# The uk text of the translatable Salon.address (the seed writes {"uk": ADDRESS}).
 ADDRESS = "м. Чернівці, бульвар Героїв Крут, 17"
 
 # The salon name in the main language (uk): the completeness rule needs it
@@ -763,7 +764,7 @@ def seed_bella_demo(*, now: dt.datetime) -> dict[str, int]:
     with tenant_context(salon.id), transaction.atomic():
         salon.name = {**salon.name, "uk": SALON_NAME_UK}
         salon.phone = PLACEHOLDER_PHONE
-        salon.address = ADDRESS
+        salon.address = {"uk": ADDRESS}
         salon.save(update_fields=["name", "phone", "address", "updated_at"])
 
         categories = _seed_categories(salon, created)

@@ -88,7 +88,7 @@ def _salon_identity(salon, service, specialist):
     language")."""
     salon.name = {"en": SALON_EN, "uk": SALON_UK}
     salon.phone = PHONE_E164
-    salon.address = ADDRESS
+    salon.address = {"en": ADDRESS, "uk": ADDRESS}
     salon.enabled_languages = ["en", "uk"]
     salon.save(update_fields=["name", "phone", "address", "enabled_languages"])
     with tenant_context(salon.id):
@@ -178,7 +178,7 @@ def _lines(*lines: str) -> str:
 
 def _set_contacts(salon, *, phone: str, address: str) -> None:
     salon.phone = phone
-    salon.address = address
+    salon.address = {"en": address, "uk": address} if address else {}
     salon.save(update_fields=["phone", "address"])
 
 
@@ -531,7 +531,7 @@ def test_late_payment_refund_email_of_salon_b_carries_only_salon_b(
 ):
     other_salon.name = {"en": "Other Salon", "uk": "Інший салон"}
     other_salon.phone = "+380327654321"
-    other_salon.address = "пл. Ринок, 2, Львів"
+    other_salon.address = {"en": "пл. Ринок, 2, Львів", "uk": "пл. Ринок, 2, Львів"}
     # `uk` enabled: a stored language the salon has not enabled gets the main
     # language (docs/DECISIONS.md § Localization (content), "Email language").
     other_salon.enabled_languages = ["en", "uk"]
