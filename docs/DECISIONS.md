@@ -157,18 +157,19 @@ When an item is done, delete its line here and update its topic section.
   home page" flag (at most 6, checked by the import), newest first, no
   captions, read-only in admin (decided 14.12.2026). [Salon look]
 - Salon profile fields, in block D: the fixed contact set stored as
-  numbers (E.164, through `phonenumbers`) and account names
-  (`Salon.instagram_url` replaced by an Instagram account name; with no
-  `URLField` left, no `assume_scheme` setting is needed, and the Django 6.0
-  `URLField` deprecation warnings that the Salon admin form raises in the
-  tests go with it), translatable address, map coordinates with ready
-  Google Maps and Apple Maps links, translatable `how_to_find_us` hint;
-  the new profile keys; the assistant tools (decided 14.12.2026, details
-  decided 19.12.2026). Sub-steps, in order (decided 19.12.2026): D1
-  `Specialist.role` (implemented 19.12.2026); D2 contacts, in two parts: D2a
-  the numbers (implemented 20.12.2026), D2b the account names, the removal
-  of `instagram_url` and the assistant's contact output; D3 translatable
-  address and `how_to_find_us`; D4 coordinates and the link builders
+  numbers (E.164, through `phonenumbers`) and account names (the former
+  `Salon.instagram_url` replaced by an Instagram account name, implemented
+  20.12.2026; with no `URLField` left, no `assume_scheme` setting is
+  needed, and the Django 6.0 `URLField` deprecation warnings that the Salon
+  admin form raised in the tests went with it), translatable address, map
+  coordinates with ready Google Maps and Apple Maps links, translatable
+  `how_to_find_us` hint; the new profile keys; the assistant tools
+  (decided 14.12.2026, details decided 19.12.2026). Sub-steps, in order
+  (decided 19.12.2026): D1 `Specialist.role` (implemented 19.12.2026); D2
+  contacts, in two parts: D2a the numbers and D2b the account names, the
+  removal of `instagram_url` and the assistant's contact output (both
+  implemented 20.12.2026); D3 translatable address and `how_to_find_us`;
+  D4 coordinates and the link builders
   (`tenants/contacts.py`, pure functions); D5 opening hours; D6 profile
   keys, where the approved profile query-count test changes from 1 to 2
   and its file hash is recorded again; D7 assistant tools. Each line of
@@ -1421,9 +1422,10 @@ Decided 13.11.2026.
   (`Salon.contact_email` stays alerts-only). Each is stored as a number or
   account name, never as a link; the backend builds the links, and the
   import normalises the input (for example `@name` or
-  `instagram.com/name`) or rejects it. `Salon.instagram_url` is replaced by
-  an Instagram account name. "Звʼязатися" shows only the filled contacts,
-  and when only one is filled the button acts on it directly. The contacts
+  `instagram.com/name`) or rejects it. The former `Salon.instagram_url` was
+  replaced by an Instagram account name (implemented 20.12.2026).
+  "Звʼязатися" shows only the filled contacts, and when only one is filled
+  the button acts on it directly. The contacts
   block has the address (translatable), a map location as coordinates
   (latitude, longitude; the backend returns ready Google Maps and Apple
   Maps links) and an optional "how to find us" hint (translatable, at most
@@ -1450,19 +1452,30 @@ Decided 13.11.2026.
     library's international format. Links: `tel:<E.164>`,
     `https://wa.me/<digits>` (opens a WhatsApp chat),
     `viber://chat?number=<E.164, URL-encoded>` (opens a Viber chat).
+  - The three account names (implemented 20.12.2026, links and profile
+    keys still to come in D4 and D6) are stored exactly as given: the model
+    never normalises them, and a pasted URL or `@name` is refused. Each
+    pattern is defined once in `tenants/contacts.py` and used by both the
+    field's `RegexValidator` and its DB check (`salon_telegram_format`,
+    `salon_instagram_format`, `salon_facebook_format`). The columns are
+    `CharField(64)`, wider than the limits, which live in the patterns only
+    (agreed 20.12.2026): a varchar limit would refuse an over-long value
+    with "value too long" before the named check runs, the same reason the
+    photo source hashes are text columns with their shape in a check.
   - `telegram`: a username only, 5 to 32 characters of `A-Z a-z 0-9 _`,
     starting with a letter and not ending with `_`; link
     `https://t.me/<name>`.
-  - `instagram`: 1 to 30 characters of `a-z 0-9 . _`, stored lowercase, no
-    leading, trailing or double dot; link
-    `https://www.instagram.com/<name>/`.
+  - `instagram`: 1 to 30 characters of `a-z 0-9 . _`, lowercase only
+    (uppercase is refused, not lowercased; agreed 20.12.2026), no leading,
+    trailing or double dot; link `https://www.instagram.com/<name>/`.
   - `facebook`: a page username or a numeric id, `[A-Za-z0-9.]{5,50}`;
     link `https://www.facebook.com/<value>`. A numeric id has its own test.
   - Input normalisers (`@name`, pasted profile URLs) belong to the import
     (block F), not to the model.
-  - Migration: there is no Instagram URL parser. A data step refuses to run,
-    listing the salon ids, while any `instagram_url` is non-empty; then the
-    field is removed. Another data step (implemented 20.12.2026, in
+  - Migration: there is no Instagram URL parser. A data step (implemented
+    20.12.2026, in `tenants` migration 0016) refuses to run, listing the
+    salon ids, while any `instagram_url` is non-empty; then the field is
+    removed. Another data step (implemented 20.12.2026, in
     `tenants` migration 0015) removes the spaces from existing phone values
     before the checks are added; anything still not in the E.164 shape makes
     the new DB check fail the migration.
@@ -3465,9 +3478,9 @@ register).
 ### Salon data for the assistant
 
 - The customer-facing contacts (see "Salon look", "Contacts and specialists
-  on the site"; today `Salon.phone`, `address` and `instagram_url`, which
-  block D replaces with the contact set and a translatable address): read
-  by the assistant through `get_salon_info`. Block D adds them to the salon
+  on the site": since D2b, implemented 20.12.2026, the six contacts and
+  `address`, which D3 makes translatable): read by the assistant through
+  `get_salon_info`. Block D adds them to the salon
   profile endpoint too. `Salon.contact_email` stays alerts-only.
 - Block D's last sub-step (D7, decided 19.12.2026): the specialist role in
   `get_specialist_info`; the opening hours and `how_to_find_us` in
@@ -3527,7 +3540,11 @@ language.
   when none). Time off is not included; a specific date goes through
   `check_availability`.
 - **`get_salon_info`:** name, timezone, currency, deposit percentage, the
-  cancellation rule from `REFUND_ELIGIBILITY_CUTOFF`, contacts.
+  cancellation rule from `REFUND_ELIGIBILITY_CUTOFF`, contacts. Since D2b
+  (implemented 20.12.2026) the contacts are `phone`, `whatsapp`, `viber`
+  (in the `phonenumbers` international format, as in the emails),
+  `telegram`, `instagram`, `facebook` and `address`, each key always
+  present and `""` when the salon has not filled it.
 - **`get_faq`:** active items in order.
 - **Names in the customer's language:** tools give service, category and
   specialist names in the language the model passes (`reply_lang`) only when

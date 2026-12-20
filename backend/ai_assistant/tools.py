@@ -60,6 +60,7 @@ from scheduling.services import (
 from specialists.models import Specialist, WorkingHours
 from specialists.services import annotate_rating, specialist_offers_service
 from tenants.models import FAQItem, Salon
+from tenants.phone_numbers import international_format
 
 NOT_FOUND: dict[str, Any] = {"error": "not_found"}
 
@@ -256,9 +257,15 @@ def get_salon_info(*, lang: str) -> dict[str, Any]:
         "currency": salon.currency,
         "deposit_percentage": str(salon.deposit_percentage),
         "refund_cutoff_hours": int(cutoff / dt.timedelta(hours=1)),
-        "phone": salon.phone,
+        # Every contact key is always present, "" when the salon hasn't filled
+        # it; the numbers in the international format, as in the emails.
+        "phone": international_format(salon.phone),
+        "whatsapp": international_format(salon.whatsapp),
+        "viber": international_format(salon.viber),
+        "telegram": salon.telegram,
+        "instagram": salon.instagram,
+        "facebook": salon.facebook,
         "address": salon.address,
-        "instagram_url": salon.instagram_url,
     }
 
 
@@ -580,7 +587,9 @@ TOOLS: dict[str, tuple[ToolSpec, Callable[..., dict[str, Any]]]] = {
             name="get_salon_info",
             description=(
                 "Salon name, timezone, currency, deposit percentage, the cancellation "
-                "and refund rule, and the customer contacts (phone, address, Instagram)."
+                "and refund rule, and the customer contacts (phone, WhatsApp, Viber, "
+                "Telegram, Instagram, Facebook, address); a contact the salon has not "
+                "filled is an empty string."
             ),
             parameters=_NO_PARAMETERS,
         ),

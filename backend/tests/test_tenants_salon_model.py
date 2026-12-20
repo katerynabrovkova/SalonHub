@@ -1,7 +1,7 @@
 """
 Salon model tests for the Stage 16 sub-step 1 fields (docs/DECISIONS.md
 § Stage 16 planning, "Sub-step 1 details"): defaults, and the
-`assistant_starters` / `instagram_url` validation run by full_clean().
+`assistant_starters` validation run by full_clean().
 """
 
 import pytest
@@ -25,7 +25,7 @@ def test_new_salon_has_assistant_and_contact_defaults():
     assert salon.assistant_starters == []
     assert salon.phone == ""
     assert salon.address == ""
-    assert salon.instagram_url == ""
+    assert (salon.telegram, salon.instagram, salon.facebook) == ("", "", "")
 
 
 def test_full_clean_rejects_more_than_3_starters(salon):
@@ -75,15 +75,6 @@ def test_full_clean_accepts_3_starters_at_60_characters(salon):
     ]
 
     salon.full_clean()
-
-
-def test_full_clean_rejects_invalid_instagram_url(salon):
-    salon.instagram_url = "not a url"
-
-    with pytest.raises(ValidationError) as exc_info:
-        salon.full_clean()
-
-    assert "instagram_url" in exc_info.value.message_dict
 
 
 # --- Stage 18 sub-step 1: main and enabled languages -------------------------

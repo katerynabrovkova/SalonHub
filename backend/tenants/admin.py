@@ -59,7 +59,20 @@ class SalonAdmin(PhotoPreviewAdminMixin, admin.ModelAdmin):
             },
         ),
         ("Texts", {"fields": ("about", "home_headline")}),
-        ("Contacts", {"fields": ("phone", "whatsapp", "viber", "address", "instagram_url")}),
+        (
+            "Contacts",
+            {
+                "fields": (
+                    "phone",
+                    "whatsapp",
+                    "viber",
+                    "telegram",
+                    "instagram",
+                    "facebook",
+                    "address",
+                )
+            },
+        ),
         (
             "Look",
             {

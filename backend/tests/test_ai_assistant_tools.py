@@ -279,8 +279,14 @@ def test_get_specialist_info_bad_id_is_not_found_without_raising(salon):
 def test_get_salon_info_returns_rule_and_contacts_but_not_contact_email(salon):
     salon.phone = "+380440000000"
     salon.address = "1 Main Street, Kyiv"
-    salon.instagram_url = "https://instagram.com/bella-demo"
-    salon.save(update_fields=["phone", "address", "instagram_url"])
+    salon.whatsapp = "+995555123456"
+    salon.viber = "+380441234567"
+    salon.telegram = "bella_demo"
+    salon.instagram = "bella.demo"
+    salon.facebook = "BellaDemo"
+    salon.save(
+        update_fields=["phone", "address", "whatsapp", "viber", "telegram", "instagram", "facebook"]
+    )
 
     with tenant_context(salon.id):
         result = get_salon_info(lang="en")
@@ -290,9 +296,15 @@ def test_get_salon_info_returns_rule_and_contacts_but_not_contact_email(salon):
     assert result["currency"] == "UAH"
     assert result["deposit_percentage"] == "20.00"
     assert result["refund_cutoff_hours"] == 24
-    assert result["phone"] == "+380440000000"
+    # The numbers in the phonenumbers international format, as 9.0.45 printed it.
+    assert result["phone"] == "+380 44 000 0000"
     assert result["address"] == "1 Main Street, Kyiv"
-    assert result["instagram_url"] == "https://instagram.com/bella-demo"
+    assert result["whatsapp"] == "+995 555 12 34 56"
+    assert result["viber"] == "+380 44 123 4567"
+    assert result["telegram"] == "bella_demo"
+    assert result["instagram"] == "bella.demo"
+    assert result["facebook"] == "BellaDemo"
+    assert "instagram_url" not in result
     assert "contact_email" not in result
     assert salon.contact_email not in json.dumps(result)
 

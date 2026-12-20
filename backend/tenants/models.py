@@ -11,13 +11,20 @@ from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
-from tenants import look, phone_numbers
+from tenants import contacts, look, phone_numbers
 
 SALON_ABOUT_MAX_LENGTH = 2000
 SALON_HOME_HEADLINE_MAX_LENGTH = 60
 
 # The Salon contact numbers, each E.164 or "" (tenants/phone_numbers.py).
 CONTACT_NUMBER_FIELDS = ("phone", "whatsapp", "viber")
+
+# The Salon contact account names and their patterns (tenants/contacts.py).
+CONTACT_ACCOUNT_PATTERNS = {
+    "telegram": contacts.TELEGRAM_PATTERN,
+    "instagram": contacts.INSTAGRAM_PATTERN,
+    "facebook": contacts.FACEBOOK_PATTERN,
+}
 
 # Limits for Salon.assistant_starters (docs/DECISIONS.md § AI assistant:
 # backend, "Salon data for the assistant"). Enforced in Salon.clean(), not in
@@ -208,13 +215,26 @@ class Salon(TimeStamped):
     # is alerts-only. The three numbers are E.164 or "" (docs/DECISIONS.md §
     # "Salon look", "Contact fields on `Salon`"): clean() normalises them
     # through tenants/phone_numbers.py, the salon_<field>_format checks below
-    # enforce the shape. `address` is not translatable (docs/DECISIONS.md §
-    # AI assistant: backend, "Salon data for the assistant").
+    # enforce the shape. The three account names are stored exactly as given,
+    # never normalised: one pattern each in tenants/contacts.py, used by the
+    # field validator and the salon_<field>_format check. Their columns are
+    # wider than the limits on purpose: a varchar limit would refuse an
+    # over-long value before the named check. `address` is not translatable
+    # (docs/DECISIONS.md § AI assistant: backend, "Salon data for the
+    # assistant").
     phone = models.CharField(max_length=32, blank=True, default="")
     whatsapp = models.CharField(max_length=32, blank=True, default="")
     viber = models.CharField(max_length=32, blank=True, default="")
+    telegram = models.CharField(
+        max_length=64, blank=True, default="", validators=[contacts.telegram_validator]
+    )
+    instagram = models.CharField(
+        max_length=64, blank=True, default="", validators=[contacts.instagram_validator]
+    )
+    facebook = models.CharField(
+        max_length=64, blank=True, default="", validators=[contacts.facebook_validator]
+    )
     address = models.CharField(max_length=255, blank=True, default="")
-    instagram_url = models.URLField(blank=True, default="")
 
     # Site languages (docs/DECISIONS.md § Localization (content)): which of
     # the platform languages the salon's site shows, and its main language.
@@ -355,6 +375,14 @@ class Salon(TimeStamped):
                     name=f"salon_{field}_format",
                 )
                 for field in CONTACT_NUMBER_FIELDS
+            ),
+            # Contact account names: "" or the field's pattern.
+            *(
+                models.CheckConstraint(
+                    condition=models.Q(**{field: ""}) | models.Q(**{f"{field}__regex": pattern}),
+                    name=f"salon_{field}_format",
+                )
+                for field, pattern in CONTACT_ACCOUNT_PATTERNS.items()
             ),
             # Look: each choice field only takes a value from its allowlist.
             *_look_constraints(),

@@ -99,8 +99,8 @@ def test_get_salon_info_only_exposes_allowlisted_fields(client, salon):
 def test_get_salon_info_does_not_expose_contacts(client, salon):
     salon.phone = "+380440000000"
     salon.address = "1 Demo Street, Kyiv"
-    salon.instagram_url = "https://instagram.com/bella-demo"
-    salon.save(update_fields=["phone", "address", "instagram_url"])
+    salon.instagram = "bella.demo"
+    salon.save(update_fields=["phone", "address", "instagram"])
 
     response = client.get(_salon_detail_url(salon))
 
@@ -108,7 +108,7 @@ def test_get_salon_info_does_not_expose_contacts(client, salon):
     body = response.json()
     assert "phone" not in body
     assert "address" not in body
-    assert "instagram_url" not in body
+    assert "instagram" not in body
 
 
 # --- assistant starters: resolved per ?lang=, empty items dropped -----------

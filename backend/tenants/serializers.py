@@ -22,8 +22,9 @@ class SalonInfoSerializer(serializers.ModelSerializer):
     docs/DECISIONS.md § "Salon look"). Languages and look are never resolved
     by ``?lang=``. The rest of the look is page content and is not here.
     Every other Salon field stays backend-internal, including the
-    customer-facing contacts (`phone`, `address`, `instagram_url`), which the
-    assistant reads through its own tool until a frontend consumer exists.
+    customer-facing contacts (the numbers, the account names and `address`),
+    which the assistant reads through its own tool until a frontend consumer
+    exists.
 
     `name` and each `{lang_code: string}` item of `assistant_starters`
     resolve to a plain string for the request's ``?lang=`` through
