@@ -148,11 +148,6 @@ When an item is done, delete its line here and update its topic section.
   and fields through the shared pipeline, with the same DB checks as the
   other photo fields, in the gallery block (decided 14.12.2026). [Salon
   onboarding]
-- Salon opening hours, in block D: the tenant-scoped `OpeningHours` model
-  (weekly, one interval per weekday, content only) with an inline on the
-  Salon admin (implemented 20.12.2026), and the `opening_hours` key of the
-  salon profile endpoint (decided 14.12.2026, shape decided 19.12.2026; D6).
-  [Scheduling, Salon look]
 - Gallery of works backend: service (`PROTECT`) and optional specialist
   (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
   home page" flag (at most 6, checked by the import), newest first, no
@@ -174,8 +169,7 @@ When an item is done, delete its line here and update its topic section.
   D4 coordinates and the link builders
   (`tenants/contacts.py`, pure functions; implemented 20.12.2026); D5
   opening hours (implemented 20.12.2026); D6 profile
-  keys, where the approved profile query-count test changes from 1 to 2
-  and its file hash is recorded again; D7 assistant tools. Each line of
+  keys (implemented 21.12.2026); D7 assistant tools. Each line of
   this file is switched to implemented wording in the sub-step that builds
   it. [Salon look, Localization, Scheduling, AI assistant: backend]
 - Salon import command: one `.xlsx` workbook per salon with its photos
@@ -1374,8 +1368,8 @@ Decided 13.11.2026.
   tenant middleware already loaded, never a URL argument and never a second
   fetch of the salon. Salon-info costs one query, that Salon lookup. The
   profile costs a fixed number of queries, never one per row (decided
-  19.12.2026): the reused Salon row costs nothing extra, and from block D
-  one query reads the opening hours, so two in all (one until then).
+  19.12.2026): the reused Salon row costs nothing extra, and one query
+  reads the opening hours, so two in all (implemented 21.12.2026).
   - **Salon-info, `GET /api/v1/salons/<slug>/`:** the frontend proxy reads it
     on every page view, so it stays narrow. It returns exactly `name`,
     `currency`, `assistant_enabled`, `assistant_starters`, `main_language`,
@@ -1386,30 +1380,37 @@ Decided 13.11.2026.
     `tenants:salon-profile`): the page content. It returns exactly `about`,
     `home_headline`, `cover`, `cover_focus`, `logo`, `show_reviews`,
     `show_gallery`, `show_team`, `headline_placement`,
-    `empty_block_display`, `specialist_wording`. It does not repeat the name,
+    `empty_block_display`, `specialist_wording`, `contacts`, `address`,
+    `how_to_find_us`, `map`, `opening_hours`. It does not repeat the name,
     look keys or languages, which stay in salon-info.
     - `about` and `home_headline` resolve for `?lang=` like `name` (see
       Localization, "Read API"), `""` when empty.
     - `cover` and `logo` are absolute URLs from `MEDIA_URL`, `null` when
       empty.
     - `cover_focus` is `{"x", "y"}` in percent, `null` without a cover.
-    - Block D adds five keys (decided 19.12.2026): `contacts`, `address`,
-      `how_to_find_us`, `map`, `opening_hours`.
+    - Block D's five keys (decided 19.12.2026, implemented 21.12.2026 in
+      `SalonProfileSerializer`): `contacts`, `address`, `how_to_find_us`,
+      `map`, `opening_hours`.
       - `contacts` is an object with the fixed keys `phone`, `whatsapp`,
         `telegram`, `viber`, `instagram`, `facebook`; each is
         `{"value", "url"}`, or `null` when that contact is empty. For the
         three numbers `value` is the `phonenumbers` international format,
-        for the account names the stored name; `url` is the link from
-        "Contacts and specialists on the site".
+        for the account names the stored name as is, without `@` (decided
+        21.12.2026); `url` is the link from "Contact fields on `Salon`",
+        built by `tenants/contacts.py`.
       - `address` and `how_to_find_us` resolve for `?lang=` like `name`,
         `""` when empty.
       - `map` is `null` without coordinates, otherwise `{latitude,
-        longitude, google_maps_url, apple_maps_url}`. The coordinates are
-        JSON numbers, not strings: they are not money.
+        longitude, google_maps_url, apple_maps_url}`, the links from "Map
+        location". The coordinates are JSON numbers, not strings: they are
+        not money. The links are built from the stored `Decimal`s, the
+        numbers are only the JSON values. `Salon.name` is translatable, so
+        the Apple Maps label is the name resolved for `?lang=`.
       - `opening_hours` is `null` when the salon has no `OpeningHours`
         rows (the page hides the block), otherwise the open days ordered
         by weekday, each `{"weekday": <0-6, 0 = Monday>, "opens":
-        "HH:MM", "closes": "HH:MM"}`.
+        "HH:MM", "closes": "HH:MM"}`. They are read through the salon's
+        reverse relation, whose manager is the tenant-scoped default one.
       - No time zone key: where "open now" is computed stays a Stage 20
         item in the Open items register.
   - **No `Cache-Control` on either read.** If caching is added later, the
@@ -1441,7 +1442,7 @@ Decided 13.11.2026.
   20.12.2026: a validator can't rewrite the value); the links
   are built by pure functions in `tenants/contacts.py`.
   - `phone`, `whatsapp`, `viber` (implemented 20.12.2026 with their links;
-    profile keys still to come in D6): E.164 (e.g. `+995555123456`).
+    profile keys implemented 21.12.2026): E.164 (e.g. `+995555123456`).
     Three separate fields because a salon may call from one number and chat
     from another. Validated and formatted with the `phonenumbers` library, a
     new backend dependency added under the "Dependency pins" rule; the
@@ -1456,7 +1457,7 @@ Decided 13.11.2026.
     `https://wa.me/<digits>` (opens a WhatsApp chat),
     `viber://chat?number=<E.164, URL-encoded>` (opens a Viber chat).
   - The three account names (implemented 20.12.2026 with their links;
-    profile keys still to come in D6) are stored exactly as given: the model
+    profile keys implemented 21.12.2026) are stored exactly as given: the model
     never normalises them, and a pasted URL or `@name` is refused. Each
     pattern is defined once in `tenants/contacts.py` and used by both the
     field's `RegexValidator` and its DB check (`salon_telegram_format`,
@@ -1521,8 +1522,8 @@ Decided 13.11.2026.
   Both are under the completeness rule and edited in the Salon admin's
   Contacts fieldset as JSON, like the other translatable Salon fields. The
   email footer and `get_salon_info` resolve the address with the usual
-  fallback; `how_to_find_us` reaches the assistant in D7 and the profile
-  in D6.
+  fallback, and so does the profile endpoint for both (implemented
+  21.12.2026); `how_to_find_us` reaches the assistant in D7.
 - **`Specialist.role`** (decided and implemented 19.12.2026): a
   translatable `JSONField`, `{}` allowed in the DB (the import will
   require it), at most 60 characters per language as the DB check
@@ -3547,8 +3548,8 @@ register).
 - The customer-facing contacts (see "Salon look", "Contacts and specialists
   on the site": since D2b and D3, implemented 20.12.2026, the six contacts
   and the translatable `address`): read by the assistant through
-  `get_salon_info`. Block D adds them to the salon
-  profile endpoint too. `Salon.contact_email` stays alerts-only.
+  `get_salon_info`. The salon profile endpoint returns them too
+  (implemented 21.12.2026). `Salon.contact_email` stays alerts-only.
 - Block D's last sub-step (D7, decided 19.12.2026): the specialist role in
   `get_specialist_info`; the opening hours and `how_to_find_us` in
   `get_salon_info`, whose tool description must state that the salon's

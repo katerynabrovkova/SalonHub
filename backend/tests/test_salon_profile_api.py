@@ -7,13 +7,14 @@ Public salon profile endpoint (Stage 19, block C, C6; docs/DECISIONS.md §
   The salon is `request.salon`; an unknown or inactive slug is 404.
 - Exactly: about, home_headline, cover, cover_focus, logo, show_reviews,
   show_gallery, show_team, headline_placement, empty_block_display,
-  specialist_wording.
+  specialist_wording, contacts, address, how_to_find_us, map, opening_hours.
 - `about` and `home_headline` resolve for `?lang=` like salon-info's `name`.
 - `cover` and `logo` are absolute storage URLs (MEDIA_URL) or null;
   `cover_focus` is {"x", "y"}, null without a cover.
 - No Cache-Control header.
 """
 
+import datetime as dt
 import logging
 from typing import Any
 
@@ -21,7 +22,7 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from tenants.models import Salon
+from tenants.models import OpeningHours, Salon
 from tests.conftest import enable_uk
 
 pytestmark = pytest.mark.django_db
@@ -38,6 +39,11 @@ PROFILE_KEYS = {
     "headline_placement",
     "empty_block_display",
     "specialist_wording",
+    "contacts",
+    "address",
+    "how_to_find_us",
+    "map",
+    "opening_hours",
 }
 
 # Stored photo names as the pipeline writes them (tests/test_salon_photos.py).
@@ -258,6 +264,13 @@ def test_profile_returns_each_salons_own_values(salon, other_salon):
         "headline_placement": "cover",
         "empty_block_display": "caption",
         "specialist_wording": "general",
+        "contacts": dict.fromkeys(
+            ("phone", "whatsapp", "viber", "telegram", "instagram", "facebook")
+        ),
+        "address": "",
+        "how_to_find_us": "",
+        "map": None,
+        "opening_hours": None,
     }
     assert _get(other_salon) == {
         "about": "Other about",
@@ -271,6 +284,13 @@ def test_profile_returns_each_salons_own_values(salon, other_salon):
         "headline_placement": "card",
         "empty_block_display": "hidden",
         "specialist_wording": "feminine",
+        "contacts": dict.fromkeys(
+            ("phone", "whatsapp", "viber", "telegram", "instagram", "facebook")
+        ),
+        "address": "",
+        "how_to_find_us": "",
+        "map": None,
+        "opening_hours": None,
     }
 
 
@@ -285,12 +305,17 @@ def test_profile_query_count(bilingual_salon, django_assert_num_queries):
         logo=_logo_name(bilingual_salon),
         logo_source_sha256=VALID_SHA256,
     )
+    for weekday in (0, 1):
+        OpeningHours.unscoped_objects.create(
+            salon=bilingual_salon, weekday=weekday, opens=dt.time(9, 0), closes=dt.time(18, 0)
+        )
 
-    # 1 query: the Salon lookup in TenantResolutionMiddleware, which loads the
-    # whole row. Every key is a column of that row: the texts resolve from it
-    # (languages from request.salon), the photo URLs are built from the
+    # 2 queries: the Salon lookup in TenantResolutionMiddleware, which loads
+    # the whole row, and one read of the opening hours (two rows, still one
+    # query). Every other key is a column of that row: the texts resolve from
+    # it (languages from request.salon), the photo URLs are built from the
     # stored names with no storage or DB access, and the view is public (no
     # account or session query).
-    with django_assert_num_queries(1):
+    with django_assert_num_queries(2):
         response = APIClient().get(_profile_url(bilingual_salon), {"lang": "uk"})
     assert response.status_code == 200

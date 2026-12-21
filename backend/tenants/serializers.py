@@ -3,10 +3,26 @@ Tenants API serializers (docs/DECISIONS.md § "Salon look", "Salon APIs";
 § AI assistant: backend, "Salon data for the assistant").
 """
 
+from typing import Any
+
 from rest_framework import serializers
 
 from core.serializers import PhotoURLField, resolve_for_request
+from tenants import contacts, phone_numbers
 from tenants.models import Salon
+
+# The profile's `contacts` keys, each with its link builder; the three numbers
+# are shown in the international format, the account names as stored.
+_CONTACT_NUMBER_LINKS = {
+    "phone": contacts.phone_link,
+    "whatsapp": contacts.whatsapp_link,
+    "viber": contacts.viber_link,
+}
+_CONTACT_ACCOUNT_LINKS = {
+    "telegram": contacts.telegram_link,
+    "instagram": contacts.instagram_link,
+    "facebook": contacts.facebook_link,
+}
 
 
 class SalonInfoSerializer(serializers.ModelSerializer):
@@ -21,11 +37,10 @@ class SalonInfoSerializer(serializers.ModelSerializer):
     view (`palette`, `button_shape`, `heading_font`, raw allowlist keys;
     docs/DECISIONS.md § "Salon look"). Languages and look are never resolved
     by ``?lang=``. The rest of the look is page content and is not here.
-    Every other Salon field stays backend-internal, including the
-    customer-facing contacts (the numbers, the account names, the
-    translatable `address` and `how_to_find_us`) until the profile endpoint
-    returns them (block D's D6); the assistant reads all but
-    `how_to_find_us` through its own tool (that one reaches it in D7).
+    The customer-facing contacts, address, map location and opening hours
+    are page content too: the profile endpoint returns them
+    (SalonProfileSerializer). The assistant reads the contacts and the
+    address through its own tool (`how_to_find_us` reaches it in D7).
 
     `name` and each `{lang_code: string}` item of `assistant_starters`
     resolve to a plain string for the request's ``?lang=`` through
@@ -76,7 +91,20 @@ class SalonProfileSerializer(serializers.ModelSerializer):
     SalonInfoSerializer's `name` does. `cover` and `logo` are absolute storage
     URLs or null (`core.serializers.PhotoURLField`). `cover_focus` is the
     cover's focus point, `{"x": int, "y": int}` in percent, or null when there
-    is no cover. The other fields are the stored values.
+    is no cover. The look fields are the stored values.
+
+    Block D's keys (docs/DECISIONS.md § "Salon look", "Salon APIs"):
+    - `contacts`: the six fixed keys, each null when empty, otherwise
+      `{"value", "url"}`: a number in the `phonenumbers` international format,
+      an account name as stored; the link from tenants/contacts.py.
+    - `address` and `how_to_find_us` resolve for ``?lang=`` like `about`.
+    - `map`: null without coordinates, otherwise the coordinates as JSON
+      numbers and both map links; the Apple Maps label is the salon name
+      resolved for ``?lang=``. The links are built from the Decimals, never
+      from the floats.
+    - `opening_hours`: null without rows, otherwise the rows ordered by
+      weekday with "HH:MM" times, read through the salon's reverse relation
+      in one query (the default manager, so also tenant-filtered).
     """
 
     about = serializers.SerializerMethodField()
@@ -84,6 +112,11 @@ class SalonProfileSerializer(serializers.ModelSerializer):
     cover = PhotoURLField()
     cover_focus = serializers.SerializerMethodField()
     logo = PhotoURLField()
+    contacts = serializers.SerializerMethodField()
+    address = serializers.SerializerMethodField()
+    how_to_find_us = serializers.SerializerMethodField()
+    map = serializers.SerializerMethodField()
+    opening_hours = serializers.SerializerMethodField()
 
     class Meta:
         model = Salon
@@ -99,6 +132,11 @@ class SalonProfileSerializer(serializers.ModelSerializer):
             "headline_placement",
             "empty_block_display",
             "specialist_wording",
+            "contacts",
+            "address",
+            "how_to_find_us",
+            "map",
+            "opening_hours",
         ]
         read_only_fields = fields
 
@@ -112,3 +150,41 @@ class SalonProfileSerializer(serializers.ModelSerializer):
         if not obj.cover:
             return None
         return {"x": obj.cover_focus_x, "y": obj.cover_focus_y}
+
+    def get_contacts(self, obj: Salon) -> dict[str, dict[str, Any] | None]:
+        result: dict[str, dict[str, Any] | None] = {}
+        for field, number_link in _CONTACT_NUMBER_LINKS.items():
+            e164: str = getattr(obj, field)
+            result[field] = (
+                {"value": phone_numbers.international_format(e164), "url": number_link(e164)}
+                if e164
+                else None
+            )
+        for field, account_link in _CONTACT_ACCOUNT_LINKS.items():
+            name: str = getattr(obj, field)
+            result[field] = {"value": name, "url": account_link(name)} if name else None
+        return result
+
+    def get_address(self, obj: Salon) -> str:
+        return resolve_for_request(self.context, obj, "address")
+
+    def get_how_to_find_us(self, obj: Salon) -> str:
+        return resolve_for_request(self.context, obj, "how_to_find_us")
+
+    def get_map(self, obj: Salon) -> dict[str, Any] | None:
+        if obj.latitude is None or obj.longitude is None:
+            return None
+        label = resolve_for_request(self.context, obj, "name")
+        return {
+            "latitude": float(obj.latitude),
+            "longitude": float(obj.longitude),
+            "google_maps_url": contacts.google_maps_link(obj.latitude, obj.longitude),
+            "apple_maps_url": contacts.apple_maps_link(obj.latitude, obj.longitude, label),
+        }
+
+    def get_opening_hours(self, obj: Salon) -> list[dict[str, Any]] | None:
+        rows = [
+            {"weekday": row.weekday, "opens": f"{row.opens:%H:%M}", "closes": f"{row.closes:%H:%M}"}
+            for row in obj.tenants_openinghours_set.order_by("weekday")
+        ]
+        return rows or None

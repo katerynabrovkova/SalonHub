@@ -221,11 +221,10 @@ class Salon(TimeStamped):
 
     # Customer-facing contacts (docs/DECISIONS.md § "Salon look", "Contact
     # fields on `Salon`"): read by the assistant (get_salon_info; all but
-    # the coordinates and how_to_find_us, which reaches it in block D's D7)
-    # and by the email
-    # footer (phone and address); neither public salon endpoint
-    # (salon-info, profile) returns them yet, the profile gets them in block
-    # D's D6. Unlike contact_email, which is alerts-only.
+    # the coordinates and how_to_find_us, which reaches it in block D's D7),
+    # by the email footer (phone and address) and by the public profile
+    # endpoint (tenants/serializers.py; salon-info does not return them).
+    # Unlike contact_email, which is alerts-only.
     # - The three numbers are E.164 or "": clean() normalises them through
     #   tenants/phone_numbers.py, the salon_<field>_format checks below
     #   enforce the shape.
