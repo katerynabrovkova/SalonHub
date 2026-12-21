@@ -29,6 +29,8 @@ enabled it, falling back to the site language, then the salon's main
 language (Stage 18). Prices and times use it whenever it is a platform
 language, enabled or not (agreed 03.12.2026), otherwise the site language.
 For specialist "any", check_availability also returns free_specialists.
+get_salon_info takes `reply_lang` too (Stage 19 D7), for the times of its
+opening hours only: the salon name and texts stay in the site language.
 
 TOOLS maps each tool name to its ToolSpec (what the model sees) and its
 function.
@@ -84,6 +86,16 @@ _LANG_PARAMETER: dict[str, Any] = {
     "description": (
         "Language of your reply (the customer's latest message), for names, prices "
         "and times. Omit to use the site language."
+    ),
+}
+
+# get_salon_info's `lang`: the same parameter, but only the opening hours times
+# follow it (the salon name stays in the site language).
+_SALON_INFO_LANG_PARAMETER: dict[str, Any] = {
+    **_LANG_PARAMETER,
+    "description": (
+        "Language of your reply (the customer's latest message), for the opening "
+        "hours times. Omit to use the site language."
     ),
 }
 
@@ -230,6 +242,8 @@ def get_specialist_info(
         {
             "id": specialist.id,
             "name": _name(salon, specialist, lang=lang, reply_lang=reply_lang),
+            # The site language, like the bio; "" for none.
+            "role": resolve_for_salon(salon, specialist, "role", lang),
             "bio": resolve_for_salon(salon, specialist, "bio", lang),
             "services": [
                 {"id": service.id, "name": _name(salon, service, lang=lang, reply_lang=reply_lang)}
@@ -246,7 +260,37 @@ def get_specialist_info(
     return {"specialists": items}
 
 
-def get_salon_info(*, lang: str) -> dict[str, Any]:
+def _opening_hours(salon: Salon, lang: str) -> list[dict[str, Any]] | None:
+    """
+    The salon's opening hours (Stage 19 D7, shape decided 21.12.2026): None
+    when it has no OpeningHours rows; otherwise exactly seven entries, Monday
+    to Sunday, so the model never has to infer that a missing day is closed.
+    An open day is {"day", "opens", "closes"}, a closed day {"day", "closed":
+    True}. The times in `lang`'s clock format, like a specialist's working
+    hours (the caller passes the reply language, _format_lang). Read in one
+    query through the salon's reverse relation, whose manager is the
+    tenant-scoped default one.
+    """
+    rows = {row.weekday: row for row in salon.tenants_openinghours_set.all()}
+    if not rows:
+        return None
+    days: list[dict[str, Any]] = []
+    for weekday, day in enumerate(WEEKDAY_NAMES):
+        row = rows.get(weekday)
+        if row is None:
+            days.append({"day": day, "closed": True})
+        else:
+            days.append(
+                {
+                    "day": day,
+                    "opens": format_clock(row.opens, lang),
+                    "closes": format_clock(row.closes, lang),
+                }
+            )
+    return days
+
+
+def get_salon_info(*, lang: str, reply_lang: object = None) -> dict[str, Any]:
     salon = _current_salon()
     # Read through the module at call time, never imported by name, so the
     # tool always states booking's actual cutoff.
@@ -266,6 +310,8 @@ def get_salon_info(*, lang: str) -> dict[str, Any]:
         "instagram": salon.instagram,
         "facebook": salon.facebook,
         "address": resolve_for_salon(salon, salon, "address", lang),
+        "how_to_find_us": resolve_for_salon(salon, salon, "how_to_find_us", lang),
+        "opening_hours": _opening_hours(salon, _format_lang(reply_lang, lang)),
     }
 
 
@@ -561,7 +607,7 @@ TOOLS: dict[str, tuple[ToolSpec, Callable[..., dict[str, Any]]]] = {
         ToolSpec(
             name="get_specialist_info",
             description=(
-                "List the salon's specialists with their bio, the services each one "
+                "List the salon's specialists with their role, bio, the services each one "
                 "performs, average rating, review count, and weekly working hours "
                 "per weekday (the regular schedule; days off and bookings are not in "
                 "it). Without specialist_id it returns all of the salon's active "
@@ -587,11 +633,19 @@ TOOLS: dict[str, tuple[ToolSpec, Callable[..., dict[str, Any]]]] = {
             name="get_salon_info",
             description=(
                 "Salon name, timezone, currency, deposit percentage, the cancellation "
-                "and refund rule, and the customer contacts (phone, WhatsApp, Viber, "
-                "Telegram, Instagram, Facebook, address); a contact the salon has not "
-                "filled is an empty string."
+                "and refund rule, the customer contacts (phone, WhatsApp, Viber, "
+                "Telegram, Instagram, Facebook, address), the how to find us hint, and "
+                "the salon's opening hours Monday to Sunday (each day with opens and "
+                "closes, or closed). A contact or hint the salon has not filled is an "
+                "empty string. Opening hours null means the salon has not published "
+                "them: do not guess them, suggest contacting the salon. Opening hours "
+                "are not free times: free times come only from check_availability."
             ),
-            parameters=_NO_PARAMETERS,
+            parameters={
+                "type": "object",
+                "properties": {"lang": _SALON_INFO_LANG_PARAMETER},
+                "additionalProperties": False,
+            },
         ),
         get_salon_info,
     ),

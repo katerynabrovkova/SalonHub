@@ -152,26 +152,6 @@ When an item is done, delete its line here and update its topic section.
   (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
   home page" flag (at most 6, checked by the import), newest first, no
   captions, read-only in admin (decided 14.12.2026). [Salon look]
-- Salon profile fields, in block D: the fixed contact set stored as
-  numbers (E.164, through `phonenumbers`) and account names (the former
-  `Salon.instagram_url` replaced by an Instagram account name, implemented
-  20.12.2026; with no `URLField` left, no `assume_scheme` setting is
-  needed, and the Django 6.0 `URLField` deprecation warnings that the Salon
-  admin form raised in the tests went with it), translatable address, map
-  coordinates with ready Google Maps and Apple Maps links, translatable
-  `how_to_find_us` hint; the new profile keys; the assistant tools
-  (decided 14.12.2026, details decided 19.12.2026). Sub-steps, in order
-  (decided 19.12.2026): D1 `Specialist.role` (implemented 19.12.2026); D2
-  contacts, in two parts: D2a the numbers and D2b the account names, the
-  removal of `instagram_url` and the assistant's contact output (both
-  implemented 20.12.2026); D3 translatable address and `how_to_find_us`
-  (implemented 20.12.2026);
-  D4 coordinates and the link builders
-  (`tenants/contacts.py`, pure functions; implemented 20.12.2026); D5
-  opening hours (implemented 20.12.2026); D6 profile
-  keys (implemented 21.12.2026); D7 assistant tools. Each line of
-  this file is switched to implemented wording in the sub-step that builds
-  it. [Salon look, Localization, Scheduling, AI assistant: backend]
 - Salon import command: one `.xlsx` workbook per salon with its photos
   (the build plan proposes the sheets), stable keys, create or update, full
   model validation and the shared completeness check
@@ -1523,7 +1503,8 @@ Decided 13.11.2026.
   Contacts fieldset as JSON, like the other translatable Salon fields. The
   email footer and `get_salon_info` resolve the address with the usual
   fallback, and so does the profile endpoint for both (implemented
-  21.12.2026); `how_to_find_us` reaches the assistant in D7.
+  21.12.2026), and `get_salon_info` resolves `how_to_find_us` the same way
+  (implemented 21.12.2026, D7).
 - **`Specialist.role`** (decided and implemented 19.12.2026): a
   translatable `JSONField`, `{}` allowed in the DB (the import will
   require it), at most 60 characters per language as the DB check
@@ -1533,8 +1514,9 @@ Decided 13.11.2026.
   alone would surface as a 500); `SpecialistReadSerializer` returns it
   resolved for `?lang=`, `""` when empty, in the specialists list and
   detail. Not in the availability specialists endpoint in Stage 19
-  (whether the booking step shows it is a Stage 20 design question), and
-  not in the assistant tools until D7.
+  (whether the booking step shows it is a Stage 20 design question).
+  `get_specialist_info` returns it like the bio (implemented 21.12.2026,
+  D7).
 - **Opening hours** are salon content (decided 14.12.2026), see
   "Scheduling".
 - **Gallery of works, a new site section required before the pilot:** a grid
@@ -3550,11 +3532,19 @@ register).
   and the translatable `address`): read by the assistant through
   `get_salon_info`. The salon profile endpoint returns them too
   (implemented 21.12.2026). `Salon.contact_email` stays alerts-only.
-- Block D's last sub-step (D7, decided 19.12.2026): the specialist role in
-  `get_specialist_info`; the opening hours and `how_to_find_us` in
-  `get_salon_info`, whose tool description must state that the salon's
-  opening hours are not availability and that free times always come from
-  `check_availability`.
+- Block D's last sub-step (D7, decided 19.12.2026, implemented 21.12.2026):
+  the specialist role in `get_specialist_info`; the opening hours and
+  `how_to_find_us` in `get_salon_info`, whose tool description states that
+  the salon's opening hours are not availability and that free times come
+  only from `check_availability`. The shapes are in "Tools" below. The
+  instructions send questions about the salon's own days and hours to
+  `opening_hours` and about a specialist's to `working_hours`, convey the
+  hint faithfully like the address, write opening hours exactly as the tool
+  does, and name `get_salon_info` among the tools that get the reply
+  language. Known (recorded 22.12.2026): for a salon without opening hours
+  the model now suggests contacting the salon for "do you work on Sunday",
+  where it used to answer from the specialists' working hours; this lasts
+  until block F's import makes the opening hours required.
 - `Salon.assistant_starters`: up to 3 items, each a translation dict of up to
   60 characters per language, validated in `clean()`; exposed resolved per
   `?lang=` in `GET /api/v1/salons/<slug>/` (empty strings omitted). That
@@ -3579,14 +3569,17 @@ or other-salon id gives the same `not_found`. Output is JSON-serializable.
 
 Prices and times are written for the reply (agreed 03.12.2026). The model
 passes the language it replies in as the optional `lang` of
-`list_services`, `get_specialist_info` and `check_availability`; the
-orchestrator hands it to the tool as `reply_lang`. Prices and times use it
+`list_services`, `get_specialist_info`, `check_availability` and, since D7
+(implemented 21.12.2026), `get_salon_info`, where it formats only the
+opening hours times (the salon name and texts stay in the site language);
+the orchestrator hands it to the tool as `reply_lang`. Prices and times use it
 whenever it is one of the four platform languages, even one the salon has
 not enabled (formatting needs no salon content); without it, or with any
 other value, the site language. Money is already written in that price
 format (`format_price`, "300 ₴" / "₴300"), so the model quotes it as it
-is. Clock times meant for the reply (working hours, the `outside_hours`
-ranges and last start, `times` for slots) are in that clock format
+is. Clock times meant for the reply (working hours, the salon's opening
+hours, the `outside_hours` ranges and last start, `times` for slots) are in
+that clock format
 (`format_clock`, "9:00 AM" in English). Slot times stay ISO 8601, because
 the model passes them back to `propose_booking`, and the tools' time inputs
 stay 24-hour `HH:MM`. The tools format what people read themselves, rather
@@ -3601,7 +3594,9 @@ language.
   the site language, like a specialist's bio, never the customer's name
   language; `""` when there is none.
 - **`get_specialist_info`:** without an id, all active specialists of the
-  salon (the description says the list is complete); their active services,
+  salon (the description says the list is complete); their role (since D7,
+  implemented 21.12.2026: resolved for the site language like the bio, with
+  the usual fallback, `""` when empty), their active services,
   average rating and review count (no review texts), and weekly working
   hours per weekday (`{"monday": [{"start", "end"}], ...}`, Monday to
   Sunday, ranges as stored, the times in the reply's clock format, `{}`
@@ -3613,7 +3608,17 @@ language.
   (in the `phonenumbers` international format, as in the emails),
   `telegram`, `instagram`, `facebook` and `address` (resolved for the
   language the model passes, with the usual fallback, since D3), each key
-  always present and `""` when the salon has not filled it.
+  always present and `""` when the salon has not filled it. Since D7
+  (implemented 21.12.2026): `how_to_find_us`, resolved for the site
+  language with the usual fallback, `""` when empty; and `opening_hours`,
+  `null` when the salon has no `OpeningHours` rows (the description says
+  the salon has not published them: do not guess, suggest contacting the
+  salon), otherwise exactly seven entries, Monday to Sunday, so the model
+  never infers that a missing day is closed (decided 21.12.2026): an open
+  day is `{"day", "opens", "closes"}`, a closed day `{"day", "closed":
+  true}`, the day names those of `weekdays` (lowercase English), the times
+  in the reply's clock format like `working_hours` (agreed 21.12.2026:
+  otherwise one English reply would mix "10:00" and "10:00 AM").
 - **`get_faq`:** active items in order.
 - **Names in the customer's language:** tools give service, category and
   specialist names in the language the model passes (`reply_lang`) only when

@@ -222,7 +222,7 @@ def test_email_footer_address_without_email_texts_resolves_for_en_then_the_main_
 # --- the assistant ------------------------------------------------------------------
 
 
-def test_get_salon_info_resolves_the_address_and_leaves_out_how_to_find_us(salon):
+def test_get_salon_info_resolves_the_address(salon):
     salon.name = {"en": "Bella", "uk": "Белла"}
     salon.enabled_languages = ["en", "uk"]
     salon.address = {"en": ADDRESS_EN, "uk": ADDRESS_UK}
@@ -233,7 +233,6 @@ def test_get_salon_info_resolves_the_address_and_leaves_out_how_to_find_us(salon
         result = get_salon_info(lang="uk")
 
     assert result["address"] == ADDRESS_UK
-    assert "how_to_find_us" not in result
 
 
 def test_get_salon_info_address_falls_back_to_the_main_language(salon):

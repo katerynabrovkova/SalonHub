@@ -221,7 +221,7 @@ class Salon(TimeStamped):
 
     # Customer-facing contacts (docs/DECISIONS.md § "Salon look", "Contact
     # fields on `Salon`"): read by the assistant (get_salon_info; all but
-    # the coordinates and how_to_find_us, which reaches it in block D's D7),
+    # the coordinates),
     # by the email footer (phone and address) and by the public profile
     # endpoint (tenants/serializers.py; salon-info does not return them).
     # Unlike contact_email, which is alerts-only.

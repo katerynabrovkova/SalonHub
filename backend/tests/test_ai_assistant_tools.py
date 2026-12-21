@@ -213,6 +213,7 @@ def test_get_specialist_info_lists_active_specialists_with_active_services_and_r
         {
             "id": active.id,
             "name": "Jane",
+            "role": "",
             "bio": "",
             "services": [{"id": service.id, "name": "Manicure"}],
             "average_rating": 4.0,

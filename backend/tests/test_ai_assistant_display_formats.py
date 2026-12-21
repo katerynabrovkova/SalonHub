@@ -31,7 +31,8 @@ def test_free_times_are_quoted_from_times(salon):
 
     assert (
         "Write each free time exactly as check_availability writes it in times, never "
-        "from the ISO value; write working hours exactly as the tools write them." in system
+        "from the ISO value; write working hours and opening hours exactly as the tools "
+        "write them." in system
     )
 
 
@@ -39,8 +40,8 @@ def test_the_reply_language_goes_to_the_tools_for_names_prices_and_times(salon):
     system = build_system_instructions(salon=salon, now=NOW, lang="uk")
 
     assert (
-        "Pass that language as lang to list_services, get_specialist_info and "
-        "check_availability when they accept it: names, prices and times come back "
+        "Pass that language as lang to list_services, get_specialist_info, get_salon_info "
+        "and check_availability when they accept it: names, prices and times come back "
         "written for your reply." in system
     )
 

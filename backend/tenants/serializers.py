@@ -39,8 +39,8 @@ class SalonInfoSerializer(serializers.ModelSerializer):
     by ``?lang=``. The rest of the look is page content and is not here.
     The customer-facing contacts, address, map location and opening hours
     are page content too: the profile endpoint returns them
-    (SalonProfileSerializer). The assistant reads the contacts and the
-    address through its own tool (`how_to_find_us` reaches it in D7).
+    (SalonProfileSerializer). The assistant reads the contacts, the address,
+    the hint and the opening hours through its own tool.
 
     `name` and each `{lang_code: string}` item of `assistant_starters`
     resolve to a plain string for the request's ``?lang=`` through

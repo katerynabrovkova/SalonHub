@@ -201,7 +201,9 @@ def test_check_availability_free_specialist_names_follow_reply_lang(salon, nails
 # --- Specs -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["list_services", "get_specialist_info", "check_availability"])
+@pytest.mark.parametrize(
+    "name", ["list_services", "get_specialist_info", "check_availability", "get_salon_info"]
+)
 def test_name_tools_take_an_optional_supported_lang(name):
     spec, _function = TOOLS[name]
 
@@ -212,7 +214,7 @@ def test_name_tools_take_an_optional_supported_lang(name):
     assert "lang" not in spec.parameters.get("required", [])
 
 
-@pytest.mark.parametrize("name", ["get_salon_info", "get_faq"])
+@pytest.mark.parametrize("name", ["get_faq"])
 def test_other_tools_take_no_lang(name):
     spec, _function = TOOLS[name]
 
