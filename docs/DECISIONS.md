@@ -612,6 +612,23 @@ When an item is done, delete its line here and update its topic section.
 - If a shared cache (CDN) is ever put in front of HTML pages, it must not
   share a page across different `site_theme` cookie values (decided 06.12.2026). [Frontend: Design system]
 
+### Stage 24 (production-readiness audit)
+
+- Malformed input that still answers 500 (added 22.12.2026). [Catalog API,
+  Specialists, Scheduling, Booking, Identity, Django admin, Payments,
+  Assistant]
+  - Public: the first and last possible dates (`0001-01-01`, `9999-12-31`)
+    in both availability endpoints; the assistant's `check_availability`
+    raises on them too.
+  - Public: a codec that is not a text encoding as the `charset` of the
+    Content-Type header (`hex`, `rot13`).
+  - A lone surrogate (`"\ud800"`) in the `language` and `source` fields.
+  - Staff write API: a NUL character or a lone surrogate in a translated
+    text; a `duration_minutes` too large for the DB column.
+  - Django admin: a NUL in a list filter (`?role__exact=%00`).
+  - Payment webhook body: deeply nested JSON and numbers of more than 4300
+    digits.
+
 ### Stage 25 (pilot launch)
 
 - Before the first paid salon: check with a Georgian accountant how the
