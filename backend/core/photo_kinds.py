@@ -18,6 +18,8 @@ class PhotoKind(StrEnum):
     COVER = "cover"
     LOGO = "logo"
     SPECIALIST = "specialist"
+    GALLERY = "gallery"
+    BEFORE = "before"
 
 
 @dataclass(frozen=True)
@@ -31,4 +33,6 @@ PHOTO_SPECS: dict[PhotoKind, PhotoSpec] = {
     PhotoKind.COVER: PhotoSpec(max_side=2400, image_format="WEBP", extension="webp"),
     PhotoKind.SPECIALIST: PhotoSpec(max_side=800, image_format="WEBP", extension="webp"),
     PhotoKind.LOGO: PhotoSpec(max_side=512, image_format="PNG", extension="png"),
+    PhotoKind.GALLERY: PhotoSpec(max_side=1600, image_format="WEBP", extension="webp"),
+    PhotoKind.BEFORE: PhotoSpec(max_side=1600, image_format="WEBP", extension="webp"),
 }

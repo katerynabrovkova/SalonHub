@@ -43,7 +43,13 @@ from core.photos import (
 MIB = 1024 * 1024
 RED = (220, 30, 30)
 BLUE = (30, 30, 220)
-EXPECTED_FORMAT = {PhotoKind.COVER: "WEBP", PhotoKind.SPECIALIST: "WEBP", PhotoKind.LOGO: "PNG"}
+EXPECTED_FORMAT = {
+    PhotoKind.COVER: "WEBP",
+    PhotoKind.SPECIALIST: "WEBP",
+    PhotoKind.LOGO: "PNG",
+    PhotoKind.GALLERY: "WEBP",
+    PhotoKind.BEFORE: "WEBP",
+}
 
 
 # --- helpers ---------------------------------------------------------------------------
