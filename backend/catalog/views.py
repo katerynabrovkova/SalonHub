@@ -25,6 +25,7 @@ from catalog.serializers import (
 from catalog.services import soft_delete_category, soft_delete_service
 from core.i18n import SUPPORTED_LANGUAGES
 from core.permissions import IsSalonStaff
+from core.query_params import filter_by_id
 from core.tenancy import get_current_salon_id
 
 
@@ -146,10 +147,7 @@ class ServiceCategoryDetailView(
 class ServiceListCreateView(_ServiceSerializerMixin, _CatalogViewMixin, generics.ListCreateAPIView):
     def get_queryset(self) -> QuerySet[Service]:
         queryset = self._apply_visibility(Service.objects.select_related("category"))
-        category_id = self.request.query_params.get("category")
-        if category_id and category_id.isdigit():
-            queryset = queryset.filter(category_id=category_id)
-        return queryset
+        return filter_by_id(queryset, "category_id", self.request.query_params.get("category"))
 
     def perform_create(self, serializer: BaseSerializer) -> None:
         serializer.save(salon_id=get_current_salon_id())

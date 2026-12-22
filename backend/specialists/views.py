@@ -16,6 +16,7 @@ from rest_framework.serializers import BaseSerializer
 
 from accounts.authentication import OPTIONAL_COOKIE_AUTHENTICATION_CLASSES
 from core.permissions import IsSalonStaff
+from core.query_params import filter_by_id
 from core.tenancy import get_current_salon_id
 from specialists.models import Specialist
 from specialists.serializers import (
@@ -108,9 +109,7 @@ class SpecialistListCreateView(
 ):
     def get_queryset(self) -> QuerySet[Specialist]:
         queryset = self._apply_visibility(Specialist.objects.all())
-        service_id = self.request.query_params.get("service")
-        if service_id and service_id.isdigit():
-            queryset = queryset.filter(services__id=service_id)
+        queryset = filter_by_id(queryset, "services__id", self.request.query_params.get("service"))
         return self._with_card_annotations(queryset)
 
     def perform_create(self, serializer: BaseSerializer) -> None:
