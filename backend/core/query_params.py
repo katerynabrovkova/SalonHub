@@ -5,7 +5,7 @@ so a malformed or oversized value never reaches the database or int().
 
 from enum import Enum
 
-from django.db.models import BigIntegerField, Model, QuerySet
+from django.db.models import BigIntegerField, Model, Q, QuerySet
 
 # The largest value of an id column (every model uses BigAutoField).
 MAX_ID = BigIntegerField.MAX_BIGINT
@@ -39,12 +39,16 @@ def parse_id_param(raw: str | None) -> int | IdParam:
     return value if value <= MAX_ID else IdParam.NO_MATCH
 
 
-def filter_by_id[M: Model](queryset: QuerySet[M], field: str, raw: str | None) -> QuerySet[M]:
+def filter_by_id[M: Model](
+    queryset: QuerySet[M], field: str, raw: str | None, *, only: Q | None = None
+) -> QuerySet[M]:
     """`queryset` filtered by the id in the query parameter value `raw`:
-    unchanged when there is no usable value, empty when no row can match."""
+    unchanged when there is no usable value, empty when no row can match.
+    `only` is one more condition, applied only together with a real id: the
+    unfiltered list never sees it."""
     parsed = parse_id_param(raw)
     if parsed is IdParam.NO_FILTER:
         return queryset
     if parsed is IdParam.NO_MATCH:
         return queryset.none()
-    return queryset.filter(**{field: parsed})
+    return queryset.filter(only or Q(), **{field: parsed})
