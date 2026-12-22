@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "payments",
     "notifications",
     "reviews",
+    "gallery",
     "ai_assistant",
 ]
 
