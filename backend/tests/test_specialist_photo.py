@@ -195,6 +195,7 @@ def test_photo_path_outside_own_salon_specialist_folder_is_rejected(
         ),
         pytest.param(lambda own, other: f"salons/{own.id}/specialist/{HEX32}0.webp", id="33_hex"),
         pytest.param(lambda own, other: f"salons/{own.id}/specialist/{HEX32}", id="no_extension"),
+        pytest.param(lambda own, other: _photo_name(own.id) + "/../x", id="dot_dot_suffix"),
     ],
 )
 def test_photo_name_not_in_the_pipeline_format_is_rejected(

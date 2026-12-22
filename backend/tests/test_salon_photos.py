@@ -239,6 +239,10 @@ def test_photo_path_outside_own_folder_is_rejected(
             lambda field, own, other, ext: f"salons/{own.id}/{field}/{HEX32}",
             id="no_extension",
         ),
+        pytest.param(
+            lambda field, own, other, ext: f"salons/{own.id}/{field}/{HEX32}.{ext}/../x",
+            id="dot_dot_suffix",
+        ),
     ],
 )
 def test_photo_name_not_in_the_pipeline_format_is_rejected(
