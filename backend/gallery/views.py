@@ -5,11 +5,14 @@ Gallery API views (docs/DECISIONS.md § "Salon look", "Gallery of works").
 from django.db.models import QuerySet
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from accounts.views import PublicEndpointMixin
 from gallery.models import GalleryItem
 from gallery.serializers import GalleryWorkSerializer
-from gallery.services import filter_works, visible_works
+from gallery.services import filter_works, home_works, visible_works
 
 
 class GalleryListView(PublicEndpointMixin, generics.ListAPIView):
@@ -27,3 +30,17 @@ class GalleryListView(PublicEndpointMixin, generics.ListAPIView):
         return filter_works(
             visible_works(), category=params.get("category"), specialist=params.get("specialist")
         )
+
+
+class GalleryHomeView(PublicEndpointMixin, APIView):
+    """
+    Public works for the home page (`GET /api/v1/salons/<slug>/gallery/home/`):
+    a plain list of 0 to 6 works, not paginated. Like the list, it answers
+    even when `show_gallery` is off.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request: Request, *args: object, **kwargs: object) -> Response:
+        serializer = GalleryWorkSerializer(home_works(), many=True, context={"request": request})
+        return Response(serializer.data)
