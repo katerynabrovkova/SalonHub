@@ -95,3 +95,7 @@ class GalleryItem(TenantScopedModel, TimeStamped):
         indexes = [
             models.Index(fields=["salon", "-created_at", "-id"], name="galleryitem_newest_idx"),
         ]
+
+    def __str__(self) -> str:
+        # The id only: naming the service would cost a query.
+        return f"Work {self.pk}"
