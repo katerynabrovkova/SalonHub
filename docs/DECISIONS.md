@@ -152,8 +152,9 @@ When an item is done, delete its line here and update its topic section.
   onboarding]
 - Gallery of works backend: service (`PROTECT`) and optional specialist
   (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
-  home page" flag (at most 6, checked by the import), newest first, no
-  captions, read-only in admin (decided 14.12.2026). [Salon look]
+  home page" flag, newest first, no captions, read-only in admin (decided
+  14.12.2026); a new `gallery` app and three public endpoints (decided
+  22.12.2026, not built yet). [Salon look]
 - Salon import command: one `.xlsx` workbook per salon with its photos
   (the build plan proposes the sheets), stable keys, create or update, full
   model validation and the shared completeness check
@@ -198,6 +199,27 @@ When an item is done, delete its line here and update its topic section.
   day is removed. Until then the admin accepts such hours and availability
   offers those slots (decided 22.12.2026). [Scheduling, Django admin, Salon
   onboarding]
+- In block F (the import): refuse more than 6 gallery items flagged for the
+  home page, with a test; the DB does not check it (decided 14.12.2026).
+  [Salon onboarding, Salon look]
+- In block F (the import): require the main photo of every gallery item; the
+  DB allows `""` (added 22.12.2026). [Salon look, Salon onboarding]
+- In block F (the import): row order versus "newest first". `created_at` is
+  set row by row, so the last row of the sheet would show first; decide
+  whether the import writes the rows in reverse or the template explains the
+  order (added 22.12.2026). [Salon look, Salon onboarding]
+- In block F (the import): decide whether to refuse a gallery item whose
+  specialist does not perform its service (added 22.12.2026). [Salon look,
+  Salon onboarding]
+- In block F (the import): removing a client's photo on request must be
+  quick, since the only way is to remove its row and re-import (added
+  22.12.2026). [Django admin, Salon onboarding]
+- Id filters in query parameters, a separate commit before the gallery list
+  endpoint (decided 22.12.2026): `services/?category=²` and
+  `specialists/?service=²` answer 500, because `"²".isdigit()` is true but
+  it is not a valid id. One shared id parser, used everywhere in the backend
+  the same pattern is found and by the gallery filters; it also covers a
+  numeric id too large for the DB column. [Catalog API, Specialists]
 - `Salon.slot_granularity_minutes` one of 5, 10, 15, 20, 30, 60 and
   `Service.duration_minutes` at least 5 and a multiple of 5, both as DB
   checks (decided 14.12.2026). [Scheduling]
@@ -389,6 +411,23 @@ When an item is done, delete its line here and update its topic section.
 - Where customer replies to booking and reminder emails go: `Reply-To` set
   to the salon's `contact_email`, or a clear "do not reply, contact us via
   ..." line in the email (added 14.12.2026). [Notifications]
+- Whether a specialist's page shows her works when `show_gallery` is off
+  (added 22.12.2026). [Salon look]
+- How the page knows that a specialist has works (the design shows them only
+  when there is at least one): a request per specialist, or a new field in
+  the specialist API (added 22.12.2026). [Salon look, Specialists]
+- Loading more works on the "Роботи" page: not designed (added 22.12.2026).
+  [Salon look]
+- The empty result when the category and specialist filters together match no
+  work: not designed (added 22.12.2026). [Salon look]
+- The before/after slider when the two photos have different proportions; the
+  API returns no width or height (added 22.12.2026). [Salon look]
+- The work viewer's booking action: `docs/design/booking.md` (line 6) has a
+  time button that goes straight to confirmation, `docs/design/home.md`
+  (line 41) only "Записатися на цю послугу" (added 22.12.2026). [Salon look,
+  Booking UI]
+- Whether `GET reviews/` keeps returning the names of inactive specialists:
+  it does today, while the gallery hides them (added 22.12.2026). [Reviews]
 
 #### Frontend error handling (found 17.11.2026, fix with the Stage 20 redesign at the latest)
 
@@ -839,7 +878,10 @@ Re-check each item after the Stage 20 widget redesign.
   `Specialist` admins) leaves the file input out of the form and shows an
   image of the storage URL, or "—" without a photo; the photo's focus point
   and source hash are read-only too. An admin upload button may be added
-  later, through the same photo pipeline.
+  later, through the same photo pipeline. Gallery items cannot be deleted in
+  admin either (decided 22.12.2026): a deleted work would come back with the
+  next import. Removing a client's photo means removing its row from the
+  salon's file and re-importing.
 - **Account change form: `email` is read-only** (the add form is not). A hand
   edit would skip lowercasing and leave `email_verified_at` claiming an
   unproven address; clients change email through the verified flow.
@@ -1162,7 +1204,8 @@ Decided 13.11.2026.
     the completeness check on everything it writes.
   - **Stable keys:** categories, services, specialists and gallery items
     carry a key, stored in the DB and unique per salon; the import matches
-    rows by key, never by name.
+    rows by key, never by name. The key is added to all four models in
+    block F, not with the gallery model (decided 22.12.2026).
   - **Rows missing from the file:** categories, services and specialists
     are deactivated, gallery items are deleted with their files.
     Deactivating categories and services is allowed even with bookings
@@ -1560,7 +1603,57 @@ Decided 13.11.2026.
   name is not shown and she is not in the specialist filter; "newest" means
   time added, and the gallery is sorted newest first; the at-most-6 rule is
   checked by the import, not the DB; photos have no captions (the service
-  name, and the specialist if any, label each photo).
+  name, and the specialist if any, label each photo). Model and API decided
+  22.12.2026, not built yet:
+  - **Model:** `GalleryItem` in a new `gallery` app, because it depends on
+    both `catalog` and `specialists` and belongs to neither. Fields:
+    `service`, `specialist` (nullable), `show_on_home` (default off),
+    `photo` and `before_photo`, each photo with its own focus point and
+    source hash, under the photo kinds `gallery` and `before`. Ordering
+    `-created_at, -id`; one index on `(salon, -created_at, -id)`; the
+    `(id, salon)` unique constraint; four checks per photo (focus x range,
+    focus y range, a hash exactly when there is a photo, the path in the
+    row's own salon folder for that kind). Deleting a specialist nulls only
+    `specialist`, never `salon`: Django runs that update, and the composite
+    FK is not checked while `specialist` is null.
+  - **The main photo may be `""` in the DB:** `set_photo` needs a saved row,
+    so a row exists for a moment without its photo. The API never returns or
+    counts such a row, and takes no filter option from it.
+  - **Endpoints:** three, under `/api/v1/salons/<slug>/`, public (no
+    authentication), GET only, no detail endpoint. Separate because the home
+    page does not need the filters and the filters do not change from page
+    to page. Query counts exclude the middleware's salon lookup.
+    - `gallery/?category=&specialist=&page=&page_size=`: the standard page
+      (20, max 100); `count` follows the filters. Two queries.
+    - `gallery/home/`: a plain list of 0 to 6 works. One query.
+    - `gallery/filters/`: `{"categories": [{id, name}], "specialists":
+      [{id, name}]}`, only those with at least one work the API returns; the
+      two lists do not narrow each other. Two queries.
+  - **One work** is `id`, `photo`, `photo_focus`, `before_photo`,
+    `before_photo_focus`, `service` (`{id, name, is_active}`) and
+    `specialist` (`{id, name}` or `null`). Photos are absolute URLs, a focus
+    is `{"x", "y"}` in percent; without a "before" photo both its keys are
+    `null`. Names resolve for `?lang=`.
+  - **Order:** `-created_at, -id` in the list and on the home page; `id`
+    breaks ties.
+  - **Home selection:** the flagged works only, even when fewer than 6; when
+    none is flagged, the 6 newest. If more than 6 are flagged (the DB does
+    not prevent it), the 6 newest flagged.
+  - **Inactive service:** the work stays, with the service name and
+    `service.is_active` false. The booking button follows only this flag,
+    not the category, as booking does.
+  - **Inactive category:** its works stay in the unfiltered list, but it is
+    not a filter option and filtering by it gives an empty list.
+  - **Inactive specialist:** `specialist` is `null`, the same as when none is
+    set; filtering by her id gives an empty list.
+  - **Filter ids:** an unknown id, another salon's id and an inactive row's
+    id give the same 200 with an empty list, so they cannot be told apart. A
+    numeric id too large for the DB column counts as unknown; a non-numeric
+    value is ignored, as in the Catalog API.
+  - **Specialist who no longer performs the service:** the work still shows
+    her; the booking page already has a notice for this pair.
+  - **`show_gallery` off:** the API still answers. The flag is a display
+    setting, not a privacy control.
 - **The design system is built on variables** (colour, font, button shape,
   and the visitor's light/dark), so the per-salon settings plug into every page and further
   templates can be added later without reworking the pages.
