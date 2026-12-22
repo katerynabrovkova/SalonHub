@@ -558,7 +558,12 @@ When an item is done, delete its line here and update its topic section.
 - A safe way to load the demo salon on the production server: the salon
   import of the demo workbook, the reduced `seed_bella_demo` (demo reviews)
   and `reset_bella_demo`, for the demo salon only. [Demo salon]
-- Photo storage in production. [Salon onboarding]
+- Photo storage in production. The storage or proxy that serves the photos
+  must send `Content-Type` `image/webp` for photos and `image/png` for logos,
+  `X-Content-Type-Options: nosniff`, and never `Content-Disposition:
+  attachment`. Still to be decided: `Cache-Control` (a long lifetime is
+  faster, but a photo removed at a client's request could stay in caches)
+  (added 23.12.2026). [Salon onboarding]
 - Keep Pillow updated: it parses untrusted files (added 14.12.2026).
   [Salon onboarding]
 - Where salon import folders live on the server (added 14.12.2026).

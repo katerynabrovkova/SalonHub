@@ -7,6 +7,7 @@ docs/DECISIONS.md before changing anything here.
 """
 
 import datetime as dt
+import mimetypes
 import re
 from pathlib import Path
 
@@ -128,6 +129,8 @@ STATIC_URL = "static/"
 # HOST_BACKEND_PORT.
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 MEDIA_URL = env("MEDIA_URL")
+# Python 3.12 does not know WebP, so photos were served as octet-stream and downloaded.
+mimetypes.add_type("image/webp", ".webp")
 
 # Setting STORAGES replaces Django's default, so both keys are listed.
 # Production photo storage is decided in Stage 23.
