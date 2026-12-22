@@ -1,12 +1,12 @@
 from django.contrib import admin
 
-from core.admin import PhotoPreviewAdminMixin, SalonScopedAdmin
+from core.admin import PhotoPreviewAdminMixin, ProtectedReasonAdminMixin, SalonScopedAdmin
 from core.i18n import resolve_display_name
 from specialists.models import Specialist, SpecialistService, TimeOff, WorkingHours
 
 
 @admin.register(Specialist)
-class SpecialistAdmin(PhotoPreviewAdminMixin, SalonScopedAdmin):
+class SpecialistAdmin(PhotoPreviewAdminMixin, ProtectedReasonAdminMixin, SalonScopedAdmin):
     list_display = ("salon", "resolved_name")
 
     @admin.display(description="name")

@@ -6,7 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.http import HttpRequest
 
 from accounts.models import Account, Customer, User
-from core.admin import SalonScopedAdmin, TenantBoundModelForm
+from core.admin import ProtectedReasonAdminMixin, SalonScopedAdmin, TenantBoundModelForm
 
 
 @admin.register(User)
@@ -48,7 +48,7 @@ def _is_linked(customer: Customer) -> bool:
 
 
 @admin.register(Customer)
-class CustomerAdmin(SalonScopedAdmin):
+class CustomerAdmin(ProtectedReasonAdminMixin, SalonScopedAdmin):
     list_display = ("salon", "name", "email", "phone")
 
     def get_readonly_fields(self, request: HttpRequest, obj: Customer | None = None) -> Any:

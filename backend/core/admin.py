@@ -92,6 +92,33 @@ def _preview_display(field: PhotoField) -> Callable[[Model], str]:
     return preview
 
 
+class ProtectedReasonAdminMixin(admin.ModelAdmin):
+    """
+    A delete refused because of protected rows names those rows. For admins
+    whose objects are protected by rows with a read-only admin (a service by
+    its appointments and gallery works): Django counts each such row as a
+    missing permission and shows that message first, which hides the reason.
+
+    Changes only the explanation: Django's delete page and bulk action delete
+    nothing while any row is protected, whatever the permissions. When
+    nothing is protected, Django's result is returned as it is.
+
+    Not on SalonAdmin: salons are never deleted in admin, and a list of
+    protected rows would suggest that clearing them is enough.
+
+    A ModelAdmin subclass for the same reason as PhotoPreviewAdminMixin; it
+    goes before the admin's main base class.
+    """
+
+    def get_deleted_objects(
+        self, objs: Any, request: HttpRequest
+    ) -> tuple[list[Any], dict[Any, Any], set[Any], list[Any]]:
+        to_delete, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        if protected:
+            perms_needed = set()
+        return to_delete, model_count, perms_needed, protected
+
+
 class ReadOnlyAdminMixin:
     """
     Blocks all mutation regardless of superuser status. Deliberately leaves

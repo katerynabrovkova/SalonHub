@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from catalog.models import Service, ServiceCategory
-from core.admin import SalonScopedAdmin
+from core.admin import ProtectedReasonAdminMixin, SalonScopedAdmin
 from core.i18n import resolve_display_name
 
 
@@ -19,7 +19,7 @@ class ServiceCategoryAdmin(SalonScopedAdmin):
 
 
 @admin.register(Service)
-class ServiceAdmin(SalonScopedAdmin):
+class ServiceAdmin(ProtectedReasonAdminMixin, SalonScopedAdmin):
     list_display = (
         "salon",
         "resolved_name",
