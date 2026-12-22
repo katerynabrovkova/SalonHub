@@ -4,8 +4,10 @@ Gallery service layer (docs/DECISIONS.md § "Salon look", "Gallery of works").
 
 from django.db.models import Q, QuerySet
 
+from catalog.models import ServiceCategory
 from core.query_params import filter_by_id
 from gallery.models import GalleryItem
+from specialists.models import Specialist
 
 HOME_WORKS_LIMIT = 6
 
@@ -42,3 +44,18 @@ def filter_works(
         works, "service__category_id", category, only=Q(service__category__is_active=True)
     )
     return filter_by_id(works, "specialist_id", specialist, only=Q(specialist__is_active=True))
+
+
+def filter_categories() -> QuerySet[ServiceCategory]:
+    """
+    The options of the category filter: the active categories with at least
+    one visible work, in the model's order, as in the categories endpoint.
+    """
+    return ServiceCategory.objects.filter(
+        is_active=True, id__in=visible_works().values("service__category_id")
+    )
+
+
+def filter_specialists() -> QuerySet[Specialist]:
+    """The same for the specialist filter, in the specialists endpoint's order."""
+    return Specialist.objects.filter(is_active=True, id__in=visible_works().values("specialist_id"))

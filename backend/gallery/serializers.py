@@ -7,8 +7,10 @@ from typing import Any
 
 from rest_framework import serializers
 
+from catalog.models import ServiceCategory
 from core.serializers import PhotoURLField, resolve_for_request
 from gallery.models import GalleryItem
+from specialists.models import Specialist
 
 
 class GalleryWorkSerializer(serializers.ModelSerializer):
@@ -68,3 +70,14 @@ class GalleryWorkSerializer(serializers.ModelSerializer):
             "id": specialist.id,
             "name": resolve_for_request(self.context, specialist, "name"),
         }
+
+
+class GalleryFilterOptionSerializer(serializers.Serializer):
+    """One option of a filter, a category or a specialist: `{id, name}`, the
+    name resolved for the request's ``?lang=``."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.SerializerMethodField()
+
+    def get_name(self, obj: ServiceCategory | Specialist) -> str:
+        return resolve_for_request(self.context, obj, "name")

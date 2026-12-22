@@ -11,8 +11,14 @@ from rest_framework.views import APIView
 
 from accounts.views import PublicEndpointMixin
 from gallery.models import GalleryItem
-from gallery.serializers import GalleryWorkSerializer
-from gallery.services import filter_works, home_works, visible_works
+from gallery.serializers import GalleryFilterOptionSerializer, GalleryWorkSerializer
+from gallery.services import (
+    filter_categories,
+    filter_specialists,
+    filter_works,
+    home_works,
+    visible_works,
+)
 
 
 class GalleryListView(PublicEndpointMixin, generics.ListAPIView):
@@ -44,3 +50,26 @@ class GalleryHomeView(PublicEndpointMixin, APIView):
     def get(self, request: Request, *args: object, **kwargs: object) -> Response:
         serializer = GalleryWorkSerializer(home_works(), many=True, context={"request": request})
         return Response(serializer.data)
+
+
+class GalleryFiltersView(PublicEndpointMixin, APIView):
+    """
+    Public filter options for the works page (`GET
+    /api/v1/salons/<slug>/gallery/filters/`): the categories and specialists
+    that find at least one work in the list. The two do not narrow each other.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request: Request, *args: object, **kwargs: object) -> Response:
+        context = {"request": request}
+        return Response(
+            {
+                "categories": GalleryFilterOptionSerializer(
+                    filter_categories(), many=True, context=context
+                ).data,
+                "specialists": GalleryFilterOptionSerializer(
+                    filter_specialists(), many=True, context=context
+                ).data,
+            }
+        )
