@@ -50,6 +50,7 @@ from booking import services as booking_services
 from catalog.models import Service, ServiceCategory
 from core.formatting import format_clock, format_price
 from core.i18n import SUPPORTED_LANGUAGES, resolve_for_salon
+from core.query_params import parse_id_param
 from core.tenancy import TenantContextMissingError, get_current_salon_id
 from payments.services import compute_deposit_breakdown
 from scheduling.services import (
@@ -117,12 +118,8 @@ def _parse_id(value: int | str | None) -> int | None:
     """A positive integer id from model input, or None for anything else."""
     if isinstance(value, bool):
         return None
-    if isinstance(value, int):
-        return value if value > 0 else None
-    if isinstance(value, str) and value.isascii() and value.isdigit():
-        parsed = int(value)
-        return parsed if parsed > 0 else None
-    return None
+    parsed = parse_id_param(value) if isinstance(value, str) else value
+    return parsed if isinstance(parsed, int) and parsed > 0 else None
 
 
 def _parse_date(value: object) -> dt.date | None:

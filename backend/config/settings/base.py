@@ -208,6 +208,13 @@ REST_FRAMEWORK = {
         "accounts.authentication.AccountJWTCookieAuthentication",
         "accounts.authentication.AccountJWTAuthentication",
     ],
+    # DRF's defaults, with a JSON parser that refuses infinite numbers and
+    # too deep nesting (core/parsers.py).
+    "DEFAULT_PARSER_CLASSES": [
+        "core.parsers.SafeJSONParser",
+        "rest_framework.parsers.FormParser",
+        "rest_framework.parsers.MultiPartParser",
+    ],
     # Fixed default page size, overridable up to a capped maximum
     # (docs/ARCHITECTURE.md § 13, core/pagination.py).
     "DEFAULT_PAGINATION_CLASS": "core.pagination.DefaultPagination",

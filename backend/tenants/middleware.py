@@ -46,7 +46,12 @@ class TenantResolutionMiddleware:
         if match is None:
             return self.get_response(request)
 
-        salon = Salon.objects.filter(slug=match.group("slug"), is_active=True).first()
+        slug = match.group("slug")
+        if "\0" in slug:
+            # PostgreSQL text cannot hold a NUL, so no salon can match.
+            return HttpResponseNotFound()
+
+        salon = Salon.objects.filter(slug=slug, is_active=True).first()
         if salon is None:
             return HttpResponseNotFound()
 

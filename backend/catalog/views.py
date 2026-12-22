@@ -79,6 +79,9 @@ class _CatalogViewMixin:
         if not (wants_inactive and self._is_staff_here()):
             queryset = queryset.filter(is_active=True)
         search = request.query_params.get("search")
+        if search and "\0" in search:
+            # PostgreSQL text cannot hold a NUL, so no name can match.
+            return queryset.none()
         if search:
             # `name` is a translatable JSONField (Stage 11.5 sub-step 1): a
             # plain `name__icontains` matches the serialized JSON text —
