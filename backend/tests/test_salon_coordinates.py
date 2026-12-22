@@ -18,7 +18,7 @@ savepoint and asserts the constraint name, so a failure from another
 constraint can't satisfy it.
 
 Not here: the link builders (tests/test_salon_contact_links.py), the profile
-keys (D6), the seed (no coordinates).
+keys (tests/test_salon_profile_contact_keys.py), the seed (no coordinates).
 """
 
 from decimal import Decimal

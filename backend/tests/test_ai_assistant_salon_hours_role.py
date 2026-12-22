@@ -1,8 +1,8 @@
 """
 Stage 19 block D, sub-step D7: the assistant tools gain the salon's opening
 hours, the "how to find us" hint and the specialist role (docs/DECISIONS.md
-§ AI assistant: backend, "Salon data for the assistant" and "Tools"; the D7
-register line; the opening hours shape decided 21.12.2026).
+§ AI assistant: backend, "Salon data for the assistant" and "Tools"; the
+opening hours shape decided 21.12.2026).
 
 - get_salon_info `opening_hours`: null when the salon has no OpeningHours
   rows; otherwise exactly seven entries, Monday to Sunday, so the model never
@@ -98,8 +98,9 @@ def test_get_salon_info_without_hours_or_hint_is_null_and_empty(salon):
 def test_get_salon_info_opening_hours_list_all_seven_days_in_order(
     salon, site_lang, reply_lang, monday, wednesday, sunday
 ):
-    # Created out of weekday order, so an order by id fails. The times are in
-    # the reply language's clock format (core.formatting.format_clock).
+    # Created out of weekday order: each row must land on its own weekday,
+    # whatever order the rows are read in. The times are in the reply
+    # language's clock format (core.formatting.format_clock).
     enable_uk(salon)
     _hours(salon, 6, dt.time(11, 0), dt.time(16, 45))
     _hours(salon, 0, dt.time(9, 0), dt.time(18, 0))

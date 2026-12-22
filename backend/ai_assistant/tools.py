@@ -9,9 +9,10 @@ bound tenant context (core.tenancy.tenant_context); no tool takes a salon
 argument. Money comes only from payments.services.compute_deposit_breakdown,
 written in the reply language's price format (core.formatting.format_price,
 "40 ₴" / "₴40") so the model quotes it as it is; clock times meant for the
-reply (working hours, outside_hours ranges, and `times` for every listed
-slot) in its clock format (format_clock, "2:30 PM" in English). Slot times
-themselves stay ISO 8601: the model passes them back to propose_booking.
+reply (working hours, the salon's opening hours, outside_hours ranges and
+last start, and `times` for every listed slot) in its clock format
+(format_clock, "2:30 PM" in English). Slot times themselves stay ISO 8601:
+the model passes them back to propose_booking.
 An unknown or another salon's id returns NOT_FOUND; tools never raise on bad
 model input.
 

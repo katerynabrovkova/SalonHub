@@ -71,7 +71,9 @@ current stage.
     info endpoint and a separate salon profile endpoint; the `.xlsx` salon
     import command; `bella-demo` loaded through the import with full look
     settings and photos, `seed_bella_demo` reduced to the demo reviews;
-    Django admin safety fixes.
+    Django admin safety fixes. Block D (salon contacts, address, map
+    location, "how to find us" hint, opening hours and the specialist role,
+    with their profile keys and assistant tools) closed 22.12.2026.
 20. Salon site in the new design: salon home page and navigation; redesign
     of services, specialists, reviews, gallery, booking, customer cabinet and
     assistant widget; per-salon look settings applied everywhere; page-level
@@ -185,6 +187,17 @@ When an item is done, delete its line here and update its topic section.
   profile URLs) live in the import, not in the model, which only turns a
   phone number with a leading `+` in any spacing into E.164 (decided
   19.12.2026). [Salon look, Salon onboarding]
+- In block F (the import): the demo workbook's phone must not be a number
+  that could belong to a real person, and must still pass `phonenumbers`
+  validation; how is decided in block F (added 22.12.2026). [Demo salon,
+  Salon look]
+- In block F (the import): the rule "specialist working hours must fit
+  inside the salon's opening hours" is written once and used by both the
+  import and the Django admin. The admin checks it from both sides: when
+  specialist hours change, and when salon opening hours are shortened or a
+  day is removed. Until then the admin accepts such hours and availability
+  offers those slots (decided 22.12.2026). [Scheduling, Django admin, Salon
+  onboarding]
 - `Salon.slot_granularity_minutes` one of 5, 10, 15, 20, 30, 60 and
   `Service.duration_minutes` at least 5 and a multiple of 5, both as DB
   checks (decided 14.12.2026). [Scheduling]
@@ -433,7 +446,9 @@ When an item is done, delete its line here and update its topic section.
 - The assistant is off while the salon is paused (widget loader and chat
   endpoints). [Assistant, Business model]
 - BellaBeauty as a Batumi salon: `Asia/Tbilisi`, GEL prices, a fictional
-  Batumi address, a +995 placeholder phone, content in Georgian and every
+  Batumi address, a +995 placeholder phone (the same rule as the block F
+  demo phone: not a number that could belong to a real person, and valid for
+  `phonenumbers`; decided 22.12.2026), content in Georgian and every
   language the marketing site offers. [Marketing site, Demo salon]
 - BellaBeauty FAQ in English (FAQ is English-only), with more items (salon
   content, not code). [Demo salon, Localization]
@@ -460,7 +475,11 @@ When an item is done, delete its line here and update its topic section.
   caching, latency, cap for large salons, two-salon test). Recheck the live
   issues: narrow reading of data ("майстрині не працюють" when only one
   specialist is off, missed nail design in a bio), overall tone, "any" with
-  one specialist, "Ви працюєте в неділю?", "after 17". Includes the manual
+  one specialist, "Ви працюєте в неділю?", "after 17". On 22.12.2026 the
+  question "do you work on Sunday" (salon closed that day) got the nearest
+  open day in only 2 of 4 live chats, although the instructions ask for it;
+  the other answers were correct but only offered to tell the hours. Include
+  this question in the pre-launch evaluation set. Includes the manual
   review of 10-15 real questions in each of the four languages (Georgian,
   Russian, English, Ukrainian) required before the assistant is enabled for
   real customers, and a live check of names in another language (decided
@@ -812,7 +831,8 @@ Re-check each item after the Stage 20 widget redesign.
   `ProcessedWebhookEvent`, `GuestAccessToken` (with `token_hash` excluded
   from the change form), `Review`: each has a state machine or an
   immutability rule a hand edit would break. Editable: reference and config
-  data (`Customer`, catalog, specialists, schedules, `Salon`, `FAQItem`).
+  data (`Customer`, catalog, specialists, schedules, `Salon` with its
+  `OpeningHours` inline, `FAQItem`).
   Gallery items are read-only in admin, and every photo field is shown
   read-only with a small preview: photos change only through the salon
   import (decided 14.12.2026). `PhotoPreviewAdminMixin` (on the `Salon` and
@@ -1436,6 +1456,9 @@ Decided 13.11.2026.
     library's international format. Links: `tel:<E.164>`,
     `https://wa.me/<digits>` (opens a WhatsApp chat),
     `viber://chat?number=<E.164, URL-encoded>` (opens a Viber chat).
+    Known (recorded 22.12.2026): a `phonenumbers` upgrade may stop
+    accepting a stored number; that salon's next admin save then shows an
+    error on the field.
   - The three account names (implemented 20.12.2026 with their links;
     profile keys implemented 21.12.2026) are stored exactly as given: the model
     never normalises them, and a pasted URL or `@name` is refused. Each
@@ -2509,8 +2532,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
 - **Storage:** each translatable field is a `JSONField` dict
   `{lang: string}`, so a new language needs no new columns. The per-language
   constraints (name uniqueness and the `Service.description` length check in
-  `catalog`, the `Salon.about` length check and
-  `salon_enabled_languages_supported` in `tenants`) are built from
+  `catalog`, the length checks of `Salon.about`, `home_headline`, `address`
+  and `how_to_find_us` and `salon_enabled_languages_supported` in `tenants`,
+  the `Specialist.role` length check in `specialists`) are built from
   `SUPPORTED_LANGUAGES` (30.11.2026), so adding a language changes the
   models and needs a migration; a test running `makemigrations --check`
   fails until it exists. Rejected: a column per language, a translation
@@ -3532,7 +3556,7 @@ register).
   and the translatable `address`): read by the assistant through
   `get_salon_info`. The salon profile endpoint returns them too
   (implemented 21.12.2026). `Salon.contact_email` stays alerts-only.
-- Block D's last sub-step (D7, decided 19.12.2026, implemented 21.12.2026):
+- Also from block D (D7, decided 19.12.2026, implemented 21.12.2026):
   the specialist role in `get_specialist_info`; the opening hours and
   `how_to_find_us` in `get_salon_info`, whose tool description states that
   the salon's opening hours are not availability and that free times come
@@ -3607,7 +3631,7 @@ language.
   (implemented 20.12.2026) the contacts are `phone`, `whatsapp`, `viber`
   (in the `phonenumbers` international format, as in the emails),
   `telegram`, `instagram`, `facebook` and `address` (resolved for the
-  language the model passes, with the usual fallback, since D3), each key
+  site language, with the usual fallback, since D3), each key
   always present and `""` when the salon has not filled it. Since D7
   (implemented 21.12.2026): `how_to_find_us`, resolved for the site
   language with the usual fallback, `""` when empty; and `opening_hours`,
@@ -3711,8 +3735,8 @@ language.
 - Never greet (the widget greets); a bare "Привіт" gets a short line like
   "Чим можу допомогти?".
 - Speak as the salon ("у нашому салоні"), never about "data" or internals;
-  no Markdown; prices, working hours and free times quoted exactly as the
-  tools write them for the reply language (a free time from
+  no Markdown; prices, working hours, opening hours and free times quoted
+  exactly as the tools write them for the reply language (a free time from
   `check_availability`'s `times`, never from the ISO value); the
   instructions carry no clock format of their own.
 - A "no" starts with "На жаль" and comes with a concrete next step.
@@ -3724,8 +3748,9 @@ language.
 - Specialist: "тільки <name>" offers only her; "бажано <name>" with no slots
   allows exactly one extra search with `any` and offers both; unclear → show
   her options and ask.
-- Known answers are given directly (working days from the hours); contacting
-  the salon is suggested only when the information really is missing.
+- Known answers are given directly (the salon's working days from
+  `opening_hours`, offering the nearest open day when it is closed);
+  contacting the salon is suggested only when the information really is missing.
   "Ми не працюємо" only when nobody works that day.
 - Ambiguous service request → a short question with 2-3 options and prices.
 - Name the specialist when only one fits; never call anyone "the best";

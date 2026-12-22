@@ -267,6 +267,10 @@ docker compose exec frontend npm run typecheck
 - **After changing code that Celery runs (notifications, sweeps, tasks), restart the worker
   and beat** (`docker compose restart celery_worker celery_beat`): they do not reload code,
   so a manual check would exercise the old code.
+- **After mutation checks, restart the backend container before finishing**
+  (`docker compose restart backend`), and also `celery_worker` and `celery_beat` if they were
+  restarted while mutant code was in place: on 21.12.2026 the dev server kept serving mutant
+  code after the files were restored.
 - **Before a manual browser check after frontend edits, restart the frontend container**
   (`docker compose restart frontend`): the Windows bind mount does not always deliver
   file-change events, so the dev server can keep serving old code (found 11.11.2026, after a

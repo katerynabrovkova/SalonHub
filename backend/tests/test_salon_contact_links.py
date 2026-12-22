@@ -18,7 +18,8 @@ need no database:
 - Every value is encoded, even though the validators already restrict it.
 
 The Apple Maps label is a plain string argument here; resolving the salon
-name for ?lang= is the profile's job (D6).
+name for ?lang= is the profile's job
+(tests/test_salon_profile_contact_keys.py).
 """
 
 from decimal import Decimal

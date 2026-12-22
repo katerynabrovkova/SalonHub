@@ -24,8 +24,9 @@ create() runs in its own transaction.atomic() savepoint and asserts the
 constraint name, so a failure from another constraint can't satisfy it.
 
 Not tested here: the migration's data step (it refuses to run while any
-`instagram_url` is non-empty), proven on the dev DB in GREEN. Links come in D4,
-the profile keys in D6.
+`instagram_url` is non-empty), proven on the dev DB in GREEN. The links are
+tested in tests/test_salon_contact_links.py, the profile keys in
+tests/test_salon_profile_contact_keys.py.
 """
 
 import pytest

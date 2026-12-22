@@ -1,6 +1,6 @@
 """
 Stage 19 block D, sub-step D5: the salon's opening hours (docs/DECISIONS.md
-§ Scheduling, "Salon opening hours are content only"; the Stage 19 register).
+§ Scheduling, "Salon opening hours are content only").
 
 - `tenants.OpeningHours`, tenant-scoped (`salon` from TenantScopedModel),
   with `weekday` (0 = Monday to 6), `opens` and `closes`. One interval per
@@ -22,8 +22,9 @@ Stage 19 block D, sub-step D5: the salon's opening hours (docs/DECISIONS.md
 The model is reached through `tenants.models` inside each test, so before it
 exists each test fails on its own instead of the module failing to import.
 
-Not here: the profile key (D6), the assistant (D7), import helpers (block F),
-the seed.
+Not here: the profile key (tests/test_salon_profile_contact_keys.py), the
+assistant (tests/test_ai_assistant_salon_hours_role.py), import helpers
+(block F), the seed.
 """
 
 import datetime as dt

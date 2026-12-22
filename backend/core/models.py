@@ -15,7 +15,8 @@ SALON_MISMATCH_MESSAGE = "This {field} belongs to a different salon than the one
 
 
 # Enumerated per-language length checks for a translatable `{lang: text}`
-# dict (`Salon.about`, `Salon.home_headline`, `Specialist.role`;
+# dict (`Salon.about`, `Salon.home_headline`, `Salon.address`,
+# `Salon.how_to_find_us`, `Specialist.role`;
 # docs/DECISIONS.md § Localization (content), "Storage"). A dict of arbitrary
 # keys can't be length-checked as a whole at the DB level, so each supported
 # language key is checked individually as `length(<field> ->> '<lang>') <= N`
@@ -26,6 +27,7 @@ SALON_MISMATCH_MESSAGE = "This {field} belongs to a different salon than the one
 # changes these checks and needs a migration
 # (tests/test_per_language_db_constraints.py for `about`,
 # tests/test_salon_home_headline.py for `home_headline`,
+# tests/test_salon_address_how_to_find_us.py for `address` and `how_to_find_us`,
 # tests/test_specialist_role.py for `role`). catalog keeps its own inline
 # copy for `Service.description`.
 def max_length_per_language(field: str, max_length: int) -> models.Q:

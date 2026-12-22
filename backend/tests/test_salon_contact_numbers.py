@@ -23,7 +23,9 @@ own transaction.atomic() savepoint and asserts the constraint name, so a
 failure from another constraint can't satisfy it.
 
 The display format (international) is tested through the email footer in the
-three notification email test files; links and profile keys come in D4/D6.
+three notification email test files, the links in
+tests/test_salon_contact_links.py and the profile keys in
+tests/test_salon_profile_contact_keys.py.
 """
 
 import pytest

@@ -13,8 +13,8 @@ specialists on the site" and "The 'how to find us' hint"; § Localization
   usual fallback, including the temporary English guard (a ka or ru email is
   built for en, then falls back to the main language).
 - The assistant's get_salon_info resolves the address for the language it
-  is given, with the same fallback; how_to_find_us joins the tool in D7, not
-  here.
+  is given, with the same fallback; the tool's how_to_find_us is tested in
+  tests/test_ai_assistant_salon_hours_role.py.
 
 The DB cases write with .objects.create(), never full_clean(): that is the
 proof the rule holds at the database level. Each failing create() runs in its
@@ -23,7 +23,8 @@ failure from another constraint can't satisfy it.
 
 Not tested here: the hand-written migration (copy into the main language,
 reverse refused while another language has text), proven on the dev DB in
-GREEN. The profile keys come in D6.
+GREEN. The profile keys are tested in
+tests/test_salon_profile_contact_keys.py.
 """
 
 import datetime as dt

@@ -15,7 +15,7 @@ One Django project (`config`), domain-bounded apps:
 | App | Responsibility |
 |---|---|
 | `core` | Cross-cutting infrastructure with no domain meaning of its own: the tenant-scoped abstract base model and manager/queryset, the domain exception hierarchy, shared permission base classes, common mixins (e.g. a `TimeStamped` abstract base with `created_at`/`updated_at`), shared pagination/error-envelope config. |
-| `tenants` | `Salon` — the tenant root entity — plus salon-level settings (timezone, business hours defaults, deposit percentage — single salon-wide value, no per-service override — booking lead-time/advance-window limits), the salon FAQ (`FAQItem`, salon-authored questions and answers read by the assistant), and the tenant-resolution middleware. |
+| `tenants` | `Salon` — the tenant root entity — plus salon-level settings (timezone, deposit percentage — single salon-wide value, no per-service override — booking lead-time/advance-window limits, slot granularity), the salon's look and customer-facing contacts, its weekly opening hours (`OpeningHours`, content only), the salon FAQ (`FAQItem`, salon-authored questions and answers read by the assistant), and the tenant-resolution middleware. |
 | `accounts` | `User` (platform/admin auth only), `Account` (per-salon login credential every JWT authenticates as), `Customer` (per-salon identity, guest or registered, see `docs/DECISIONS.md` § "Identity"), salon-scoped registration/login/verification. |
 | `catalog` | `ServiceCategory`, `Service`. |
 | `specialists` | `Specialist`, which services a specialist performs, `WorkingHours` (recurring weekly schedule), `TimeOff` (dated exceptions). |
@@ -47,6 +47,12 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   (salon-profile free text, blank/optional) and `home_headline` (the home page
   headline, blank/optional) are translatable `JSONField`s — `{lang_code: string}`
   dicts, falling back to the salon's main language — per § Content localization.
+  The customer-facing contacts are optional fields on the row, each with a DB
+  check: `phone`, `whatsapp` and `viber` as E.164 numbers, `telegram`,
+  `instagram` and `facebook` as account names, never links (the links are built
+  by pure functions in `tenants/contacts.py`); the translatable `address` and
+  `how_to_find_us` hint; and `latitude` / `longitude`, both set or both empty.
+  `contact_email` is separate: alerts to the salon only.
   The salon's look is stored on the row: `palette`, `button_shape`,
   `heading_font`, `headline_placement`, `empty_block_display` and
   `specialist_wording` (each limited to an allowlist by `choices` and a DB check),
@@ -54,8 +60,9 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   reads serve the salon, both from the row the tenant middleware already loaded.
   Salon-info is the narrow one the frontend reads on every page view: the name,
   currency, assistant settings, languages, and the palette, button shape and
-  heading font. Profile carries the page content: the texts, cover and logo, and
-  the other look settings. Their exact contracts are in `docs/DECISIONS.md`
+  heading font. Profile carries the page content: the texts, cover and logo, the
+  contacts with their links, the address and hint, the map location, the opening
+  hours (one extra query) and the other look settings. Their exact contracts are in `docs/DECISIONS.md`
   § "Salon look".
 - **User** — Django auth identity, platform-wide (not salon-scoped). It
   authenticates only via the session-based Django `/admin/` (platform operators) — it
@@ -78,8 +85,8 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   turnaround, never itself offered as a bookable start — see § 6–7; kept per-service,
   not salon-wide, because turnaround differs by service). `name` and `description` are
   translatable `JSONField`s (§ Content localization).
-- **Specialist** — salon FK, name, bio, is_active. No login in this build
-  (`docs/DECISIONS.md` § "Business rules"). `name` and `bio` are translatable
+- **Specialist** — salon FK, name, bio, role, is_active. No login in this build
+  (`docs/DECISIONS.md` § "Business rules"). `name`, `bio` and `role` are translatable
   `JSONField`s (§ Content localization).
 - **`Service` and `Specialist` rows can never be hard-deleted once an `Appointment`
   references them** — the FK would either cascade-delete real booking history or
@@ -133,6 +140,11 @@ Domain entities, all modeled in code (field-level detail lives in the models):
 - **Review** — salon FK, appointment FK (**one-to-one** — see § 11), customer FK,
   denormalized specialist FK (grouped-by-specialist read path; snapshot of who
   performed the visit — see § 11), rating, text, created_at.
+- **OpeningHours** — salon FK, weekday, opens/closes (salon-local time, whole
+  minutes): the salon's weekly opening hours, at most one interval per weekday; a
+  missing weekday means closed, and closing is always later than opening. Content
+  only, returned by the salon profile read and read by the assistant; the
+  availability engine never reads it (§ 6). Lives in `tenants`.
 - **FAQItem** — salon FK, question, answer, ordering, is_active. Salon-authored
   questions and answers (one language, not translatable) that the AI assistant reads
   as grounding (§ 10).
@@ -286,7 +298,8 @@ duration **plus buffer**, not just duration (see below); the requested `Service`
 duration and `buffer_minutes`; the salon's slot granularity, minimum booking lead
 time, and maximum advance-booking window (all salon-level settings — defaults
 recorded in `docs/DECISIONS.md` § "Business rules"); the salon's timezone (for
-local-time display); the current time.
+local-time display); the current time. The salon's `OpeningHours` are not an input:
+they are content only.
 
 **Algorithm shape** (pure, no side effects): for a given specialist + service + date
 range —
@@ -638,8 +651,10 @@ adding a language needs no new columns (only a migration for its per-language
 constraints). Translatable fields: `ServiceCategory.name`,
 `Service.name`, `Service.description` (600 characters per language, DB check; read as
 `null` when there is none in the resolved language), `Salon.name`, `Salon.about` (2000 characters per language, DB check),
-`Salon.home_headline` (60 characters per language, DB check), `Salon.assistant_starters`,
-`Specialist.name`, `Specialist.bio`, and the notification message templates (§ 9).
+`Salon.home_headline` (60 characters per language, DB check), `Salon.address` (255) and
+`Salon.how_to_find_us` (200, both per language, DB checks), `Salon.assistant_starters`,
+`Specialist.name`, `Specialist.bio`, `Specialist.role` (60 characters per language, DB
+check), and the notification message templates (§ 9).
 Not translatable — customer-authored or internal-only: `Review.text`, `TimeOff.reason`,
 `Appointment.cancellation_reason`.
 
