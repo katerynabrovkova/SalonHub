@@ -4,8 +4,9 @@ Base ModelAdmin classes for the Django admin site (docs/ARCHITECTURE.md § 5).
 This is a deliberate, blanket cross-tenant tool for platform operators
 (Django is_staff/is_superuser — docs/ARCHITECTURE.md § 4's "Platform
 superuser" role), not a per-salon back office — every salon's data is
-visible together here by design. The real per-salon back office is Stages
-18-21, built on the JWT + IsSalonStaff API surface, not this.
+visible together here by design. The real per-salon back office is the owner
+dashboard (Stage 21 and after the pilot), built on the JWT + IsSalonStaff API
+surface, not this.
 
 Admin requests never bind tenant context: TenantResolutionMiddleware only
 matches /api/v1/salons/<slug>/... paths, never /admin/.... So every
@@ -103,8 +104,8 @@ class ProtectedReasonAdminMixin(admin.ModelAdmin):
     nothing while any row is protected, whatever the permissions. When
     nothing is protected, Django's result is returned as it is.
 
-    Not on SalonAdmin: salons are never deleted in admin, and a list of
-    protected rows would suggest that clearing them is enough.
+    Not on SalonAdmin: it refuses every delete, so its delete page never
+    shows.
 
     A ModelAdmin subclass for the same reason as PhotoPreviewAdminMixin; it
     goes before the admin's main base class.

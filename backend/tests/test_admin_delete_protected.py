@@ -13,12 +13,14 @@ import datetime as dt
 from typing import Any
 
 import pytest
+from django.contrib.auth.models import Permission
 
+from accounts.models import User
 from catalog.models import Service
 from gallery.models import GalleryItem
-from tenants.models import Salon
+from specialists.models import Specialist, WorkingHours
 from tests.admin_forms import change_url
-from tests.conftest import make_appointment
+from tests.conftest import make_appointment, make_working_hours
 
 pytestmark = pytest.mark.django_db
 
@@ -100,20 +102,33 @@ def test_confirmed_bulk_delete_of_a_service_with_works_deletes_nothing(operator,
 # --- a real missing permission ----------------------------------------------------
 
 
-def test_missing_permission_stays_when_nothing_is_protected(operator, salon, admin_account):
-    """Deleting a salon would also delete its accounts, which nobody deletes
-    in admin; without services or appointments nothing is protected."""
-    page = operator.get(_delete_url(salon))
+def test_missing_permission_stays_when_nothing_is_protected(client, salon, specialist):
+    """Deleting a specialist also deletes her working hours, which this
+    operator may not delete; without appointments nothing is protected."""
+    hours = make_working_hours(
+        salon=salon,
+        specialist=specialist,
+        day_of_week=0,
+        start_time=dt.time(9, 0),
+        end_time=dt.time(18, 0),
+    )
+    limited = User.objects.create_user(
+        email="limited@example.com", password="a-strong-passw0rd!", is_staff=True
+    )
+    limited.user_permissions.add(Permission.objects.get(codename="delete_specialist"))
+    client.force_login(limited)
+
+    page = client.get(_delete_url(specialist))
     html = page.content.decode()
     assert page.status_code == 200
     assert NO_PERMISSION in html
     assert PROTECTED not in html
 
-    response = operator.post(_delete_url(salon), {"post": "yes"})
+    response = client.post(_delete_url(specialist), {"post": "yes"})
 
     assert response.status_code == 403
-    assert Salon.objects.filter(pk=salon.pk).exists()
-    assert type(admin_account).unscoped_objects.filter(pk=admin_account.pk).exists()
+    assert Specialist.unscoped_objects.filter(pk=specialist.pk).exists()
+    assert WorkingHours.unscoped_objects.filter(pk=hours.pk).exists()
 
 
 # --- the other admins with protected rows -----------------------------------------

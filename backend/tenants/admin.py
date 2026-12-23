@@ -208,6 +208,11 @@ class SalonAdmin(PhotoPreviewAdminMixin, admin.ModelAdmin):
         ("Assistant", {"fields": ("assistant_enabled", "assistant_starters")}),
     )
 
+    def has_delete_permission(self, request: HttpRequest, obj: Salon | None = None) -> bool:
+        # No delete page, button or "delete selected" action: salons are
+        # paused, not deleted (docs/DECISIONS.md § Identity).
+        return False
+
     @admin.display(description="name")
     def resolved_name(self, obj: Salon) -> str:
         # The operator display order: uk, ru, en, then this salon's own main

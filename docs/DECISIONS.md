@@ -479,8 +479,13 @@ When an item is done, delete its line here and update its topic section.
   `CONFIRMED -> COMPLETED` sweep sends nothing. Its star links open the
   review page with the rating preselected and never write; the review is
   saved only after "Надіслати". [Notifications]
-- Data retention after a salon leaves or stays paused (period before
-  deletion); the privacy policy states it. [Business model]
+- Data retention and deletion of a salon: a command that deletes one salon
+  with all its data and photo files, for a salon that asks for it, one that
+  left or stayed paused long ago, or one created by mistake. Without `--yes`
+  it only shows what would be deleted. To decide: exporting the customer
+  base first; the retention period before deletion (the privacy policy
+  states it); what happens to backups; whether anything must be kept by law
+  (extended 23.12.2026). [Business model, Identity]
 - Privacy policy page: one policy per salon from a template filled with the
   salon's data; the salon is the controller, SalonHub the processor
   (decided 15.11.2026). It must mention the `safety_identifier` sent to OpenAI,
@@ -897,8 +902,7 @@ Re-check each item after the Stage 20 widget redesign.
   for a service, gallery works) are read-only in admin, so Django counts each
   as a missing permission and shows only that, hiding the real reason. Only the
   explanation changes: nothing is deleted while any row is protected. Not on
-  `Salon`: salons are paused, not deleted (see "Identity"), and a list of
-  protected rows would suggest that clearing them is enough.
+  `Salon`, whose admin refuses every delete (see "Identity").
 - **Account change form: `email` is read-only** (the add form is not). A hand
   edit would skip lowercasing and leave `email_verified_at` claiming an
   unproven address; clients change email through the verified flow.
@@ -962,9 +966,14 @@ Re-check each item after the Stage 20 widget redesign.
   (`is_active`) instead. Reason: a deleted Account would leave its Customer
   unlinked, and a new registration with that email could claim it at
   verification. Real deletion, with the Customer anonymised, is the Stage 20
-  self-service account deletion. Because deleting a Salon would delete its
-  Accounts, a Salon cannot be deleted in Django admin either: salons are
-  paused, not deleted (see "Business model").
+  self-service account deletion.
+- **Salons cannot be deleted in Django admin:** salons are paused, not
+  deleted (see "Business model"), and deleting one would delete its Accounts.
+  `SalonAdmin` refuses every delete, also of an empty salon (implemented
+  23.12.2026): no delete page, button or bulk action. This covers only the
+  admin: a salon's data can still be deleted through a deliberate command
+  (Open items register, Stage 22). Until that command exists, a salon created
+  by mistake can be removed only from the shell.
 - **A Customer with a linked Account cannot be deleted in Django admin**
   (decided 14.12.2026): the single delete is refused, and there is no bulk
   delete action for Customers. Reason: deleting it would silently unlink its
@@ -1198,8 +1207,10 @@ Decided 12-13.11.2026.
   please contact the salon" with the salon's contacts, never a word about
   payment), the assistant is off, existing appointments stay valid and links
   in emails keep working, and the owner can still log in to pay or export
-  the data. Paying restores everything at once. Data is deleted only after a
-  long absence, with a warning first (period decided with data retention).
+  the data. Paying restores everything at once. A paused salon's data is
+  deleted only after a long absence, with a warning first (period decided
+  with data retention). A salon's data can also be deleted when the salon
+  asks for it (decided 23.12.2026).
   For the pilot all of this is manual (personal contact, a pause flag set in
   admin); automation comes when there are many salons. The pause is a
   separate salon state, not `Salon.is_active`: an inactive salon returns 404
