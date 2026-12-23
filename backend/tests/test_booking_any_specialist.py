@@ -232,11 +232,11 @@ def test_create_appointment_for_any_specialist_retries_next_candidate_after_firs
         "select_specialist_for_any",
         lambda candidates, salon, date, rng=None: [first_choice, second_choice],
     )
-    # Defeats each candidate's own engine-level slot-validity check — neither
-    # specialist has real WorkingHours here, and first_choice's real
-    # appointment would otherwise also remove it from its own candidate grid
-    # before the double-booking recheck ever runs (same trap documented in
-    # test_booking_create_appointment.py's module docstring).
+    # Defeats each candidate's own engine-level slot-validity check: neither
+    # specialist has real WorkingHours here, so second_choice would be refused
+    # as not offered. first_choice never reaches it: the double-booking
+    # recheck runs first (order: test_booking_create_appointment.py's module
+    # docstring).
     monkeypatch.setattr(
         booking_services, "is_start_offered", lambda **kwargs: kwargs["start"] == FIRST_CANDIDATE
     )

@@ -5,11 +5,11 @@ import { ApiError } from "@/lib/api/errors";
  * to pick another one" (booking step 3). The backend has two codes for it
  * (backend `core/exceptions.py`):
  *
- * - `SLOT_NO_LONGER_AVAILABLE` (409): the slot was still offered but got taken
- *   between the offered-slot check and the insert (the narrow race).
- * - `SLOT_NOT_OFFERED` (400): the slot is no longer among the offered
- *   candidates at all — which is what a slot already taken by another booking
- *   produces, since availability subtracts existing appointments.
+ * - `SLOT_NO_LONGER_AVAILABLE` (409): another booking holds the time, whether
+ *   it was taken before the request or in a race.
+ * - `SLOT_NOT_OFFERED` (400): the time is not offered, e.g. the working hours
+ *   or the service changed. Also "any specialist" when nobody was free from the
+ *   start, even if that is because other bookings took the time.
  *
  * Branches on the code, never the status alone: any other 400 (e.g. a
  * validation error) is not a slot problem.

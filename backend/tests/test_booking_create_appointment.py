@@ -34,26 +34,20 @@ follow-up step — not done in this commit):
   `_has_overlapping_active_appointment`, called as a bare module-global
   name for the same monkeypatch-interception reason.
 
-Why the double-booking tests need two mocks, not zero: the engine's own
+Why the double-booking tests mock the slot-validity check: the engine's own
 `compute_open_windows` already subtracts every ACTIVE_APPOINTMENT_STATUSES
 appointment's buffered interval from a specialist's open windows (§ Stage
 6.D decisions) — the exact same notion of "occupied" the double-booking
 layers use. A `make_appointment` row placed before calling
-`create_appointment`, in the same test (so it's visible to every query in
-the same open transaction), is therefore *already* excluded from
-`compute_candidate_start_times`'s candidate list by the time the slot-
-validity check (§ Stage 7.C decisions, "the key decision") runs, which
-happens **before** `transaction.atomic()` — so an unmocked call would raise
-`SlotNotOfferedError` there, and the double-booking layers inside the atomic
-block would never even run. This isn't a bug in the design: the slot-
-validity check and the double-booking re-check are deliberately redundant
-for the ordinary (non-racing) case, and differ only in *when* they run — the
-re-check exists specifically for the gap between the two. To test each
-double-booking layer in isolation, both tests force the slot-validity check
-to report the slot as offered regardless of real state
-(`is_start_offered` monkeypatched to return True)
-before making the real conflicting row's effect on each of the two deeper
-layers observable:
+`create_appointment` is therefore caught by three layers, which all run in
+one transaction, under the specialist lock, in this order (docs/DECISIONS.md
+§ Booking, "Creation"): the overlap check (`SlotUnavailableError`), the
+slot-validity check (`SlotNotOfferedError`), and the exclusion constraint at
+the insert (`SlotUnavailableError`). The overlap check runs first so that a
+taken slot is reported as taken. To test each double-booking layer in
+isolation, both tests force the slot-validity check to report the slot as
+offered regardless of real state (`is_start_offered` monkeypatched to return
+True), so that it can never be what refuses the booking:
   - Test 6 (application-level layer): only the engine check is defeated;
     the real `_has_overlapping_active_appointment` runs against the real
     conflicting row and must catch it.

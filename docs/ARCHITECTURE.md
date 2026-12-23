@@ -396,14 +396,22 @@ those writes, not a change in what the source of truth is.
 
 ## 7. Booking: transaction boundaries and double-booking prevention
 
-Booking creation is wrapped in a single `transaction.atomic()` block: re-validate the
-requested slot is still free, create the `Appointment` in `PENDING_PAYMENT` (see §
-lifecycle), all inside one transaction.
+Booking creation is wrapped in a single `transaction.atomic()` block: lock the
+specialist's row, re-read the service and the salon, check the slot, create the
+`Appointment` in `PENDING_PAYMENT` (see § lifecycle), all inside one transaction.
+
+**The specialist's row is the lock.** Bookings of one specialist run one after the
+other, and one that waited checks the rules as they are after the wait: working
+hours, time off, the service, the salon settings. Only code that takes this lock is
+kept apart from bookings: today that is booking itself and deactivating a specialist
+through the API; Django admin edits do not take it. "Any specialist" tries the free
+specialists one at a time and never holds two locks. The mechanism relies on
+PostgreSQL's `READ COMMITTED` isolation level.
 
 **Double-booking prevention has two layers:**
 
-1. **Application-level re-check** — immediately before insert, re-run a narrow
-   availability check scoped to just that specialist and time window. Cheap, and
+1. **Application-level re-check** — under the lock, a narrow check for an
+   overlapping appointment of just that specialist and time window. Cheap, and
    gives a fast, friendly error for the common case.
 2. **Database-level guarantee** — a Postgres exclusion constraint (`EXCLUDE USING
    gist`, requiring the `btree_gist` extension) on
@@ -412,17 +420,12 @@ lifecycle), all inside one transaction.
    service interval** — `blocked_until` already includes the service's buffer
    minutes (§ 2), stored on the `Appointment` row itself at creation time rather
    than recomputed via a join to `Service`, so the constraint only ever reads a
-   column on the row it's checking. This is the actual race-condition guard: two
-   concurrent requests can both pass the application-level check before either
-   commits, and only the DB constraint is guaranteed to see both attempts
-   serialize.
+   column on the row it's checking. This is the final guard: it holds for any
+   code path that writes an appointment, whether or not it took the lock.
 
-Why not rely solely on `select_for_update()`: there's no existing row to lock for a
-not-yet-created appointment. A per-specialist advisory lock
-(`pg_advisory_xact_lock`) held for the transaction was considered as an alternative
-or supplement, but the exclusion constraint is preferred as the primary guard because
-it's declarative and holds even if some future code path forgets to take the lock —
-defense that doesn't depend on every caller remembering it.
+Why not rely solely on the lock: it protects only the paths that take it. The
+constraint is declarative and holds even if some future code path forgets — defense
+that doesn't depend on every caller remembering it.
 
 On constraint violation, the transaction rolls back and the API returns a
 `SLOT_NO_LONGER_AVAILABLE` domain error (§ 14) — the client's "you lost the race" case.

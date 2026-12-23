@@ -11,6 +11,7 @@ rule (docs/DECISIONS.md § Business rules) that such a conflict must be
 explicitly resolved, never silently orphaned.
 """
 
+from django.db import transaction
 from django.db.models import Avg, Count, QuerySet
 from django.utils import timezone
 
@@ -60,13 +61,17 @@ def specialist_offers_service(specialist: Specialist, service: Service) -> bool:
 
 
 def soft_delete_specialist(specialist: Specialist) -> None:
-    future_ids = list(_future_appointments(specialist).values_list("id", flat=True))
-    if future_ids:
-        raise SpecialistHasFutureAppointmentsError(
-            details={
-                "future_appointment_count": len(future_ids),
-                "future_appointment_ids": future_ids,
-            }
-        )
-    specialist.is_active = False
-    specialist.save(update_fields=["is_active"])
+    with transaction.atomic():
+        # The lock booking takes (docs/DECISIONS.md § Booking, "Creation"):
+        # without it a booking could commit between the check and the save.
+        Specialist.objects.select_for_update(no_key=True).get(pk=specialist.pk)
+        future_ids = list(_future_appointments(specialist).values_list("id", flat=True))
+        if future_ids:
+            raise SpecialistHasFutureAppointmentsError(
+                details={
+                    "future_appointment_count": len(future_ids),
+                    "future_appointment_ids": future_ids,
+                }
+            )
+        specialist.is_active = False
+        specialist.save(update_fields=["is_active"])

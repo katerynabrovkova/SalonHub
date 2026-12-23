@@ -162,10 +162,8 @@ When an item is done, delete its line here and update its topic section.
   - F2b: `reset_bella_demo` with an optional `--keep-account` (done
     23.12.2026).
   - F3: currency stored on the appointment (done 23.12.2026).
-  - F4: specialist lock and re-check in booking (own plan first). The service
-    and the salon are re-read under the specialist lock, so that the price
-    and the currency stored on the appointment always match (decided
-    23.12.2026).
+  - F4: specialist lock and re-check in booking (done 23.12.2026; see
+    "Booking", "Creation").
   - F5: dependencies and the safe workbook reader.
   - F6: the Salon sheet.
   - F7: the other sheets.
@@ -175,8 +173,17 @@ When an item is done, delete its line here and update its topic section.
   - F11: the booking conflict check.
   - F12: the plan and the command, read-only.
   - F13: write rows.
-  - F14: write photos.
-  - F15: concurrency tests.
+  - F14: write photos. `set_photo` writes the file to storage while it holds
+    the row lock; for a specialist photo that is the row booking locks, so
+    decide whether the write can move out of the lock (added 23.12.2026).
+    [Salon look, Booking]
+  - F15: concurrency tests. Also measure how long bookings wait while an
+    import holds the specialist locks, and decide whether that wait needs a
+    timeout (decided 23.12.2026; there is none now). Include two side
+    effects of the wait: `now` is read before it, so a long wait shortens
+    the 15-minute payment hold, and an account booking keeps its Account row
+    locked meanwhile, so a password or email change waits too (added
+    23.12.2026). [Booking]
   - F16: demo workbook and photos.
   - F17: shrink the seed and close the docs.
 - In F8: decide the language of the explanation row in the import template
@@ -449,6 +456,12 @@ When an item is done, delete its line here and update its topic section.
   notifications, time blocks with note. [Salon onboarding]
 - Time blocks reuse the specialist lock that booking and the salon import
   take (decided 23.12.2026). [Booking]
+- Setting `is_active=false` on a specialist through `PATCH` or the Django
+  admin skips the future-bookings check that `DELETE` makes (409). Close
+  it in this stage (decided 23.12.2026). Also there: `PATCH` saves the whole
+  specialist from an object loaded earlier and takes no lock, so one that
+  overlaps a `DELETE` can set `is_active` back to true (added 23.12.2026).
+  [Specialists]
 - Staff dashboard language, chosen per user. [Localization]
 - Customer-base CSV export, a download in the owner dashboard: only the
   salon's own owner, only that salon's data, two-salon isolation tests.
@@ -1390,6 +1403,13 @@ Decided 13.11.2026.
   - **Locks:** a second import of the same salon is refused at once. The
     import takes the same specialist lock as booking (see "Booking",
     "Creation"), so there is no separate check of bookings after saving.
+    Lock rules (decided 23.12.2026): before any check or write, lock all of
+    the salon's specialists, inactive ones included, in id order, with
+    `select_for_update(no_key=True)`. Never lock the `Salon` row first with
+    plain `FOR UPDATE`: a booking holds its specialist and needs a key-share
+    lock on the salon at commit, so the two deadlock (reproduced). If the
+    guard against a second import uses the `Salon` row, it is
+    `no_key=True, nowait=True`.
   - **Where the files live:** salon folders are outside the repo; their
     path is set in `.env` and mounted read-only into the backend container
     (on the server: see register).
@@ -1471,6 +1491,9 @@ Decided 13.11.2026.
     Intended for block F (decided 23.12.2026): `set_photo` takes a weaker
     lock, `select_for_update(no_key=True)`, so that it does not block the
     foreign key check of a booking; to be proven by a two-connection test.
+    That frees bookings only from a salon photo. A specialist photo updates
+    the very row booking locks, so it holds up that specialist's bookings in
+    any lock mode until it commits (one waits, no deadlock).
   - Replacing or clearing a photo, or deleting the row that holds it (also
     by a cascade or in the admin; agreed 15.12.2026), deletes the old file
     after the transaction commits (`on_commit`, robust: a failed delete
@@ -2065,27 +2088,56 @@ functions touch the ORM and need tenant context.
 
 ### Creation
 
-- **One transaction:** re-check the slot, create the appointment in
-  `PENDING_PAYMENT` with `hold_expires_at`. The real race guard is a
-  Postgres exclusion constraint on
+- **One transaction:** lock the specialist, check everything under the lock,
+  create the appointment in `PENDING_PAYMENT` with `hold_expires_at`. The
+  last guard against double booking is a Postgres exclusion constraint on
   `(specialist_id, tstzrange(start, blocked_until))` for active statuses;
-  a violation returns 409 `SLOT_NO_LONGER_AVAILABLE`. Not an advisory lock:
-  the constraint holds even if a future path forgets to lock.
-- **Specialist lock** (decided 23.12.2026, not built yet): booking locks the
-  specialist and re-checks the availability rules under the lock, because
-  the constraint sees only other appointments, not working hours changed at
-  the same moment. The salon import locks the same specialists, and the
-  Stage 21 time blocks will reuse the lock. The exact lock mode and order
-  are settled in a separate plan for that sub-step.
+  a violation returns 409 `SLOT_NO_LONGER_AVAILABLE`. The constraint stays
+  although booking locks: it holds even if a future path forgets to lock.
+- **Specialist lock** (decided 23.12.2026): `create_appointment` takes
+  `select_for_update(no_key=True)` on one specialist, because the constraint
+  sees only other appointments, not working hours changed at the same
+  moment. `soft_delete_specialist` takes the same lock before its check for
+  future bookings, the salon import will take it (rules in "Salon
+  onboarding", "Locks"), and so will the Stage 21 time blocks.
+  - **Mode.** `FOR SHARE` lets two bookings of one slot run together, and
+    they can deadlock on the constraint (a 500 instead of a 409, reproduced).
+    Plain `FOR UPDATE` also blocks the foreign key checks of every row that
+    references the specialist.
+  - **Fresh reads.** After the lock, the service and salon are read again and
+    replace the objects the caller passed. The specialist is locked without
+    a join: after a wait Postgres returns the locked row as it is now, but
+    joined rows as they were before. Service and salon come from one query,
+    so the price and the currency are from one snapshot.
+  - **New values are accepted.** A price, currency, deposit percentage or
+    duration that changed while the booking waited is stored as it is now.
+  - **Lock order:** Account, Customer, one Specialist, insert. A booking
+    never holds two specialists.
+  - **It depends on `READ COMMITTED`,** the Postgres default, where each
+    query after the wait sees what was just committed. At `REPEATABLE READ`
+    a booking that waited would silently check the old rules, or fail with a
+    serialization error if the specialist's own row was changed. A test pins
+    the level.
 - **`now` is an explicit parameter with no default,** read once in the view.
-- **Checks in `create_appointment`:** the specialist must perform the service
-  (400 `SPECIALIST_DOES_NOT_OFFER_SERVICE`, checked before the slot), the
-  start must be offered (400 `SLOT_NOT_OFFERED`), then the insert.
+- **Checks in `create_appointment`,** all under the lock, in this order: the
+  specialist and the service exist, the service is active (400
+  `SLOT_NOT_OFFERED`); the specialist performs the service (400
+  `SPECIALIST_DOES_NOT_OFFER_SERVICE`); no active appointment overlaps (409
+  `SLOT_NO_LONGER_AVAILABLE`); the start is offered, which includes the
+  specialist being active (400 `SLOT_NOT_OFFERED`); then the insert.
+- **A taken slot is 409 for a chosen specialist** (decided 23.12.2026),
+  whether it was taken before the request or in a race. That is why the
+  overlap check runs before the "offered" check, which leaves out taken times
+  too and would answer 400.
 - **"Any specialist"** picks, among specialists free at that time, the one
   with fewer appointments that day; ties are broken randomly (injectable
-  random source for tests). The same order is the retry sequence when the
-  first choice loses a concurrent race. The customer learns the specialist
-  only at confirmation.
+  random source for tests). The customer learns the specialist only at
+  confirmation. The list is computed without a lock and is only a hint: the
+  specialists are tried in that order, one lock at a time, and any refusal
+  under the lock (taken, not offered, no longer performs the service) moves
+  on to the next and releases the lock. If all refuse: 409 when at least one
+  was taken, otherwise 400 `SLOT_NOT_OFFERED`. When nobody was free from the
+  start it stays 400 (decided 23.12.2026).
 - **Extract to `services.py` when a second caller appears,** not
   speculatively.
 - **`Appointment.source`:** `direct` (default) or `assistant`, accepted from

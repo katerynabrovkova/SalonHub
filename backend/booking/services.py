@@ -93,43 +93,76 @@ def create_appointment(
     source: AppointmentSource = AppointmentSource.DIRECT,
 ) -> Appointment:
     """
-    docs/DECISIONS.md § Stage 7.C decisions. Raises SlotNotOfferedError if
-    `start_datetime` isn't among the engine's own candidates for this
-    specialist/service/date, or SlotUnavailableError if it was offered but
-    got taken between that check and the insert (application-level re-check,
-    then the exclusion constraint as the final guard).
+    docs/DECISIONS.md § Booking, "Creation". Locks the specialist, waiting if
+    another booking or the salon import holds that row, and only then reads
+    and checks everything the booking depends on. The `specialist`, `service`
+    and `salon` arguments may have been loaded before that wait, so they only
+    say which rows to read; what is checked and stored is the current state.
 
-    Before the slot check, raises SpecialistDoesNotOfferServiceError when no
-    SpecialistService row links the specialist to the service
-    (docs/DECISIONS.md § "Fix: the specialist must perform the service"):
-    the engine does not check the link, and an unlinked pair must not look
-    like a slot that could be retried.
+    Raises, checked in this order:
+
+    - SlotNotOfferedError when the specialist or the service no longer exists,
+      or the service is no longer active;
+    - SpecialistDoesNotOfferServiceError when no SpecialistService row links
+      the specialist to the service: the engine does not check the link, and
+      an unlinked pair must not look like a slot that could be retried;
+    - SlotUnavailableError when an active appointment holds the time (the
+      exclusion constraint stays the final guard at the insert);
+    - SlotNotOfferedError when the engine does not offer `start_datetime`.
 
     `source` is stored as given; it is analytics only and never affects
     money or access (docs/DECISIONS.md § Stage 16 planning, "Sub-step 9
     details").
     """
-    if not specialist_offers_service(specialist, service):
-        raise SpecialistDoesNotOfferServiceError()
-
-    if not is_start_offered(
-        salon=salon, service=service, specialist=specialist, start=start_datetime, now=now
-    ):
-        logger.warning(
-            "create_appointment: slot not offered (specialist_id=%s, start_datetime=%s)",
-            specialist.id,
-            start_datetime.isoformat(),
+    if specialist.salon_id != salon.id or service.salon_id != salon.id:
+        raise ValueError(
+            f"Specialist {specialist.id} and service {service.id} must belong to salon {salon.id}."
         )
-        raise SlotNotOfferedError()
-
-    end_datetime = start_datetime + dt.timedelta(minutes=service.duration_minutes)
-    blocked_until = end_datetime + dt.timedelta(minutes=service.buffer_minutes)
 
     with transaction.atomic():
+        # No join here: after a wait PostgreSQL returns the locked row as it is
+        # now, but rows joined to it as they were before the wait.
+        locked_specialist = (
+            Specialist.objects.select_for_update(no_key=True).filter(pk=specialist.pk).first()
+        )
+        # One query, so one snapshot: price and currency always belong
+        # together. Between two queries an import that does not hold this
+        # specialist (just added in the admin) could commit.
+        current_service = (
+            Service.objects.select_related("salon").filter(pk=service.pk, is_active=True).first()
+        )
+        if locked_specialist is None or current_service is None:
+            logger.warning(
+                "create_appointment: specialist or service gone (specialist_id=%s, service_id=%s)",
+                specialist.pk,
+                service.pk,
+            )
+            raise SlotNotOfferedError()
+        specialist, service, salon = locked_specialist, current_service, current_service.salon
+
+        if not specialist_offers_service(specialist, service):
+            raise SpecialistDoesNotOfferServiceError()
+
+        end_datetime = start_datetime + dt.timedelta(minutes=service.duration_minutes)
+        blocked_until = end_datetime + dt.timedelta(minutes=service.buffer_minutes)
+
+        # Before is_start_offered, which also leaves out taken times: the other
+        # way round a taken slot would be reported as never offered.
         if _has_overlapping_active_appointment(
             specialist=specialist, start_datetime=start_datetime, blocked_until=blocked_until
         ):
             raise SlotUnavailableError()
+
+        if not is_start_offered(
+            salon=salon, service=service, specialist=specialist, start=start_datetime, now=now
+        ):
+            logger.warning(
+                "create_appointment: slot not offered (specialist_id=%s, start_datetime=%s)",
+                specialist.id,
+                start_datetime.isoformat(),
+            )
+            raise SlotNotOfferedError()
+
         try:
             return Appointment.objects.create(
                 salon=salon,
@@ -227,13 +260,18 @@ def create_appointment_for_any_specialist(
     compute_multi_specialist_availability, orders them with
     select_specialist_for_any, then attempts create_appointment once per
     candidate in that order — the same ordering is the retry sequence, not
-    a fresh roll per attempt. A candidate's SlotUnavailableError (raised
-    inside create_appointment, including its own ExclusionViolation
-    translation) moves on to the next candidate; SlotUnavailableError is
-    only re-raised once every candidate has been tried and failed.
+    a fresh roll per attempt.
 
-    create_appointment itself is untouched by this — the specific-specialist
-    path it already serves keeps its exact existing shape.
+    The list is computed without a lock, so it is only a hint: a candidate
+    may have been taken, or their rules changed, by the time
+    create_appointment locks the row. Any such refusal moves on to the next
+    candidate. Once all have failed, SlotUnavailableError is raised if at
+    least one was taken, otherwise SlotNotOfferedError.
+
+    A failed attempt rolls back create_appointment's savepoint, which also
+    releases that specialist's lock, so a booking never holds two of them and
+    two "any" bookings cannot deadlock (docs/DECISIONS.md § Booking,
+    "Creation").
     """
     # Not scheduling.services.is_start_offered: this path needs the list of
     # specialists free at the start (to order and try them), not a bool.
@@ -251,7 +289,7 @@ def create_appointment_for_any_specialist(
 
     ordered = select_specialist_for_any(candidates, salon, local_date, rng=rng)
 
-    last_error = SlotUnavailableError()
+    taken = False
     for specialist in ordered:
         try:
             return create_appointment(
@@ -263,9 +301,11 @@ def create_appointment_for_any_specialist(
                 now=now,
                 source=source,
             )
-        except SlotUnavailableError as exc:
-            last_error = exc
-    raise last_error
+        except SlotUnavailableError:
+            taken = True
+        except (SlotNotOfferedError, SpecialistDoesNotOfferServiceError):
+            continue
+    raise SlotUnavailableError() if taken else SlotNotOfferedError()
 
 
 def create_guest_appointment(

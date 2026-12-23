@@ -4,20 +4,15 @@ docs/DECISIONS.md § Stage 7.D decisions). `POST
 /api/v1/salons/<slug>/bookings/`, AllowAny, wrapping the § Stage 7.C-bis
 orchestrator `create_guest_appointment`.
 
-Test 3 (slot no longer available) cannot be set up with a real conflicting
-`make_appointment` row alone: `compute_open_windows` (scheduling/services.py)
-subtracts every ACTIVE_APPOINTMENT_STATUSES appointment's buffered interval
-from the specialist's open windows *before* candidates are stepped out, so a
-real row on the exact requested interval removes that slot from the
-candidate grid entirely and would raise SlotNotOfferedError instead of
-SlotUnavailableError — the same trap test_booking_create_appointment.py's
-own double-booking tests already document. This file reuses that file's
-fix: monkeypatch `booking.services.is_start_offered` (a bare module-global
-name, pinned for exactly this reason by test_booking_create_appointment.py
-— renaming it silently breaks this test's interception, not just that
-file's) to force the slot-validity check to report the slot as offered,
-then let the real conflicting row trip the real application-level
-overlap re-check.
+Test 3 (slot no longer available) uses a real conflicting `make_appointment`
+row, which trips the real application-level overlap check. That check runs
+before the slot-validity check, so the row alone is enough for a
+SlotUnavailableError. The test still monkeypatches
+`booking.services.is_start_offered` to report the slot as offered, so that
+the slot-validity check can never be what refuses the booking, the same
+isolation as in test_booking_create_appointment.py's own double-booking tests
+(a bare module-global name, pinned by that file: renaming it silently breaks
+this test's interception too).
 
 `start_datetime` values sent in request bodies are fixed tz-aware UTC
 literals, never computed from `timezone.now()` — same discipline as § Stage
