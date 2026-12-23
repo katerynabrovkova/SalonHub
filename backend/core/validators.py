@@ -1,9 +1,13 @@
 """
-Shared ISO 4217 currency-format validation (docs/DECISIONS.md § Stage 8
-decisions). One source of truth for the format, used by both enforcement
-layers: iso_4217_validator (Python-level, fires on full_clean()) and
-ISO_4217_PATTERN directly in each currency field's CheckConstraint
-(database-level, fires on every write regardless of path).
+Shared field validators and the constants behind them: the currency format,
+the salon time zone, the slot step and the service duration
+(docs/DECISIONS.md § Currency, § Timezone, § Business rules).
+
+A validator is Python-level: it fires on full_clean() (Django admin, the
+salon import) and where a serializer uses it. For the currency, the slot step
+and the duration, the models build a CheckConstraint from the same constants
+(database-level, fires on every write regardless of path), so each rule has
+one source. The time zone has only its validator.
 """
 
 import zoneinfo
@@ -53,3 +57,31 @@ def validate_timezone(value: str) -> None:
     admin and the salon import)."""
     if value not in valid_timezones():
         raise ValidationError("Unknown time zone.", code="unknown_timezone")
+
+
+# The slot step and service duration rules (docs/DECISIONS.md § Business
+# rules, "Slot granularity"). The constants are the one source: the field
+# validators below and the CheckConstraints in tenants.models and
+# catalog.models are both built from them, so changing one needs a migration.
+SLOT_STEPS_MINUTES = (5, 10, 15, 20, 30, 60)
+SERVICE_DURATION_MIN_MINUTES = 5
+SERVICE_DURATION_MULTIPLE_MINUTES = 5
+
+
+def validate_slot_step(value: int) -> None:
+    """The `Salon.slot_granularity_minutes` field validator."""
+    if value not in SLOT_STEPS_MINUTES:
+        *first, last = SLOT_STEPS_MINUTES
+        steps = f"{', '.join(map(str, first))} or {last}"
+        raise ValidationError(f"The slot step must be {steps} minutes.", code="invalid_slot_step")
+
+
+def validate_service_duration(value: int) -> None:
+    """The `Service.duration_minutes` field validator, also used by the
+    service write serializer: there the DB check alone would be a 500."""
+    if value < SERVICE_DURATION_MIN_MINUTES or value % SERVICE_DURATION_MULTIPLE_MINUTES != 0:
+        raise ValidationError(
+            f"The duration must be at least {SERVICE_DURATION_MIN_MINUTES} minutes and a "
+            f"multiple of {SERVICE_DURATION_MULTIPLE_MINUTES}.",
+            code="invalid_service_duration",
+        )

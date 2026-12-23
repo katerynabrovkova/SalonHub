@@ -157,7 +157,7 @@ When an item is done, delete its line here and update its topic section.
   language), plan-only without `--yes`, deactivation of missing rows
   (decided 14.12.2026, details 23.12.2026). [Salon onboarding, Localization]
 - Block F sub-steps, in this order (decided 23.12.2026):
-  - F1: slot and duration DB checks.
+  - F1: slot and duration DB checks (done 23.12.2026).
   - F2: import keys.
   - F2b: `reset_bella_demo` with an optional `--keep-account`.
   - F3: currency stored on the appointment.
@@ -216,10 +216,6 @@ When an item is done, delete its line here and update its topic section.
 - In block F (the import): removing a client's photo on request must be
   quick, since the only way is to remove its row and re-import (added
   22.12.2026). [Django admin, Salon onboarding]
-- `Salon.slot_granularity_minutes` one of 5, 10, 15, 20, 30, 60 and
-  `Service.duration_minutes` at least 5 and a multiple of 5, both as DB
-  checks (decided 14.12.2026; neither exists in the code yet). [Business
-  rules, Scheduling]
 - `bella-demo` loaded through the import from a demo workbook in the repo
   (fictional data, free-licence or generated photos) with full look
   settings and photos, as a Batumi salon; `seed_bella_demo` reduced to the
@@ -1142,10 +1138,10 @@ Re-check each item after the Stage 20 widget redesign.
   (`min_lead_time_hours`, `max_advance_days`, salon defaults).
 - **Slot granularity: 15 minutes** (`slot_granularity_minutes`, per salon),
   one of 5, 10, 15, 20, 30 or 60; a service lasts at least 5 minutes, in
-  multiples of 5 (`Service.duration_minutes`). Both are to become DB checks
-  (decided 14.12.2026, `Meta` change approved 23.12.2026), and the catalog
-  write API will check the duration itself, since a DB check alone is a 500
-  there. Neither exists in the code yet.
+  multiples of 5 (`Service.duration_minutes`). Both are DB checks (decided
+  14.12.2026, implemented 23.12.2026) and field validators, built from the
+  same constants in `core/validators.py`; the catalog write API uses the
+  duration validator too, since a DB check alone is a 500 there.
 - **A `PENDING_PAYMENT` appointment holds its slot for 15 minutes,** a
   platform constant (long enough for 3-D Secure, short enough that an
   abandoned checkout blocks briefly).
@@ -1957,9 +1953,9 @@ functions touch the ORM and need tenant context.
   error, it just yields nothing).
 - **`granularity <= 0` or `occupied <= 0` raise
   `InvalidSteppingParametersError` (500):** misconfiguration, and the naive
-  loop would hang. The decided DB checks on granularity and duration (see
-  "Business rules"), not built yet, will keep them out at the source. A
-  duration longer than every window returns an empty list.
+  loop would hang. The DB checks on granularity and duration (see
+  "Business rules") keep them out at the source. A duration longer than every
+  window returns an empty list.
 - **"Any specialist" = at least one qualified active specialist is free.**
   Query count is about `1 + 3*N` (accepted). Which specialists are free at a
   chosen time is a second, separate lookup

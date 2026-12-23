@@ -1625,7 +1625,6 @@ def test_compute_candidate_start_times_non_positive_salon_granularity_raises(
     salon, specialist, service
 ):
     salon.slot_granularity_minutes = 0
-    salon.save(update_fields=["slot_granularity_minutes"])
     monday = dt.date(2026, 8, 17)
     make_working_hours(
         salon=salon,

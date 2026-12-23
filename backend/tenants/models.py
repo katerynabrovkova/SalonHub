@@ -13,7 +13,13 @@ from core.fields import PhotoField
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import DayOfWeek, TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
-from core.validators import ISO_4217_PATTERN, iso_4217_validator, validate_timezone
+from core.validators import (
+    ISO_4217_PATTERN,
+    SLOT_STEPS_MINUTES,
+    iso_4217_validator,
+    validate_slot_step,
+    validate_timezone,
+)
 from tenants import contacts, look, phone_numbers
 
 SALON_ABOUT_MAX_LENGTH = 2000
@@ -207,7 +213,9 @@ class Salon(TimeStamped):
     deposit_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=20)
     min_lead_time_hours = models.PositiveIntegerField(default=3)
     max_advance_days = models.PositiveIntegerField(default=60)
-    slot_granularity_minutes = models.PositiveIntegerField(default=15)
+    slot_granularity_minutes = models.PositiveIntegerField(
+        default=15, validators=[validate_slot_step]
+    )
 
     # AI assistant switch (docs/DECISIONS.md § AI assistant: backend,
     # "Scope"). Off by default; the operator enables it per salon in admin.
@@ -356,6 +364,10 @@ class Salon(TimeStamped):
             models.CheckConstraint(
                 condition=models.Q(contact_email__gt=""),
                 name="salon_contact_email_not_empty",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(slot_granularity_minutes__in=list(SLOT_STEPS_MINUTES)),
+                name="salon_slot_granularity_minutes_valid",
             ),
             models.CheckConstraint(
                 condition=max_length_per_language("about", SALON_ABOUT_MAX_LENGTH),

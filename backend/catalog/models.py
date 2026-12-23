@@ -5,11 +5,16 @@ from django.db import models
 from django.db.models import Func, TextField, Value
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Length
-from django.db.models.lookups import LessThanOrEqual
+from django.db.models.lookups import Exact, LessThanOrEqual
 
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
 from core.models import TenantScopedModel, TimeStamped
 from core.translation_completeness import check_tenant_object
+from core.validators import (
+    SERVICE_DURATION_MIN_MINUTES,
+    SERVICE_DURATION_MULTIPLE_MINUTES,
+    validate_service_duration,
+)
 
 # Per language (docs/DECISIONS.md § Localization (content), "Translatable"):
 # the write serializer checks it for a field-level 400, the
@@ -124,7 +129,7 @@ class Service(TenantScopedModel, TimeStamped):
     category = models.ForeignKey(ServiceCategory, on_delete=models.PROTECT, related_name="services")
     # Translatable: {lang_code: string} — see ServiceCategory.name.
     name = models.JSONField(default=dict)
-    duration_minutes = models.PositiveIntegerField()
+    duration_minutes = models.PositiveIntegerField(validators=[validate_service_duration])
     price = models.DecimalField(max_digits=10, decimal_places=2)
     buffer_minutes = models.PositiveIntegerField(default=0)
     ordering = models.PositiveIntegerField(default=0)
@@ -144,6 +149,13 @@ class Service(TenantScopedModel, TimeStamped):
             models.CheckConstraint(
                 condition=_description_length_condition(),
                 name="service_description_max_length_600_per_language",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(duration_minutes__gte=SERVICE_DURATION_MIN_MINUTES)
+                & models.Q(
+                    Exact(models.F("duration_minutes") % SERVICE_DURATION_MULTIPLE_MINUTES, 0)
+                ),
+                name="service_duration_minutes_min_5_multiple_of_5",
             ),
         ]
         ordering = ["ordering", "id"]
