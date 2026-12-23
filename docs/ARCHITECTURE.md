@@ -115,12 +115,13 @@ Domain entities, all modeled in code (field-level detail lives in the models):
 - **Appointment** — salon FK, customer FK, specialist FK, service FK, start/end
   timestamp (UTC) for the service itself, `blocked_until` (UTC — `end` plus the
   service's buffer minutes at the time of booking, stored rather than recomputed via
-  a join; see § 7), `service_price_at_booking` and `deposit_percentage_at_booking`
-  (the `Service.price` and `Salon.deposit_percentage` values at the moment of
-  booking, snapshotted onto the row for the same reason as `blocked_until` — if the
-  salon later changes a price or the deposit percentage, an already-made booking's
-  amount owed must not silently change with it; § 8's deposit formula reads these
-  snapshots, never the live `Service`/`Salon` values), `hold_expires_at` (set at
+  a join; see § 7), `service_price_at_booking`, `deposit_percentage_at_booking` and
+  `currency_at_booking` (the `Service.price`, `Salon.deposit_percentage` and
+  `Salon.currency` values at the moment of booking, snapshotted onto the row for the
+  same reason as `blocked_until` — if the salon later changes a price, the deposit
+  percentage or its currency, what an already-made booking owes must not silently
+  change with it; § 8 reads these snapshots, never the live `Service`/`Salon`
+  values), `hold_expires_at` (set at
   creation for `PENDING_PAYMENT` appointments — see § lifecycle), status (see §
   lifecycle), audit fields (`created_at`, `cancelled_at`, `cancelled_by`,
   `cancellation_reason`), `source` (`direct` or `assistant`: supplied by the client
@@ -131,9 +132,9 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   see § 3). Lives in `booking`, not `accounts` (`booking` depends on `accounts`,
   never the reverse).
 - **Payment** — salon FK, appointment FK (one deposit payment per appointment),
-  amount, currency (frozen at creation), status (see § lifecycle), provider
-  reference id (unique), `provider_data`, `refund_due` (a refund is owed, recorded
-  when decided), `refund_initiated_at`.
+  amount, currency (copied from the appointment at creation), status (see §
+  lifecycle), provider reference id (unique), `provider_data`, `refund_due` (a refund
+  is owed, recorded when decided), `refund_initiated_at`.
 - **ProcessedWebhookEvent** — provider event id (unique), processed timestamp. Not a
   domain entity as such — an idempotency ledger for § 8/9.
 - **Notification** — salon FK, recipient customer (null means an alert to the salon's
@@ -444,6 +445,12 @@ appointment.deposit_percentage_at_booking)` — read from the snapshot stored on
 rewrites what an existing booking owes. The percentage itself is a single
 salon-wide setting, no per-service override in v1. One money helper serves payment
 initiation, the dashboard and the assistant, so the amounts can never differ.
+
+**Currency:** every amount of an existing appointment is shown and charged in
+`appointment.currency_at_booking`, never in the live `Salon.currency`. The `Payment`
+copies it at creation, a retried payment is charged in it, and a refund uses the
+`Payment`'s own currency. Catalogue prices, and the assistant's price answers and
+booking cards, use the live `Salon.currency`.
 
 **Payment/deposit lifecycle** (separate from the appointment lifecycle — see the
 combined state-machine section below).

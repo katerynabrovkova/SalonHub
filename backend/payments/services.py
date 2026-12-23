@@ -103,7 +103,7 @@ def initiate_payment(
     try:
         intent = provider.start_payment(
             amount=deposit_amount,
-            currency=salon.currency,
+            currency=appointment.currency_at_booking,
             reference=str(appointment.id),
         )
     except Exception as exc:
@@ -120,7 +120,7 @@ def initiate_payment(
             salon=salon,
             appointment=appointment,
             amount=deposit_amount,
-            currency=salon.currency,
+            currency=appointment.currency_at_booking,
             status=PaymentStatus.PENDING,
             provider_reference_id=intent.provider_reference_id,
             provider_data=intent.provider_data,

@@ -83,10 +83,10 @@ def amount_due_after_deposit(appointment: Appointment) -> Decimal:
 
 
 def currency(appointment: Appointment) -> str:
-    """`Payment.currency` when a Payment exists (a historic payment keeps the
-    currency it was paid in), otherwise the salon's."""
-    payment = payment_of(appointment)
-    return payment.currency if payment is not None else appointment.salon.currency
+    """The currency the appointment was booked in, never the salon's current
+    one (docs/DECISIONS.md § Currency). A Payment has the same currency:
+    `initiate_payment` copies it from the appointment."""
+    return appointment.currency_at_booking
 
 
 def deposit_outcome(appointment: Appointment) -> str | None:

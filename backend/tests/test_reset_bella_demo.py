@@ -90,6 +90,7 @@ def _visit(salon, customer, specialist, service, *, with_review):
         blocked_until=end,
         service_price_at_booking=service.price,
         deposit_percentage_at_booking=salon.deposit_percentage,
+        currency_at_booking=salon.currency,
         hold_expires_at=start,
         status=AppointmentStatus.COMPLETED,
     )

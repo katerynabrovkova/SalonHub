@@ -6,8 +6,9 @@ gains three read-only fields.
 - `deposit_amount`: `Payment.amount` when a Payment exists; otherwise
   computed from the appointment's own price/percentage snapshots by the
   helper payments uses. `null` whenever the deposit is 0.
-- `currency`: `Payment.currency` when a Payment exists, otherwise the
-  salon's `Salon.currency`.
+- `currency`: the one the appointment was booked in
+  (`Appointment.currency_at_booking`), whatever the salon's currency is now.
+  A Payment has the same currency.
 - `deposit_outcome`: what happened to a paid deposit ("refunded",
   "refund_processing", "withheld", or null), read from the Payment's status,
   `Payment.refund_due` and the appointment's status.
@@ -122,10 +123,10 @@ def _only_row(client, salon, account) -> dict:
     return row
 
 
-# --- 1. No Payment: computed deposit, salon currency ---------------------------
+# --- 1. No Payment: computed deposit, currency booked in -----------------------
 
 
-def test_pending_appointment_without_payment_gets_computed_deposit_and_salon_currency(
+def test_pending_appointment_without_payment_gets_computed_deposit_and_booked_currency(
     client, salon, customer, specialist, service, customer_account
 ):
     # Not the fixture's UAH, so a hardcoded "UAH" cannot pass.
@@ -157,10 +158,10 @@ def test_deposit_amount_comes_from_the_payment_when_one_exists(
     assert row["deposit_amount"] == "25.00"
 
 
-# --- 3. With a Payment: currency is Payment.currency --------------------------
+# --- 3. With a Payment: currency is still the one booked in -------------------
 
 
-def test_currency_comes_from_the_payment_after_the_salon_changes_its_currency(
+def test_paid_appointment_keeps_its_currency_after_the_salon_changes_its_own(
     client, salon, customer, specialist, service, customer_account
 ):
     appointment = _appointment(
@@ -255,9 +256,9 @@ def test_two_salons_with_different_currencies_each_get_their_own_amount_and_curr
     client, salon, other_salon, customer, specialist, service, customer_account
 ):
     """UAH and EUR side by side, each with its own client account. Salon A's
-    appointment has no Payment (computed deposit, salon currency); salon B's
-    has one (Payment amount and currency). Different percentages and
-    amounts, so a value taken from the wrong salon or payment cannot
+    appointment has no Payment (computed deposit); salon B's has one (Payment
+    amount). Each is in the currency it was booked in. Different percentages
+    and amounts, so a value taken from the wrong salon or payment cannot
     match."""
     other_salon.currency = "EUR"
     other_salon.save(update_fields=["currency"])

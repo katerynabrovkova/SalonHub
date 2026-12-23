@@ -141,6 +141,7 @@ def create_appointment(
                 blocked_until=blocked_until,
                 service_price_at_booking=service.price,
                 deposit_percentage_at_booking=salon.deposit_percentage,
+                currency_at_booking=salon.currency,
                 hold_expires_at=now + SLOT_HOLD_DURATION,
                 status=AppointmentStatus.PENDING_PAYMENT,
                 source=source,

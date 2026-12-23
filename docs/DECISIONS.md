@@ -161,8 +161,11 @@ When an item is done, delete its line here and update its topic section.
   - F2: import keys (done 23.12.2026).
   - F2b: `reset_bella_demo` with an optional `--keep-account` (done
     23.12.2026).
-  - F3: currency stored on the appointment.
-  - F4: specialist lock and re-check in booking (own plan first).
+  - F3: currency stored on the appointment (done 23.12.2026).
+  - F4: specialist lock and re-check in booking (own plan first). The service
+    and the salon are re-read under the specialist lock, so that the price
+    and the currency stored on the appointment always match (decided
+    23.12.2026).
   - F5: dependencies and the safe workbook reader.
   - F6: the Salon sheet.
   - F7: the other sheets.
@@ -721,6 +724,9 @@ Passed together with the Georgian payment provider.
   review `refund()` logging, reconcile who wraps provider errors.
 - The `flag_stuck_refunds` race test uses a savepoint, not a second
   connection.
+- The Payment list in Django admin shows the amount without its currency,
+  which is unclear once a salon has payments in two currencies (added
+  23.12.2026). [Django admin, Payments]
 - Resume payment after lost frontend state; check first how much the
   "Оплатити" endpoint already covers.
 - Payment provider and its credentials per salon (today one global set of
@@ -1100,20 +1106,26 @@ Re-check each item after the Stage 20 widget redesign.
 ### Currency
 
 - **ISO 4217 code on `Salon`, stored on the appointment at booking time**
-  (decided 23.12.2026) like the other snapshots (see "Business rules"), and
-  frozen onto `Payment` at creation from the appointment. Everything that
-  shows an appointment's money uses the appointment's currency, so the
+  (`Appointment.currency_at_booking`, decided 23.12.2026) like the other
+  snapshots (see "Business rules"), and frozen onto `Payment` at creation
+  from the appointment. Everything that shows or charges an appointment's
+  money uses the appointment's currency, a retried payment included, so the
   salon's currency can change at any time and affects only new bookings.
-  Until sub-step F3 only `Payment` holds a currency, and an appointment
-  without a payment shows the salon's current one.
-- **F3 does not backfill the currency of existing appointments** (decided
+- **The currency of existing appointments is not backfilled** (decided
   23.12.2026): there is no production data, and the dev appointments are test
-  data. They are deleted with `reset_bella_demo` before F3 changes the
-  `Appointment` model, because after that the code would expect a column the
-  database does not have yet. The migration fails with an error if any
-  appointment still exists and never guesses a currency.
-  `seed_bella_demo` then recreates the demo appointments; it creates them
-  directly, so F3 also makes it store the salon's currency.
+  data. The migration fails with an error if any appointment still exists and
+  never guesses a currency. The appointments have to be deleted (for the demo
+  salon with `reset_bella_demo`) by the version of the code before this
+  change, because the new code expects a column the database does not have
+  yet. `seed_bella_demo` creates its appointments directly and stores the
+  salon's currency on them.
+- That a payment's currency equals its appointment's is guaranteed by the
+  code and its tests, not by a database constraint, as for the deposit amount
+  (decided 23.12.2026).
+- A price that changes between the page the customer saw and the booking is
+  accepted for now, the currency included: the booking takes what is current
+  at confirmation (decided 23.12.2026). Showing the price and deposit on the
+  last booking step is in the register.
 - A historic payment keeps the currency it was paid in. There is deliberately
   no model-level default: a new salon must specify its currency explicitly,
   never silently inherit UAH.
@@ -1127,11 +1139,11 @@ Re-check each item after the Stage 20 widget redesign.
   per-service override in v1); 0% means no payment step (see "Business
   model"). Rounded half-up to whole currency units. The remaining amount is
   paid in person and not tracked by the platform.
-- **Price and deposit percentage are snapshotted on the appointment**
-  (`service_price_at_booking`, `deposit_percentage_at_booking`) together
-  with `blocked_until`; later catalog or salon changes never alter what an
-  existing booking owes. The currency joins them (decided 23.12.2026, see
-  "Currency").
+- **Price, deposit percentage and currency are snapshotted on the
+  appointment** (`service_price_at_booking`, `deposit_percentage_at_booking`,
+  `currency_at_booking`) together with `blocked_until`; later catalog or
+  salon changes never alter what an existing booking owes (the currency:
+  decided 23.12.2026, see "Currency").
 - **Cancellation refund depends on who cancelled, then when.**
   Customer-initiated: at least 24h before start → deposit refunded; less →
   forfeited (one cutoff, `REFUND_ELIGIBILITY_CUTOFF`). Salon-initiated:
@@ -2254,8 +2266,8 @@ functions touch the ORM and need tenant context.
 
 - **Pay** (`POST guest/appointments/<id>/pay/` with the guest token, or
   `POST appointments/<id>/pay/` for the account owner) calls
-  `initiate_payment`: amount and currency from the appointment snapshots (the
-  currency from sub-step F3 on, see "Currency"). 201 when a Payment is
+  `initiate_payment`: amount and currency from the appointment snapshots
+  (see "Currency"), for a retried payment too. 201 when a Payment is
   created, 200 when a `PENDING` one is reused; body
   `{payment, provider_data}`. A provider that returns a payment URL redirects the customer; the mock returns none.
 - **The provider call for initiation is outside the transaction** (no row

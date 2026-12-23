@@ -223,7 +223,7 @@ def test_initiate_payment_amount_is_rounded_half_up_deposit_from_booking_snapsho
     assert payment.amount == Decimal("51.00")
 
 
-def test_initiate_payment_currency_is_frozen_from_salon_currency(
+def test_initiate_payment_currency_is_copied_from_the_appointment(
     salon, specialist, service, customer
 ):
     appt = _make_pending_appointment(salon, specialist, service, customer)

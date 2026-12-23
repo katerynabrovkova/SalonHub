@@ -26,10 +26,10 @@ class Payment(TenantScopedModel, TimeStamped):
         Appointment, on_delete=models.PROTECT, related_name="payment"
     )
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    # ISO 4217, frozen from Salon.currency at Payment creation time — copied
-    # once and never mutated afterward, even if the salon later changes its
-    # currency (docs/DECISIONS.md § Stage 8 decisions). No model-level
-    # default; the copying itself is Stage 8.C, not this field addition.
+    # ISO 4217, copied once from Appointment.currency_at_booking when the
+    # Payment is created (payments/services.py's initiate_payment) and never
+    # changed afterward, whatever the salon's currency becomes
+    # (docs/DECISIONS.md § Currency). No model-level default.
     currency = models.CharField(max_length=3, validators=[iso_4217_validator])
     status = models.CharField(
         max_length=32, choices=PaymentStatus.choices, default=PaymentStatus.PENDING

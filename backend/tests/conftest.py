@@ -248,6 +248,7 @@ def make_appointment(
             blocked_until=blocked_until,
             service_price_at_booking=service.price,
             deposit_percentage_at_booking=salon.deposit_percentage,
+            currency_at_booking=salon.currency,
             hold_expires_at=hold_expires_at,
             status=status,
         )

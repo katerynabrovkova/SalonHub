@@ -432,11 +432,11 @@ def test_deposit_amount_comes_from_the_payment_when_it_differs_from_the_snapshot
     assert data["deposit_amount"] == "25.00"
 
 
-def test_currency_comes_from_the_payment_after_the_salon_changes_its_currency(
+def test_paid_appointment_keeps_its_currency_after_the_salon_changes_its_own(
     monkeypatch, client, salon, customer, specialist, service
 ):
-    """The Payment is made in UAH, then the salon switches to EUR: a historic
-    payment keeps the currency it was paid in."""
+    """Booked and paid in UAH, then the salon switches to EUR: the
+    appointment keeps the currency it was booked in."""
     _freeze_now(monkeypatch)
     assert salon.currency == "UAH"  # guards the setup, not the code
     appointment = _appointment(salon, customer, specialist, service)

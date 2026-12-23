@@ -7,11 +7,11 @@ from core.admin import ReadOnlySalonScopedAdmin
 @admin.register(Appointment)
 class AppointmentAdmin(ReadOnlySalonScopedAdmin):
     """
-    Read-only: status, cancelled_by, and the booking-time price/deposit
-    snapshots are all governed by service-layer logic that doesn't exist
-    yet (booking core is Stage 7, payments Stage 8) — hand-editing any of
-    them here could corrupt invariants that layer will assume hold
-    (docs/DECISIONS.md § Stage 3 sub-step 4 decisions).
+    Read-only: status, cancelled_by, and the booking-time price, deposit
+    percentage and currency snapshots are all set by the service layer
+    (booking/services.py, payments) — hand-editing any of them here could
+    corrupt invariants that layer assumes hold (docs/DECISIONS.md § Django
+    admin).
     """
 
     list_display = (

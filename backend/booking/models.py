@@ -5,6 +5,7 @@ from django.db import models
 from accounts.models import Customer
 from catalog.models import Service
 from core.models import TenantScopedModel, TimeStamped
+from core.validators import ISO_4217_PATTERN, iso_4217_validator
 from specialists.models import Specialist
 
 
@@ -57,11 +58,14 @@ class Appointment(TenantScopedModel, TimeStamped):
     # than recomputed via a join (docs/ARCHITECTURE.md § 2, § 7).
     blocked_until = models.DateTimeField()
 
-    # Snapshots of Service.price / Salon.deposit_percentage at booking time —
-    # a later price or deposit-percentage change must never rewrite what an
-    # already-made booking owes (docs/ARCHITECTURE.md § 2, § 8).
+    # Snapshots of Service.price / Salon.deposit_percentage / Salon.currency at
+    # booking time — a later price, deposit-percentage or currency change must
+    # never rewrite what an already-made booking owes (docs/ARCHITECTURE.md
+    # § 2, § 8). The currency has no default: code that creates an appointment
+    # must set it (docs/DECISIONS.md § Currency).
     service_price_at_booking = models.DecimalField(max_digits=10, decimal_places=2)
     deposit_percentage_at_booking = models.DecimalField(max_digits=5, decimal_places=2)
+    currency_at_booking = models.CharField(max_length=3, validators=[iso_4217_validator])
 
     # Set at creation only for PENDING_PAYMENT appointments.
     hold_expires_at = models.DateTimeField()
@@ -95,6 +99,10 @@ class Appointment(TenantScopedModel, TimeStamped):
             models.CheckConstraint(
                 condition=models.Q(end_datetime__lte=models.F("blocked_until")),
                 name="appointment_end_before_or_equal_blocked_until",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(currency_at_booking__regex=ISO_4217_PATTERN),
+                name="appointment_currency_iso_4217",
             ),
             # The actual double-booking guard (docs/ARCHITECTURE.md § 7):
             # operates on the buffered interval, filtered to statuses that

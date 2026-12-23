@@ -105,9 +105,10 @@ class _AppointmentCustomerViewBase(serializers.ModelSerializer):
     declared on a parent class to be listed).
 
     Every value comes from `booking.amounts`, which the booking emails use
-    too; the rules (Payment first, salon fallback, null-means-nothing-to-
-    show, the refund deadline from `booking.services.refund_deadline`) are
-    documented there. This class only renders them.
+    too; the rules (the Payment's amount first, the appointment's own
+    currency, null-means-nothing-to-show, the refund deadline from
+    `booking.services.refund_deadline`) are documented there. This class
+    only renders them.
 
     Money method fields return `str(...)` of their `Decimal`, not a bare
     `Decimal`: a `SerializerMethodField` has no `to_representation` coercion

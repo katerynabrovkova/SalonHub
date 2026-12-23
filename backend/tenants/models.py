@@ -194,8 +194,9 @@ class Salon(TimeStamped):
 
     # ISO 4217, e.g. "UAH". Deliberately no model-level default — a new
     # salon must specify its currency explicitly, never silently inherit
-    # UAH (docs/DECISIONS.md § Currency). Frozen onto each Payment
-    # at creation time; see payments.models.Payment.currency.
+    # UAH (docs/DECISIONS.md § Currency). Stored on each appointment when it
+    # is booked (Appointment.currency_at_booking), so a change here affects
+    # only new bookings.
     currency = models.CharField(max_length=3, validators=[iso_4217_validator])
 
     # Destination for salon-directed operational alerts (first case: the

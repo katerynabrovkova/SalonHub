@@ -236,6 +236,7 @@ def test_updates_existing_rows_in_place(salon, customer):
             blocked_until=NOW - dt.timedelta(days=30) + dt.timedelta(hours=1),
             service_price_at_booking="10.00",
             deposit_percentage_at_booking="20.00",
+            currency_at_booking=salon.currency,
             hold_expires_at=NOW - dt.timedelta(days=30),
             status=AppointmentStatus.EXPIRED,
         )
