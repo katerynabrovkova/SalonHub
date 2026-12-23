@@ -11,9 +11,15 @@ from core.i18n import resolve_display_name
 # DayOfWeek lives in core (tenants.OpeningHours uses it too); re-exported
 # here so `from specialists.models import DayOfWeek` keeps working.
 from core.models import DayOfWeek as DayOfWeek
-from core.models import TenantScopedModel, TimeStamped, max_length_per_language
+from core.models import (
+    TenantScopedModel,
+    TimeStamped,
+    import_key_constraints,
+    max_length_per_language,
+)
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.translation_completeness import check_tenant_object
+from core.validators import import_key_validator
 
 SPECIALIST_ROLE_MAX_LENGTH = 60
 
@@ -23,6 +29,10 @@ class Specialist(TenantScopedModel, TimeStamped):
     # yet" state. Resolution for the API is a serializer concern
     # (core.serializers.resolve_for_request), not done here.
     name = models.JSONField(default=dict)
+    # See catalog.ServiceCategory.import_key.
+    import_key = models.CharField(
+        max_length=64, blank=True, default="", validators=[import_key_validator]
+    )
     bio = models.JSONField(default=dict, blank=True)
     # The role shown with the name (e.g. "стилістка, колористка"),
     # translatable like the bio: {} allowed here, to be required by the salon
@@ -62,6 +72,7 @@ class Specialist(TenantScopedModel, TimeStamped):
         ordering = ["created_at", "id"]
         constraints = [
             *TenantScopedModel.Meta.constraints,
+            *import_key_constraints("specialist"),
             models.CheckConstraint(
                 condition=models.Q(photo_focus_x__gte=0, photo_focus_x__lte=100),
                 name="specialist_photo_focus_x_range",

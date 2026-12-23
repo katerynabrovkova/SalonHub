@@ -1,13 +1,14 @@
 """
 Shared field validators and the constants behind them: the currency format,
-the salon time zone, the slot step and the service duration
-(docs/DECISIONS.md § Currency, § Timezone, § Business rules).
+the salon time zone, the slot step, the service duration and the import key
+(docs/DECISIONS.md § Currency, § Timezone, § Business rules, § Salon
+onboarding).
 
 A validator is Python-level: it fires on full_clean() (Django admin, the
-salon import) and where a serializer uses it. For the currency, the slot step
-and the duration, the models build a CheckConstraint from the same constants
-(database-level, fires on every write regardless of path), so each rule has
-one source. The time zone has only its validator.
+salon import) and where a serializer uses it. For the currency, the slot
+step, the duration and the import key, the models build a CheckConstraint
+from the same constants (database-level, fires on every write regardless of
+path), so each rule has one source. The time zone has only its validator.
 """
 
 import zoneinfo
@@ -85,3 +86,18 @@ def validate_service_duration(value: int) -> None:
             f"multiple of {SERVICE_DURATION_MULTIPLE_MINUTES}.",
             code="invalid_service_duration",
         )
+
+
+# The salon import's stable row key (docs/DECISIONS.md § Salon onboarding,
+# "Stable keys"): 1-50 characters of a-z 0-9 and single hyphens between them.
+# The one source for the validator, the four DB checks
+# (core.models.import_key_constraints) and the import. Written for both Python
+# `re` and PostgreSQL, which share \A, \Z (never before a trailing newline)
+# and the length lookahead. Changing it needs a migration.
+IMPORT_KEY_MAX_LENGTH = 50
+IMPORT_KEY_PATTERN = rf"\A(?=.{{1,{IMPORT_KEY_MAX_LENGTH}}}\Z)[a-z0-9]+(-[a-z0-9]+)*\Z"
+import_key_validator = RegexValidator(
+    IMPORT_KEY_PATTERN,
+    f"Enter 1-{IMPORT_KEY_MAX_LENGTH} lowercase letters (a-z), digits or single hyphens "
+    "between them.",
+)

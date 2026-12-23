@@ -8,6 +8,7 @@ from django.db.models.lookups import LessThanOrEqual
 
 from core.i18n import SUPPORTED_LANGUAGES
 from core.tenancy import TenantContextMissingError, get_current_salon_id
+from core.validators import IMPORT_KEY_PATTERN
 
 _M = TypeVar("_M", bound="TenantScopedModel")
 
@@ -40,6 +41,28 @@ def max_length_per_language(field: str, max_length: int) -> models.Q:
             for lang in SUPPORTED_LANGUAGES
         )
     )
+
+
+def import_key_constraints(prefix: str) -> list[models.BaseConstraint]:
+    """
+    The two rules of a model's `import_key` (docs/DECISIONS.md § Salon
+    onboarding, "Stable keys"): the format, and unique per salon. Both skip
+    "", the key of a row the import has not named. `prefix` is the lowercase
+    model name.
+    """
+    empty = models.Q(import_key="")
+    return [
+        models.CheckConstraint(
+            condition=empty | models.Q(import_key__regex=IMPORT_KEY_PATTERN),
+            name=f"{prefix}_import_key_format",
+        ),
+        models.UniqueConstraint(
+            fields=["salon", "import_key"],
+            condition=~empty,
+            name=f"{prefix}_salon_import_key_uniq",
+            violation_error_message="Another row of this salon already has this import key.",
+        ),
+    ]
 
 
 class DayOfWeek(models.IntegerChoices):

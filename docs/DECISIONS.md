@@ -158,7 +158,7 @@ When an item is done, delete its line here and update its topic section.
   (decided 14.12.2026, details 23.12.2026). [Salon onboarding, Localization]
 - Block F sub-steps, in this order (decided 23.12.2026):
   - F1: slot and duration DB checks (done 23.12.2026).
-  - F2: import keys.
+  - F2: import keys (done 23.12.2026).
   - F2b: `reset_bella_demo` with an optional `--keep-account`.
   - F3: currency stored on the appointment.
   - F4: specialist lock and re-check in booking (own plan first).
@@ -630,6 +630,11 @@ When an item is done, delete its line here and update its topic section.
   - Staff write API: a NUL character or a lone surrogate in a translated
     text; a `duration_minutes` too large for the DB column.
   - Django admin: a NUL in a list filter (`?role__exact=%00`).
+  - Django admin change forms: a number, a string or a list instead of an
+    object in the `name` of `ServiceCategory`, `Service`, `Specialist` or
+    `Salon` (found 23.12.2026). The shape error is found, but showing the
+    page again calls `__str__`, which reads the name as an object. The other
+    per-language fields and the add forms show the error correctly.
   - Payment webhook body: deeply nested JSON and numbers of more than 4300
     digits.
 
@@ -920,7 +925,13 @@ Re-check each item after the Stage 20 widget redesign.
   edit would skip lowercasing and leave `email_verified_at` claiming an
   unproven address; clients change email through the verified flow.
 - **`salon` is read-only on every change form** (decided 14.12.2026): rows
-  never move between salons.
+  never move between salons. Django skips a constraint when one of its
+  fields is not in the form, so a repeated name or import key there would be
+  a 500. The shared form (`TenantBoundModelForm`) therefore still validates
+  `salon` on change forms, for every admin that uses it, and the repeat is a
+  form error (decided 23.12.2026; a fix for the import key alone would have
+  left the 500 for names). An error on `salon` itself is shown at the top of
+  the form, which has no such field.
 - **Tenant-owned dropdowns** (decided 14.12.2026): on change forms they show
   only the object's salon's rows. On add forms each row is labelled with its
   salon's name, and saving validates that all chosen rows belong to one
@@ -1279,13 +1290,18 @@ Decided 13.11.2026.
     the seed, the import runs full model validation and the completeness
     check on everything it writes.
   - **Stable keys:** categories, services, specialists and gallery items
-    carry `import_key` (lowercase letters, digits and hyphens; default `""`;
-    unique per salon when not empty; both rules as DB constraints, `Meta`
-    change approved 23.12.2026); the import matches rows by key, never by
-    name. The key is added to all four models in block F, not with the
-    gallery model (decided 22.12.2026). A duplicate key in the workbook is an
-    error. An existing salon that has rows without a key is refused, listing
-    them; they never count as missing from the file. A changed key looks like
+    carry `import_key`: 1-50 lowercase Latin letters, digits and single
+    hyphens between them; default `""`; unique per salon when not empty.
+    Both rules are DB constraints on each model (`<model>_import_key_format`,
+    `<model>_salon_import_key_uniq`; approved 23.12.2026). The format is
+    defined once, in `core/validators.py`, for the field validator, the DB
+    checks and the import. The key is internal: no API response or assistant
+    tool contains it, and the write API ignores it. Django admin edits it on
+    categories, services and specialists and shows it read-only on gallery
+    items. The import matches rows by key, never by name. A duplicate key in
+    the workbook is an error. An existing salon that has rows without a key
+    is refused, listing them; they never count as missing from the file. A
+    changed key looks like
     one row removed and one added: an error for a category or service (the
     old row still holds the name), a warning for a specialist with the same
     name or a work with the same photo. An intended key change of a category,

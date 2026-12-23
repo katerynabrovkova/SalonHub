@@ -89,6 +89,7 @@ Domain entities, all modeled in code (field-level detail lives in the models):
 - **Specialist** — salon FK, name, bio, role, is_active. No login in this build
   (`docs/DECISIONS.md` § "Business rules"). `name`, `bio` and `role` are translatable
   `JSONField`s (§ Content localization).
+- **`import_key`** on `ServiceCategory`, `Service`, `Specialist` and `GalleryItem` — internal key for the salon import, empty by default, unique per salon when set; never in the API.
 - **`Service` and `Specialist` rows can never be hard-deleted once an `Appointment`
   references them** — the FK would either cascade-delete real booking history or
   require `SET NULL`/`PROTECT` gymnastics that make "delete" mean something

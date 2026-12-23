@@ -3,8 +3,9 @@ from django.db.models.functions import Cast, Concat
 
 from catalog.models import Service
 from core.fields import PhotoField
-from core.models import TenantScopedModel, TimeStamped
+from core.models import TenantScopedModel, TimeStamped, import_key_constraints
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
+from core.validators import import_key_validator
 from specialists.models import Specialist
 
 
@@ -68,6 +69,10 @@ class GalleryItem(TenantScopedModel, TimeStamped):
     specialist = models.ForeignKey(
         Specialist, on_delete=models.SET_NULL, null=True, blank=True, related_name="gallery_items"
     )
+    # See catalog.ServiceCategory.import_key.
+    import_key = models.CharField(
+        max_length=64, blank=True, default="", validators=[import_key_validator]
+    )
     # At most 6 per salon, checked by the salon import (block F), not here.
     show_on_home = models.BooleanField(default=False)
 
@@ -89,6 +94,7 @@ class GalleryItem(TenantScopedModel, TimeStamped):
         ordering = ["-created_at", "-id"]
         constraints = [
             *TenantScopedModel.Meta.constraints,
+            *import_key_constraints("galleryitem"),
             *_photo_checks("photo", PhotoKind.GALLERY),
             *_photo_checks("before_photo", PhotoKind.BEFORE),
         ]

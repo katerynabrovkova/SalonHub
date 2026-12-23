@@ -8,11 +8,12 @@ from django.db.models.functions import Length
 from django.db.models.lookups import Exact, LessThanOrEqual
 
 from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
-from core.models import TenantScopedModel, TimeStamped
+from core.models import TenantScopedModel, TimeStamped, import_key_constraints
 from core.translation_completeness import check_tenant_object
 from core.validators import (
     SERVICE_DURATION_MIN_MINUTES,
     SERVICE_DURATION_MULTIPLE_MINUTES,
+    import_key_validator,
     validate_service_duration,
 )
 
@@ -80,6 +81,13 @@ class ServiceCategory(TenantScopedModel, TimeStamped):
     # a serializer concern (core.serializers.resolve_for_request), not done
     # here.
     name = models.JSONField(default=dict)
+    # The salon import matches rows by it; internal, never in the API
+    # (docs/DECISIONS.md § Salon onboarding, "Stable keys"). The column is
+    # wider than the format allows, so an over-long key reaches the named
+    # check. The same field is on Service, Specialist and GalleryItem.
+    import_key = models.CharField(
+        max_length=64, blank=True, default="", validators=[import_key_validator]
+    )
     ordering = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     # No photo: the approved design shows categories as text pills only
@@ -98,6 +106,7 @@ class ServiceCategory(TenantScopedModel, TimeStamped):
             # One constraint per supported language; a new language means a
             # new one in a migration.
             *_name_uniq_per_language("servicecategory"),
+            *import_key_constraints("servicecategory"),
         ]
         # `name` is a JSON dict now, not a scalar — it can't be a meaningful
         # ORDER BY key. `id` is the deterministic tiebreak (was `name`).
@@ -129,6 +138,10 @@ class Service(TenantScopedModel, TimeStamped):
     category = models.ForeignKey(ServiceCategory, on_delete=models.PROTECT, related_name="services")
     # Translatable: {lang_code: string} — see ServiceCategory.name.
     name = models.JSONField(default=dict)
+    # See ServiceCategory.import_key.
+    import_key = models.CharField(
+        max_length=64, blank=True, default="", validators=[import_key_validator]
+    )
     duration_minutes = models.PositiveIntegerField(validators=[validate_service_duration])
     price = models.DecimalField(max_digits=10, decimal_places=2)
     buffer_minutes = models.PositiveIntegerField(default=0)
@@ -146,6 +159,7 @@ class Service(TenantScopedModel, TimeStamped):
         constraints = [
             *TenantScopedModel.Meta.constraints,
             *_name_uniq_per_language("service"),
+            *import_key_constraints("service"),
             models.CheckConstraint(
                 condition=_description_length_condition(),
                 name="service_description_max_length_600_per_language",

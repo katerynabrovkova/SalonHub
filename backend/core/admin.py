@@ -21,6 +21,7 @@ from typing import Any, ClassVar
 
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import ForeignKey, Model
 from django.http import HttpRequest
 from django.utils.html import format_html
@@ -183,6 +184,28 @@ class TenantBoundModelForm(forms.ModelForm):
                 field.queryset = queryset.filter(salon_id=self.instance.salon_id)
             else:
                 field.label_from_instance = _label_with_salon  # type: ignore[method-assign]
+
+    def _get_validation_exclusions(self) -> set[str]:
+        # A change form shows `salon` read-only, so it is not a form field,
+        # and Django skips every constraint that uses such a field: a repeated
+        # (salon, name) or (salon, import_key) would be the database's
+        # IntegrityError (500), not a form error. The object's salon is
+        # already set, so it is validated with the rest.
+        exclude: set[str] = super()._get_validation_exclusions()  # type: ignore[misc]  # private Django API, untyped in stubs
+        if self.instance.pk is not None and "salon" not in self.fields:
+            exclude.discard("salon")
+        return exclude
+
+    def _update_errors(self, errors: ValidationError) -> None:
+        # An error on `salon` itself (its row is gone, or a model rule reports
+        # on it) goes to the top of a form without that field: Django raises
+        # ValueError for an error on a field the form does not have.
+        by_field = getattr(errors, "error_dict", {})
+        if "salon" in by_field and "salon" not in self.fields:
+            moved = {name: list(messages) for name, messages in by_field.items()}
+            moved.setdefault(NON_FIELD_ERRORS, []).extend(moved.pop("salon"))
+            errors = ValidationError(moved)
+        super()._update_errors(errors)  # type: ignore[misc]  # private Django API, untyped in stubs
 
     def _post_clean(self) -> None:
         salon = self.cleaned_data.get("salon")
