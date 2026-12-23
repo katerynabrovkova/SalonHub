@@ -12,7 +12,8 @@ Pillow-written EXIF with one count field overwritten.
 
 The decided values (15 MiB, 40 megapixels, 2400/800/512 px, WebP 82 with
 method 4, PNG for the logo, the error messages) are written out here, not
-read from core.photos, so a changed constant fails a test.
+read from core.photos, so a changed constant fails a test. The 1600 px of the
+gallery and "before" photos are in tests/test_gallery_item_photos.py.
 """
 
 import hashlib

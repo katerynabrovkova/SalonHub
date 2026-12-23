@@ -4,7 +4,9 @@ error. (Id filters in query parameters: test_id_query_params.py.)
 
 - A number in a JSON body that Python reads as infinity (1e400) is refused
   where the body is parsed: 400 "parse_error", like any other unreadable body.
-- A NUL character in ?search= matches nothing: PostgreSQL text cannot hold it.
+  So are NaN, Infinity and more than 100 levels of nesting.
+- A NUL character in the salon part of the URL is an unknown salon (404), and
+  in ?search= it matches nothing: PostgreSQL text cannot hold it.
 - An id the assistant's model sends as text too long for int() is an unknown
   id, and the conversation continues.
 """

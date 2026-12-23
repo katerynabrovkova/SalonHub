@@ -1,7 +1,7 @@
 """
-Id filters in query parameters: one shared parser (docs/DECISIONS.md, open
-items, "Id filters in query parameters"; § "Salon look", "Gallery of works",
-"Filter ids").
+Id filters in query parameters: one shared parser (docs/DECISIONS.md
+§ "Catalog API", "Id filters in query parameters share one parser"; § "Salon
+look", "Gallery of works", "Filter ids").
 
 Only ASCII digits are an id. The parser has three outcomes, and a caller
 cannot take one for another:

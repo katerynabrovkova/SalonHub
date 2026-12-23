@@ -1,9 +1,10 @@
 """
 Stage 8.A — PaymentProvider interface (docs/ARCHITECTURE.md § 8;
-docs/DECISIONS.md § Stage 8 decisions). Exactly two methods: the two actions
-the platform initiates toward the provider. A webhook is not a method here —
-it's the provider calling back, the opposite direction, handled by a
-separate inbound endpoint (a later Stage 8 sub-step).
+docs/DECISIONS.md § Stage 8 decisions). Four methods, all overridden by every
+provider. Two are the actions the platform initiates toward the provider:
+start_payment and refund. The other two serve the opposite direction, the
+provider calling back: verify_signature and parse_webhook_event. The inbound
+endpoint that calls them is payments.views.PaymentWebhookView.
 
 Unit conversion (currency -> the provider's smallest unit, e.g. UAH ->
 kopiykas) is provider-specific and belongs in a future real adapter, not
