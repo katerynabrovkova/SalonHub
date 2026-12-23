@@ -159,7 +159,8 @@ When an item is done, delete its line here and update its topic section.
 - Block F sub-steps, in this order (decided 23.12.2026):
   - F1: slot and duration DB checks (done 23.12.2026).
   - F2: import keys (done 23.12.2026).
-  - F2b: `reset_bella_demo` with an optional `--keep-account`.
+  - F2b: `reset_bella_demo` with an optional `--keep-account` (done
+    23.12.2026).
   - F3: currency stored on the appointment.
   - F4: specialist lock and re-check in booking (own plan first).
   - F5: dependencies and the safe workbook reader.
@@ -4184,13 +4185,16 @@ language.
   `bella-demo`, inside its tenant context, in one transaction. Today they
   refuse to run when `DEBUG` is off; they need an explicit, safe way to run
   on the production server for the demo salon only (decided 13.11.2026).
-- **`reset_bella_demo --keep-account <email>`** (decided 23.12.2026, not
-  built yet): an optional argument that replaces the test account hardcoded
-  in the command today. Without it, no client account is kept. With it, that
-  account and its linked Customer are kept; if it does not exist in
-  `bella-demo` as a client with a linked Customer, the command refuses and
-  deletes nothing. The plan output names the kept account, or says that none
-  is kept, and lists the client accounts that would be deleted.
+- **`reset_bella_demo --keep-account <email>`** (decided 23.12.2026):
+  optional. Without it, no client account is kept. With it, that account and
+  its linked Customer are kept; if it does not exist in `bella-demo` as a
+  client with a linked Customer, the command refuses and deletes nothing. An
+  empty email is refused too, never read as "keep none". The email matches
+  as in login (`normalize_login_email`: trimmed, in lowercase, then exact).
+  The account is checked in the same transaction as the deletion. The plan
+  output names the kept account, or says that none is kept, lists the client
+  accounts that would be deleted, and repeats the option in the command to
+  run, because `--yes` alone would delete that account too.
 - Demo reviews come from "Демо-клієнтка NN" (`demo-review-NN@example.com`)
   and look real on public pages, so `bella-demo` must only ever be shown as a
   demo salon.

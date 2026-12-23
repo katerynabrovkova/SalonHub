@@ -41,6 +41,7 @@ from accounts.authentication import (
     SESSION_VERSION_CLAIM,
 )
 from accounts.models import Account, Customer
+from accounts.services import normalize_login_email
 from accounts.tokens import read_password_reset_link
 from core.exceptions import (
     InvalidPasswordError,
@@ -282,7 +283,7 @@ class AccountTokenObtainPairSerializer(TokenObtainSerializer):
     # see the same form (docs/DECISIONS.md § "Email normalization and admin
     # email lock (before item 8)", point 1).
     def validate_email(self, value: str) -> str:
-        return value.strip().lower()
+        return normalize_login_email(value)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
         email = attrs[self.username_field]

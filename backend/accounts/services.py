@@ -59,6 +59,15 @@ def get_or_create_guest_customer(
     return customer
 
 
+def normalize_login_email(email: str) -> str:
+    """
+    A typed email as login looks it up: trimmed and in lowercase, the form
+    accounts are created in (docs/DECISIONS.md § "Email normalization and
+    admin email lock (before item 8)", point 1). Match the result exactly.
+    """
+    return email.strip().lower()
+
+
 def is_email_taken(*, account: Account, email: str) -> bool:
     """
     Whether ``email`` belongs to another Account or another Customer in the

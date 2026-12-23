@@ -22,6 +22,7 @@ from django.db import transaction
 from django.db.models import Model, Q, QuerySet
 
 from accounts.models import Account, AccountRole, Customer
+from accounts.services import normalize_login_email
 from booking.models import Appointment, AppointmentStatus, GuestAccessToken
 from catalog.models import Service, ServiceCategory
 from core.tenancy import tenant_context
@@ -32,9 +33,6 @@ from specialists.models import Specialist, SpecialistService, WorkingHours
 from tenants.models import FAQItem, Salon
 
 SALON_SLUG = "bella-demo"
-
-# The test account kept by the reset, with its Customer (decided 08.11.2026).
-KEPT_ACCOUNT_EMAIL = "item8-new@example.com"
 
 # Obviously fake (the Chernivtsi code and zeros), but a valid E.164 number,
 # as Salon.phone requires: the assistant gives the salon phone to customers.
@@ -962,28 +960,59 @@ def _seed_reviews(
 # --- reset --------------------------------------------------------------------
 
 
-def _reset_querysets(salon: Salon) -> list[tuple[str, QuerySet]]:
+@dataclass(frozen=True)
+class ResetPlan:
+    """What the reset would do: the kept client account's email (None when
+    none is kept), the emails of the client accounts it would delete, and how
+    many rows of each kind."""
+
+    kept_email: str | None
+    client_emails: list[str]
+    counts: dict[str, int]
+
+
+def _find_kept_account(salon: Salon, keep_email: str | None) -> Account | None:
+    """
+    The client account to keep; None only when no email was given. An empty
+    email is refused, never read as "keep none", which would delete every
+    client account. The email matches as in login.
+    """
+    if keep_email is None:
+        return None
+    email = normalize_login_email(keep_email)
+    if not email:
+        raise DemoDataError("--keep-account needs an email; nothing was deleted.")
+    account = Account.objects.filter(salon=salon, email=email).first()
+    if account is None:
+        raise DemoDataError(f'No account "{email}" exists in {SALON_SLUG}; nothing was deleted.')
+    if account.role != AccountRole.CLIENT:
+        raise DemoDataError(
+            f'The account "{email}" in {SALON_SLUG} is not a client account; nothing was deleted.'
+        )
+    if account.customer_id is None:
+        raise DemoDataError(
+            f'The account "{email}" in {SALON_SLUG} has no linked Customer; nothing was deleted.'
+        )
+    return account
+
+
+def _reset_querysets(salon: Salon, kept: Account | None) -> list[tuple[str, QuerySet]]:
     """
     What the reset deletes, in an order that respects every PROTECT foreign
     key: reviews and payments before appointments, appointments before
     customers, client accounts before their customers. Guest tokens and
     notifications would cascade, but are deleted explicitly so they are
-    counted.
+    counted. The Customers of admin accounts and of `kept` stay.
     """
-    kept = _find_one(
-        Account.objects.filter(salon=salon, email=KEPT_ACCOUNT_EMAIL),
-        f'account "{KEPT_ACCOUNT_EMAIL}"',
-    )
-    if kept is None or kept.role != AccountRole.CLIENT or kept.customer_id is None:
-        raise DemoDataError(
-            f'The kept test account "{KEPT_ACCOUNT_EMAIL}" must exist in {SALON_SLUG} as a '
-            "client with a linked Customer; nothing was deleted."
-        )
-    kept_customer_ids = {kept.customer_id} | set(
+    client_accounts = Account.objects.filter(salon=salon, role=AccountRole.CLIENT)
+    kept_customer_ids: set[int | None] = set(
         Account.objects.filter(salon=salon, customer__isnull=False)
         .exclude(role=AccountRole.CLIENT)
         .values_list("customer_id", flat=True)
     )
+    if kept is not None:
+        client_accounts = client_accounts.exclude(pk=kept.pk)
+        kept_customer_ids.add(kept.customer_id)
     customers = Customer.objects.filter(salon=salon).exclude(pk__in=kept_customer_ids)
     return [
         ("reviews", Review.objects.filter(salon=salon)),
@@ -996,27 +1025,35 @@ def _reset_querysets(salon: Salon) -> list[tuple[str, QuerySet]]:
             ),
         ),
         ("appointments", Appointment.objects.filter(salon=salon)),
-        (
-            "accounts",
-            Account.objects.filter(salon=salon, role=AccountRole.CLIENT).exclude(pk=kept.pk),
-        ),
+        ("accounts", client_accounts),
         ("customers", customers),
     ]
 
 
-def plan_bella_demo_reset() -> dict[str, int]:
-    """How many rows the reset would delete, without deleting anything."""
+def plan_bella_demo_reset(keep_email: str | None = None) -> ResetPlan:
+    """What the reset would delete, without deleting anything."""
     salon = _get_demo_salon()
     with tenant_context(salon.id):
-        return {label: queryset.count() for label, queryset in _reset_querysets(salon)}
+        kept = _find_kept_account(salon, keep_email)
+        querysets = dict(_reset_querysets(salon, kept))
+        return ResetPlan(
+            kept_email=kept.email if kept is not None else None,
+            client_emails=list(
+                querysets["accounts"].order_by("email").values_list("email", flat=True)
+            ),
+            counts={label: queryset.count() for label, queryset in querysets.items()},
+        )
 
 
-def reset_bella_demo() -> dict[str, int]:
-    """Deletes the demo salon's customer data; returns the rows deleted per kind."""
+def reset_bella_demo(keep_email: str | None = None) -> dict[str, int]:
+    """Deletes the demo salon's customer data, except the client account with
+    `keep_email` and its Customer; returns the rows deleted per kind. The
+    account is checked in the same transaction, before anything is deleted."""
     salon = _get_demo_salon()
     deleted = {}
     with tenant_context(salon.id), transaction.atomic():
-        for label, queryset in _reset_querysets(salon):
+        kept = _find_kept_account(salon, keep_email)
+        for label, queryset in _reset_querysets(salon, kept):
             _total, per_model = queryset.delete()
             deleted[label] = per_model.get(queryset.model._meta.label, 0)
     return deleted
