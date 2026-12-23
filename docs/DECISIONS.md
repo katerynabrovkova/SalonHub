@@ -73,7 +73,8 @@ current stage.
     settings and photos, `seed_bella_demo` reduced to the demo reviews;
     Django admin safety fixes. Block D (salon contacts, address, map
     location, "how to find us" hint, opening hours and the specialist role,
-    with their profile keys and assistant tools) closed 22.12.2026.
+    with their profile keys and assistant tools) closed 22.12.2026. Block E
+    (gallery of works backend) closed 23.12.2026.
 20. Salon site in the new design: salon home page and navigation; redesign
     of services, specialists, reviews, gallery, booking, customer cabinet and
     assistant widget; per-salon look settings applied everywhere; page-level
@@ -146,15 +147,6 @@ When an item is done, delete its line here and update its topic section.
 
 ### Stage 19 (salon content backend)
 
-- Gallery photo and its "before" photo: their photo kinds (1600 px, WebP)
-  and fields through the shared pipeline, with the same DB checks as the
-  other photo fields, in the gallery block (decided 14.12.2026). [Salon
-  onboarding]
-- Gallery of works backend: service (`PROTECT`) and optional specialist
-  (`SET_NULL`) with the same-salon guard, optional "before" photo, "show on
-  home page" flag, newest first, no captions, read-only in admin (decided
-  14.12.2026); a new `gallery` app and three public endpoints (decided
-  22.12.2026, not built yet). [Salon look]
 - Salon import command: one `.xlsx` workbook per salon with its photos
   (the build plan proposes the sheets), stable keys, create or update, full
   model validation and the shared completeness check
@@ -214,12 +206,6 @@ When an item is done, delete its line here and update its topic section.
 - In block F (the import): removing a client's photo on request must be
   quick, since the only way is to remove its row and re-import (added
   22.12.2026). [Django admin, Salon onboarding]
-- Id filters in query parameters, a separate commit before the gallery list
-  endpoint (decided 22.12.2026): `services/?category=²` and
-  `specialists/?service=²` answer 500, because `"²".isdigit()` is true but
-  it is not a valid id. One shared id parser, used everywhere in the backend
-  the same pattern is found and by the gallery filters; it also covers a
-  numeric id too large for the DB column. [Catalog API, Specialists]
 - `Salon.slot_granularity_minutes` one of 5, 10, 15, 20, 30, 60 and
   `Service.duration_minutes` at least 5 and a multiple of 5, both as DB
   checks (decided 14.12.2026). [Scheduling]
@@ -228,8 +214,6 @@ When an item is done, delete its line here and update its topic section.
   settings and photos; `seed_bella_demo` reduced to the demo reviews with
   their customers and completed appointments (decided 14.12.2026). [Demo
   salon]
-- Read-only photo previews in Django admin for the gallery photo fields, in
-  the gallery block (decided 14.12.2026). [Django admin]
 - Build plan check: confirm there is no forced buffer between appointments
   in the scheduling code (decided 14.12.2026). [Business rules]
 
@@ -850,7 +834,10 @@ Re-check each item after the Stage 20 widget redesign.
   routing"); the API prefix is unchanged by that.
 - **Unknown or inactive salon slug → 404, not 403.** The slug is a routing
   element, not a credential; both cases go through one query
-  (`filter(slug=slug, is_active=True)`) so they cannot be told apart.
+  (`filter(slug=slug, is_active=True)`) so they cannot be told apart. A NUL
+  character in the salon part of the URL gives the same 404 before that
+  query: PostgreSQL text cannot hold one, so the query would be a 500
+  (implemented 23.12.2026).
 - **Cross-tenant FK protection, three layers:** the service layer checks
   every FK target's salon before saving; model validation
   (`TenantScopedModel.clean()`, run by `full_clean()` in Django admin and
@@ -896,14 +883,22 @@ Re-check each item after the Stage 20 widget redesign.
   `OpeningHours` inline, `FAQItem`).
   Gallery items are read-only in admin, and every photo field is shown
   read-only with a small preview: photos change only through the salon
-  import (decided 14.12.2026). `PhotoPreviewAdminMixin` (on the `Salon` and
-  `Specialist` admins) leaves the file input out of the form and shows an
-  image of the storage URL, or "—" without a photo; the photo's focus point
-  and source hash are read-only too. An admin upload button may be added
-  later, through the same photo pipeline. Gallery items cannot be deleted in
-  admin either (decided 22.12.2026): a deleted work would come back with the
-  next import. Removing a client's photo means removing its row from the
-  salon's file and re-importing.
+  import (decided 14.12.2026). `PhotoPreviewAdminMixin` (on the `Salon`,
+  `Specialist` and `GalleryItem` admins) leaves the file input out of the
+  form and shows an image of the storage URL, or "—" without a photo; the
+  photo's focus point and source hash are read-only too. An admin upload
+  button may be added later, through the same photo pipeline. Gallery items
+  cannot be deleted in admin either (decided 22.12.2026): a deleted work
+  would come back with the next import. Removing a client's photo means
+  removing its row from the salon's file and re-importing.
+- **A refused delete names the rows that protect the object** (implemented
+  22.12.2026): `ProtectedReasonAdminMixin` on the `Service`, `Specialist` and
+  `Customer` admins. Most rows that protect them (such as appointments and,
+  for a service, gallery works) are read-only in admin, so Django counts each
+  as a missing permission and shows only that, hiding the real reason. Only the
+  explanation changes: nothing is deleted while any row is protected. Not on
+  `Salon`: salons are paused, not deleted (see "Identity"), and a list of
+  protected rows would suggest that clearing them is enough.
 - **Account change form: `email` is read-only** (the add form is not). A hand
   edit would skip lowercasing and leave `email_verified_at` claiming an
   unproven address; clients change email through the verified flow.
@@ -1120,6 +1115,18 @@ Re-check each item after the Stage 20 widget redesign.
 - **Assistant memory is session-only for everyone,** in Redis with a TTL,
   never in the database: salon chat surfaces health-adjacent information.
 
+### JSON request bodies
+
+- **One JSON parser for every endpoint:** `core.parsers.SafeJSONParser`, set in
+  `DEFAULT_PARSER_CLASSES` (implemented 23.12.2026). It answers 400
+  `parse_error` where DRF's own parser would let the value through to a 500
+  or a wrong stored value: a number too large for a float (`1e400`, which
+  Python reads as infinity) and more than 100 levels of nesting, the body
+  itself being the first. `NaN` and `Infinity` are refused too, as in DRF's
+  default. No serializer or view checks these again.
+- The payment webhook does not go through it: it reads the raw signed body.
+  Malformed input still open is in the Open items register, Stage 24.
+
 ### Dependency pins
 
 Pins in `backend/requirements/*.txt` are checked against PyPI and for
@@ -1309,7 +1316,9 @@ Decided 13.11.2026.
     allows only "" or exactly that name in the row's own salon folder for
     the field's kind: nothing else after the folder (no `..`, no subfolder),
     and the slash after the id keeps salon 5 out of `salons/50/`. In
-    development Django serves `/media/` only when `DEBUG`; `media/` is in
+    development Django serves `/media/` only when `DEBUG`, WebP as
+    `image/webp` (registered in the settings: Python 3.12 does not know the
+    type, and the browser would download the photo); `media/` is in
     `.gitignore`.
   - Each photo keeps the SHA-256 of its source file as received in
     `<field>_source_sha256` (a text column, "" without a photo); a DB check
@@ -1626,8 +1635,8 @@ Decided 13.11.2026.
   time added, and the gallery is sorted newest first; the at-most-6 rule is
   checked by the import, not the DB; photos have no captions (the service
   name, and the specialist if any, label each photo). Model and API decided
-  22.12.2026, not built yet:
-  - **Model:** `GalleryItem` in a new `gallery` app, because it depends on
+  22.12.2026, implemented 23.12.2026:
+  - **Model:** `GalleryItem` in its own `gallery` app, because it depends on
     both `catalog` and `specialists` and belongs to neither. Fields:
     `service`, `specialist` (nullable), `show_on_home` (default off),
     `photo` and `before_photo`, each photo with its own focus point and
@@ -1649,8 +1658,10 @@ Decided 13.11.2026.
       (20, max 100); `count` follows the filters. Two queries.
     - `gallery/home/`: a plain list of 0 to 6 works. One query.
     - `gallery/filters/`: `{"categories": [{id, name}], "specialists":
-      [{id, name}]}`, only those with at least one work the API returns; the
-      two lists do not narrow each other. Two queries.
+      [{id, name}]}`, only active ones with at least one work the API
+      returns; the two lists do not narrow each other. Same order as in the
+      categories and specialists endpoints: categories by `ordering, id`,
+      specialists by `created_at, id`. Two queries.
   - **One work** is `id`, `photo`, `photo_focus`, `before_photo`,
     `before_photo_focus`, `service` (`{id, name, is_active}`) and
     `specialist` (`{id, name}` or `null`). Photos are absolute URLs, a focus
@@ -1669,9 +1680,9 @@ Decided 13.11.2026.
   - **Inactive specialist:** `specialist` is `null`, the same as when none is
     set; filtering by her id gives an empty list.
   - **Filter ids:** an unknown id, another salon's id and an inactive row's
-    id give the same 200 with an empty list, so they cannot be told apart. A
-    numeric id too large for the DB column counts as unknown; a non-numeric
-    value is ignored, as in the Catalog API.
+    id give the same 200 with an empty list, so they cannot be told apart.
+    Too large and non-numeric values follow the shared id parser (see
+    "Catalog API").
   - **Specialist who no longer performs the service:** the work still shows
     her; the booking page already has a notice for this pair.
   - **`show_gallery` off:** the API still answers. The flag is a display
@@ -1737,7 +1748,22 @@ Decided 13.11.2026.
   staff member's own salon; against another salon it silently returns the
   public result. It has no effect on writes.
 - **`?category=<id>`** filters services; `?search=` matches every supported
-  language key of the JSON name (OR over `name__<lang>__icontains`).
+  language key of the JSON name (OR over `name__<lang>__icontains`). A
+  search with a NUL character gives an empty list: PostgreSQL text cannot
+  hold one, so no name can match (implemented 23.12.2026).
+- **Id filters in query parameters share one parser,**
+  `core/query_params.py` (decided and implemented 22.12.2026): this
+  `?category=`, `?service=` of the specialists list and both gallery
+  filters. Only ASCII digits are an id (`isdigit()` alone accepts `²`, which
+  `int()` refuses). Three outcomes:
+  - an id: the list is filtered by it;
+  - `NO_FILTER`, a missing or non-numeric value: the parameter is ignored;
+  - `NO_MATCH`, a number too large for the id column: an empty list, like an
+    unknown id, never the unfiltered one.
+
+  The last two are markers, not `None` or a number, so a caller that forgets
+  one gets a `TypeError`, not a wrong list. The assistant's tools read ids
+  sent as text with the same parser; there both markers give `not_found`.
 - **DRF drops the automatic `(salon, X)` uniqueness validator** (see
   `CLAUDE.md`): every such constraint needs an explicit `validate_<field>`
   plus the `UniqueViolation → 400` backstop in

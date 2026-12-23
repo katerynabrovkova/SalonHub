@@ -14,7 +14,7 @@ One Django project (`config`), domain-bounded apps:
 
 | App | Responsibility |
 |---|---|
-| `core` | Cross-cutting infrastructure with no domain meaning of its own: the tenant-scoped abstract base model and manager/queryset, the domain exception hierarchy, shared permission base classes, common mixins (e.g. a `TimeStamped` abstract base with `created_at`/`updated_at`), shared pagination/error-envelope config. |
+| `core` | Cross-cutting infrastructure with no domain meaning of its own: the tenant-scoped abstract base model and manager/queryset, the domain exception hierarchy, shared permission base classes, common mixins (e.g. a `TimeStamped` abstract base with `created_at`/`updated_at`), shared pagination/error-envelope config, the JSON body parser (`core/parsers.py`), the id filter parser for query parameters (`core/query_params.py`), the photo pipeline (§ Photos). |
 | `tenants` | `Salon` — the tenant root entity — plus salon-level settings (timezone, deposit percentage — single salon-wide value, no per-service override — booking lead-time/advance-window limits, slot granularity), the salon's look and customer-facing contacts, its weekly opening hours (`OpeningHours`, content only), the salon FAQ (`FAQItem`, salon-authored questions and answers read by the assistant), and the tenant-resolution middleware. |
 | `accounts` | `User` (platform/admin auth only), `Account` (per-salon login credential every JWT authenticates as), `Customer` (per-salon identity, guest or registered, see `docs/DECISIONS.md` § "Identity"), salon-scoped registration/login/verification. |
 | `catalog` | `ServiceCategory`, `Service`. |
@@ -24,6 +24,7 @@ One Django project (`config`), domain-bounded apps:
 | `payments` | `Payment` (deposit lifecycle), the `PaymentProvider` interface, the mock adapter, webhook ingestion, refunds. |
 | `notifications` | `Notification` (send log / idempotency record), the `NotificationChannel` interface, the email adapter (a second channel is deferred; it would use the same interface). |
 | `reviews` | `Review`, completed-appointment eligibility gating. |
+| `gallery` | `GalleryItem`, the salon's gallery of works, and its public reads. Depends on both `catalog` and `specialists`. |
 | `ai_assistant` | Grounding tool functions, propose-only booking handoff, aggregate daily usage counters. Stores no conversation text and nothing about individual customers — conversation state lives in Redis (see § 10). |
 
 Rationale for boundaries: each app maps to one bounded context from the product
@@ -140,6 +141,15 @@ Domain entities, all modeled in code (field-level detail lives in the models):
 - **Review** — salon FK, appointment FK (**one-to-one** — see § 11), customer FK,
   denormalized specialist FK (grouped-by-specialist read path; snapshot of who
   performed the visit — see § 11), rating, text, created_at.
+- **GalleryItem** — salon FK, service FK (`PROTECT`; the category comes from the
+  service), optional specialist FK (`SET_NULL`), both also composite FKs (§ 5),
+  `show_on_home`, and two photos, `photo` and the optional `before_photo` (§ Photos).
+  Ordered newest first. A row may briefly exist without its main photo; no public
+  read returns it. Three public reads serve the gallery: the paginated list, filtered by
+  category and specialist; the few works for the home page (the flagged ones,
+  otherwise the newest); and the filter options, only those that find at least one
+  work. Works are written only by the salon import (not built yet) and are read-only
+  in Django admin. Their exact contracts are in `docs/DECISIONS.md` § "Salon look".
 - **OpeningHours** — salon FK, weekday, opens/closes (salon-local time, whole
   minutes): the salon's weekly opening hours, at most one interval per weekday; a
   missing weekday means closed, and closing is always later than opening. Content
@@ -614,6 +624,11 @@ because there is no trigger to attach to.
 - **Filtering:** `django-filter` for structured list-endpoint filters (status, date
   range, specialist, service). **Not yet in `backend/requirements/*.txt`** — flagged
   here so it's added deliberately when the stage that needs it starts, not silently.
+  Id filters on the public lists go through one parser, `core/query_params.py`: a value
+  that is not a number is ignored, and a number no id column can hold matches nothing.
+- **JSON bodies:** one parser for every endpoint, `core/parsers.py`'s `SafeJSONParser`,
+  refuses infinite numbers, `NaN` and too deep nesting with a 400 before any serializer
+  runs. The payment webhook reads its raw signed body instead.
 - **Error format:** a consistent JSON envelope —
   `{"error": {"code": "...", "message": "...", "details": {...}}}` — with a
   machine-readable `code` per domain error type (e.g. `SLOT_NO_LONGER_AVAILABLE`), so
@@ -684,11 +699,12 @@ any staff/admin interface language. Full contract: `docs/DECISIONS.md`
 
 ## Photos
 
-Photos (the salon cover and logo, the specialist photo) are files in file storage, held
-by a `PhotoField` on the owning row with the SHA-256 of the source file beside it and,
-except for the logo, a focus point. Every write goes through one pipeline in
-`core/photos.py`: `process_photo` validates the upload and re-encodes it (no storage, no
-database; the original and its metadata are never kept), `set_photo` stores the result
+Photos (the salon cover and logo, the specialist photo, a gallery work's main and
+"before" photos) are files in file storage, held by a `PhotoField` on the owning row with
+the SHA-256 of the source file beside it and, except for the logo, a focus point.
+Every write goes through one pipeline in `core/photos.py`: `process_photo` validates
+the upload and re-encodes it (no storage, no database; the original and its metadata are
+never kept), `set_photo` stores the result
 and `clear_photo` removes a photo, each in one transaction with the owner row locked. The
 field itself refuses any other write. A stored name is always
 `salons/<salon id>/<kind>/<32 hex>.<ext>`, and DB checks hold every row to it: only that

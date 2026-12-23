@@ -6,7 +6,7 @@ from payments.models import Payment, ProcessedWebhookEvent
 
 @admin.register(Payment)
 class PaymentAdmin(ReadOnlySalonScopedAdmin):
-    """Read-only: status is a provider-driven state machine (Stage 8) not built yet."""
+    """Read-only: status is a provider-driven state machine (Stage 8)."""
 
     list_display = ("salon", "appointment", "amount", "status", "provider_reference_id")
     list_filter = (*ReadOnlySalonScopedAdmin.list_filter, "status")

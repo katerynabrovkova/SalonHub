@@ -93,7 +93,7 @@ independent salons without rework.
 
 - Modular monolith: one Django project, domain-bounded apps (`core`, `tenants`, `accounts`,
   `catalog`, `specialists`, `scheduling`, `booking`, `payments`, `notifications`, `reviews`,
-  `ai_assistant`). No microservices without a concrete technical justification.
+  `gallery`, `ai_assistant`). No microservices without a concrete technical justification.
 - Multi-tenancy is shared-schema with row-level isolation: every tenant-owned model carries a
   `salon` FK and is filtered by the tenant-scoped default manager, which raises without a bound
   tenant context. Never rely on a view remembering to filter by tenant. Code that runs outside a
@@ -248,6 +248,7 @@ docker compose exec frontend npm run typecheck
 
 - **The green gate before any commit is the full project-wide run** of the backend checks, plus
   the frontend checks when frontend files changed, never a run limited to the changed files.
+  Shards are fine for intermediate runs; the final backend test run is one plain `pytest`.
   Pre-existing failures in untouched files are reported to Katya, not silently fixed.
 - **Errors inside `frontend/.next/` mean the generated types are corrupt** (`next dev` rewrites
   them non-atomically), not that the source is broken: `docker compose restart frontend` and
@@ -267,6 +268,10 @@ docker compose exec frontend npm run typecheck
 - **After changing code that Celery runs (notifications, sweeps, tasks), restart the worker
   and beat** (`docker compose restart celery_worker celery_beat`): they do not reload code,
   so a manual check would exercise the old code.
+- **Run `mypy` without `--cache-dir`, and after a sub-step check ignored files for leftovers**
+  (`git status --ignored`): plain `git status` does not show them.
+- **Run mutations in throwaway copies inside the container,** with hashes proving that each
+  one was applied and the project is unchanged. Never copy `.env` files.
 - **After mutation checks, restart the backend container before finishing**
   (`docker compose restart backend`), and also `celery_worker` and `celery_beat` if they were
   restarted while mutant code was in place: on 21.12.2026 the dev server kept serving mutant
