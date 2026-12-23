@@ -69,8 +69,9 @@ current stage.
     address, map coordinates, "how to find us" hint) and the translatable
     specialist role; gallery of works backend; the look fields in the salon
     info endpoint and a separate salon profile endpoint; the `.xlsx` salon
-    import command; `bella-demo` loaded through the import with full look
-    settings and photos, `seed_bella_demo` reduced to the demo reviews;
+    import command; `bella-demo` moved to Batumi and loaded through the
+    import with full look settings and photos, `seed_bella_demo` reduced to
+    the demo reviews;
     Django admin safety fixes. Block D (salon contacts, address, map
     location, "how to find us" hint, opening hours and the specialist role,
     with their profile keys and assistant tools) closed 22.12.2026. Block E
@@ -87,9 +88,10 @@ current stage.
     dashboard language, appointments list, in-app notifications, time blocks
     with note, customer CSV export.
 22. Pilot readiness: 0% deposit flow with booking rate limiting, manual salon
-    pause, demo mode with per-salon assistant limit, BellaBeauty moved to
-    Batumi (FAQ in English), `REVIEW_REQUEST` dispatch, privacy policy page
-    with the data retention period (and the translator question), one-page
+    pause, demo mode with per-salon assistant limit, BellaBeauty demo
+    content (GEL, Georgian texts, FAQ in English), `REVIEW_REQUEST`
+    dispatch, privacy policy page with the data retention period (and the
+    translator question), one-page
     marketing site, "Assistant quality before launch" gate; at the end, the
     Georgian native-speaker review of platform texts, before the marketing
     site and the demo are shown to owners.
@@ -147,17 +149,34 @@ When an item is done, delete its line here and update its topic section.
 
 ### Stage 19 (salon content backend)
 
-- Salon import command: one `.xlsx` workbook per salon with its photos
-  (the build plan proposes the sheets), stable keys, create or update, full
-  model validation and the shared completeness check
-  (`core/translation_completeness.py`) on everything it writes, assistant
-  starters included (a starter with text in any language is saved only with
-  text in the main and every enabled language), plan-only without `--yes`,
-  deactivation of missing rows; openpyxl added (decided 14.12.2026).
-  [Salon onboarding, Localization]
-- In block F (the import): decide whether the import requires
-  `home_headline`. The model allows `{}` and the profile endpoint then
-  returns `""`. [Salon look, Salon onboarding]
+- Salon import command (block F): one `.xlsx` workbook per salon with its
+  photos, stable keys, create or update, full model validation and the
+  shared completeness check (`core/translation_completeness.py`) on
+  everything it writes, assistant starters included (a starter with text in
+  any language is saved only with text in the main and every enabled
+  language), plan-only without `--yes`, deactivation of missing rows
+  (decided 14.12.2026, details 23.12.2026). [Salon onboarding, Localization]
+- Block F sub-steps, in this order (decided 23.12.2026):
+  - F1: slot and duration DB checks.
+  - F2: import keys.
+  - F2b: `reset_bella_demo` with an optional `--keep-account`.
+  - F3: currency stored on the appointment.
+  - F4: specialist lock and re-check in booking (own plan first).
+  - F5: dependencies and the safe workbook reader.
+  - F6: the Salon sheet.
+  - F7: the other sheets.
+  - F8: the template, reviewed by Katya before any write code.
+  - F9: photo checks.
+  - F10: the shared opening-hours rule.
+  - F11: the booking conflict check.
+  - F12: the plan and the command, read-only.
+  - F13: write rows.
+  - F14: write photos.
+  - F15: concurrency tests.
+  - F16: demo workbook and photos.
+  - F17: shrink the seed and close the docs.
+- In F8: decide the language of the explanation row in the import template
+  (added 23.12.2026). [Salon onboarding]
 - The salon import requires the main and enabled languages explicitly in the
   data file and never relies on the model default (decided 30.11.2026).
   [Salon onboarding, Localization]
@@ -165,13 +184,14 @@ When an item is done, delete its line here and update its topic section.
   enabled language (many salons keep one brand name, often in English); the
   completeness rule still applies to the stored value (decided 01.12.2026).
   [Salon onboarding, Localization]
-- The import refuses a change of working hours or days off that would leave
-  existing bookings outside working time, and reports which bookings are
-  affected (decided 13.11.2026; the full resolution flow comes after the
-  pilot); it also refuses specialist hours outside the salon's opening
-  hours, overlapping intervals of one specialist on one day (the dashboard
-  write API checks overlaps too, after the pilot), and deactivating a
-  specialist with future bookings (decided 14.12.2026). [Salon onboarding,
+- The import refuses a change of specialist working hours (a weekday
+  changed to "off" included) that would leave existing bookings outside
+  working time, and reports which bookings are affected (decided 13.11.2026;
+  the full resolution flow comes after the pilot); it also refuses
+  specialist hours outside the salon's opening hours, overlapping intervals
+  of one specialist on one day (the dashboard write API checks overlaps too,
+  after the pilot), and deactivating a specialist with future bookings
+  (decided 14.12.2026). [Salon onboarding,
   Business rules, Scheduling]
 - In block F (the import): the import requires the salon's opening hours,
   since it validates specialist hours against them (decided 19.12.2026).
@@ -180,42 +200,33 @@ When an item is done, delete its line here and update its topic section.
   profile URLs) live in the import, not in the model, which only turns a
   phone number with a leading `+` in any spacing into E.164 (decided
   19.12.2026). [Salon look, Salon onboarding]
-- In block F (the import): the demo workbook's phone must not be a number
-  that could belong to a real person, and must still pass `phonenumbers`
-  validation; how is decided in block F (added 22.12.2026). [Demo salon,
-  Salon look]
 - In block F (the import): the rule "specialist working hours must fit
   inside the salon's opening hours" is written once and used by both the
   import and the Django admin. The admin checks it from both sides: when
   specialist hours change, and when salon opening hours are shortened or a
   day is removed. Until then the admin accepts such hours and availability
-  offers those slots (decided 22.12.2026). [Scheduling, Django admin, Salon
+  offers those slots (decided 22.12.2026, when the admin skips the rule:
+  23.12.2026). [Scheduling, Django admin, Salon
   onboarding]
 - In block F (the import): refuse more than 6 gallery items flagged for the
   home page, with a test; the DB does not check it (decided 14.12.2026).
   [Salon onboarding, Salon look]
 - In block F (the import): require the main photo of every gallery item; the
   DB allows `""` (added 22.12.2026). [Salon look, Salon onboarding]
-- In block F (the import): row order versus "newest first". `created_at` is
-  set row by row, so the last row of the sheet would show first; decide
-  whether the import writes the rows in reverse or the template explains the
-  order (added 22.12.2026). [Salon look, Salon onboarding]
-- In block F (the import): decide whether to refuse a gallery item whose
-  specialist does not perform its service (added 22.12.2026). [Salon look,
-  Salon onboarding]
 - In block F (the import): removing a client's photo on request must be
   quick, since the only way is to remove its row and re-import (added
   22.12.2026). [Django admin, Salon onboarding]
 - `Salon.slot_granularity_minutes` one of 5, 10, 15, 20, 30, 60 and
   `Service.duration_minutes` at least 5 and a multiple of 5, both as DB
-  checks (decided 14.12.2026). [Scheduling]
+  checks (decided 14.12.2026; neither exists in the code yet). [Business
+  rules, Scheduling]
 - `bella-demo` loaded through the import from a demo workbook in the repo
   (fictional data, free-licence or generated photos) with full look
-  settings and photos; `seed_bella_demo` reduced to the demo reviews with
-  their customers and completed appointments (decided 14.12.2026). [Demo
+  settings and photos, as a Batumi salon; `seed_bella_demo` reduced to the
+  demo reviews with their customers and completed appointments (decided
+  14.12.2026, details 23.12.2026). In F16, confirm from an official source
+  the UK number range reserved for fiction that the demo phone uses. [Demo
   salon]
-- Build plan check: confirm there is no forced buffer between appointments
-  in the scheduling code (decided 14.12.2026). [Business rules]
 
 ### Stage 20 (salon site in the new design)
 
@@ -385,8 +396,9 @@ When an item is done, delete its line here and update its topic section.
   whether customer phones also move to E.164 with `phonenumbers`
   validation like the salon contacts, existing data included (added
   19.12.2026). [Salon look, Accounts]
-- The page fallback when a salon has no cover photo (added 14.12.2026).
-  [Salon look]
+- The home page must look complete in all four combinations of cover and
+  headline: both, only one of them, or neither (decided 23.12.2026). How it
+  looks without a cover is still to be designed. [Salon look]
 - Whether photos use Next.js image optimisation (remote patterns) (added
   14.12.2026). [Salon onboarding]
 - No endpoint exposes the specialist photo's focus point yet
@@ -435,6 +447,8 @@ When an item is done, delete its line here and update its topic section.
 
 - Salon owner dashboard: staff login and shell, appointments list, in-app
   notifications, time blocks with note. [Salon onboarding]
+- Time blocks reuse the specialist lock that booking and the salon import
+  take (decided 23.12.2026). [Booking]
 - Staff dashboard language, chosen per user. [Localization]
 - Customer-base CSV export, a download in the owner dashboard: only the
   salon's own owner, only that salon's data, two-salon isolation tests.
@@ -468,11 +482,11 @@ When an item is done, delete its line here and update its topic section.
   login and last step. [Salon]
 - The assistant is off while the salon is paused (widget loader and chat
   endpoints). [Assistant, Business model]
-- BellaBeauty as a Batumi salon: `Asia/Tbilisi`, GEL prices, a fictional
-  Batumi address, a +995 placeholder phone (the same rule as the block F
-  demo phone: not a number that could belong to a real person, and valid for
-  `phonenumbers`; decided 22.12.2026), content in Georgian and every
-  language the marketing site offers. [Marketing site, Demo salon]
+- BellaBeauty demo content (its city and time zone move in Stage 19; decided
+  23.12.2026): GEL prices, content in Georgian and every language the
+  marketing site offers, real SalonHub business contacts instead of the
+  fictional number, and a visible notice that this is a SalonHub demo, with
+  a way to contact SalonHub. [Marketing site, Demo salon]
 - BellaBeauty FAQ in English (FAQ is English-only), with more items (salon
   content, not code). [Demo salon, Localization]
 - `REVIEW_REQUEST` is never dispatched: the message text exists, but the
@@ -784,6 +798,9 @@ Re-check each item after the Stage 20 widget redesign.
   through a stale instance (its photo replaced since it was loaded); a
   delete of an instance with its photo field deferred fails and rolls back
   (agreed 16.12.2026). [Salon onboarding]
+- A separate operation that corrects a salon's wrong time zone and moves its
+  appointments so that their local times stay the same; the import refuses
+  such a change (added 23.12.2026). [Timezone, Salon onboarding]
 
 ### Deliberately not scheduled
 
@@ -1074,8 +1091,22 @@ Re-check each item after the Stage 20 widget redesign.
 
 ### Currency
 
-- **ISO 4217 code on `Salon`, frozen onto `Payment` at creation.** A
-  historic payment keeps the currency it was paid in. There is deliberately
+- **ISO 4217 code on `Salon`, stored on the appointment at booking time**
+  (decided 23.12.2026) like the other snapshots (see "Business rules"), and
+  frozen onto `Payment` at creation from the appointment. Everything that
+  shows an appointment's money uses the appointment's currency, so the
+  salon's currency can change at any time and affects only new bookings.
+  Until sub-step F3 only `Payment` holds a currency, and an appointment
+  without a payment shows the salon's current one.
+- **F3 does not backfill the currency of existing appointments** (decided
+  23.12.2026): there is no production data, and the dev appointments are test
+  data. They are deleted with `reset_bella_demo` before F3 changes the
+  `Appointment` model, because after that the code would expect a column the
+  database does not have yet. The migration fails with an error if any
+  appointment still exists and never guesses a currency.
+  `seed_bella_demo` then recreates the demo appointments; it creates them
+  directly, so F3 also makes it store the salon's currency.
+- A historic payment keeps the currency it was paid in. There is deliberately
   no model-level default: a new salon must specify its currency explicitly,
   never silently inherit UAH.
 
@@ -1091,7 +1122,8 @@ Re-check each item after the Stage 20 widget redesign.
 - **Price and deposit percentage are snapshotted on the appointment**
   (`service_price_at_booking`, `deposit_percentage_at_booking`) together
   with `blocked_until`; later catalog or salon changes never alter what an
-  existing booking owes.
+  existing booking owes. The currency joins them (decided 23.12.2026, see
+  "Currency").
 - **Cancellation refund depends on who cancelled, then when.**
   Customer-initiated: at least 24h before start → deposit refunded; less →
   forfeited (one cutoff, `REFUND_ELIGIBILITY_CUTOFF`). Salon-initiated:
@@ -1110,14 +1142,17 @@ Re-check each item after the Stage 20 widget redesign.
   (`min_lead_time_hours`, `max_advance_days`, salon defaults).
 - **Slot granularity: 15 minutes** (`slot_granularity_minutes`, per salon),
   one of 5, 10, 15, 20, 30 or 60; a service lasts at least 5 minutes, in
-  multiples of 5 (`Service.duration_minutes`). Both are DB checks (decided
-  14.12.2026).
+  multiples of 5 (`Service.duration_minutes`). Both are to become DB checks
+  (decided 14.12.2026, `Meta` change approved 23.12.2026), and the catalog
+  write API will check the duration itself, since a DB check alone is a 500
+  there. Neither exists in the code yet.
 - **A `PENDING_PAYMENT` appointment holds its slot for 15 minutes,** a
   platform constant (long enough for 3-D Secure, short enough that an
   abandoned checkout blocks briefly).
 - **Service buffer blocks the calendar but is never a bookable start.** A
   90-minute service with a 15-minute buffer occupies 105 minutes; the next
-  appointment may start when the buffer ends. Buffer is per service.
+  appointment may start when the buffer ends. Buffer is per service
+  (default 0); there is no other, forced buffer between appointments.
 - **No specialist logins in this build.**
 - **The AI assistant only proposes; it never creates a booking.** The
   customer always confirms through the normal booking flow.
@@ -1233,39 +1268,103 @@ Decided 13.11.2026.
   translations, specialists, their services and weekly hours, gallery, FAQ,
   assistant starters, photos. It validates the whole file before writing
   anything (time zone, required languages, references between rows, prices)
-  and reports errors by location in the file; writes everything in one
-  transaction; is idempotent (a re-run updates instead of duplicating); and
+  and reports all errors together by sheet, row and column; writes
+  everything in one transaction; is idempotent (a re-run updates instead of
+  duplicating); and
   works on one salon per run. The file template doubles as the
   questionnaire for the salon owner; it asks for the logo as PNG (the upload
   pipeline does not accept SVG). Salon data files contain personal data
-  and are kept outside the repository. Decided 14.12.2026:
-  - **Create or update:** it creates the salon if it does not exist and
-    updates it otherwise. Unlike the seed, it runs full model validation and
-    the completeness check on everything it writes.
+  and are kept outside the repository. Decided 14.12.2026, details
+  23.12.2026:
+  - **Create or update:** it updates an existing salon and creates a new one
+    only with an explicit `--create`, so a typo cannot create a salon. The
+    slug is given both in the command and in the workbook, and the two must
+    match. A new salon is active immediately, with the assistant off. Unlike
+    the seed, the import runs full model validation and the completeness
+    check on everything it writes.
   - **Stable keys:** categories, services, specialists and gallery items
-    carry a key, stored in the DB and unique per salon; the import matches
-    rows by key, never by name. The key is added to all four models in
-    block F, not with the gallery model (decided 22.12.2026).
+    carry `import_key` (lowercase letters, digits and hyphens; default `""`;
+    unique per salon when not empty; both rules as DB constraints, `Meta`
+    change approved 23.12.2026); the import matches rows by key, never by
+    name. The key is added to all four models in block F, not with the
+    gallery model (decided 22.12.2026). A duplicate key in the workbook is an
+    error. An existing salon that has rows without a key is refused, listing
+    them; they never count as missing from the file. A changed key looks like
+    one row removed and one added: an error for a category or service (the
+    old row still holds the name), a warning for a specialist with the same
+    name or a work with the same photo. An intended key change of a category,
+    service or specialist is made in Django admin.
   - **Rows missing from the file:** categories, services and specialists
-    are deactivated, gallery items are deleted with their files.
-    Deactivating categories and services is allowed even with bookings
-    (existing bookings keep their snapshots, as in the Catalog API);
+    are deactivated, gallery items are deleted with their files. The first
+    three also have an optional "active" column: `no` deactivates the row
+    but keeps it in the file, so gallery works can still refer to it and it
+    can still receive a translation (see Localization, "How the completeness
+    rule is enforced"). A row that a gallery work refers to must be in the
+    file. A key that comes back reactivates the same row; a gallery work
+    that comes back is created again. Deactivating categories and services is
+    allowed even with bookings (existing bookings keep their snapshots, as in
+    the Catalog API), with a warning for a service with future bookings;
     deactivating a specialist with future bookings is refused, listing them
     (the rule of "Specialists").
-  - **Refusals besides those:** working-hour or day-off changes that leave
-    bookings outside working time (see "Business rules"); specialist hours
-    outside the salon's opening hours on that weekday; overlapping
-    working-hour intervals of one specialist on one day; more than 6
-    gallery items flagged for the home page (checked by the import with a
-    test, not by the DB); a missing photo file.
+  - **FAQ** items have no key: the whole list is replaced from the file, and
+    the plan shows the differences.
+  - **Workbook over admin:** the workbook wins over values edited in Django
+    admin, and the plan shows every old and new value. An empty optional
+    cell clears the value or restores its default, and the plan shows it.
+  - **Never in the workbook:** the salon's active flag, `assistant_enabled`,
+    dated `TimeOff` rows (the import never touches them), customers,
+    bookings, payments, reviews and accounts. `ordering` comes from the row
+    position.
+  - **Optional salon photos and texts:** the cover and `home_headline` are
+    optional (see "Salon look"); an empty headline is neither an error nor a
+    warning. A missing specialist photo is a warning.
+  - **Refusals besides those:** working-hour changes that leave bookings
+    outside working time (see "Business rules"; the service buffer counts,
+    exactly as in booking, decided 23.12.2026); a time zone change that
+    would change the local time of at least one future active appointment;
+    specialist hours outside the salon's opening hours on that weekday;
+    overlapping working-hour intervals of one specialist on one day; more
+    than 6 gallery items flagged for the home page (checked by the import
+    with a test, not by the DB); a photo file named in the workbook that is
+    missing.
+  - **Warnings, not refusals:** a specialist loses a service she has bookings
+    for; a service with future bookings is deactivated; a booking was already
+    outside working hours before the import; the salon's currency changes
+    (prices need checking); a gallery work's specialist does not perform its
+    service.
+  - **Bookings in refusals and warnings** show only the appointment id,
+    specialist and time, never the customer's name or contacts.
   - **Dry run by default:** without `--yes` it only prints the plan of
-    changes.
-  - **Format:** one `.xlsx` workbook per salon, one sheet per kind of data
-    (the sheets are proposed in the build plan), translations as
-    per-language columns. Every cell is read as text and parsed by the
-    command, because Excel changes phone numbers, times and decimals.
-    Photos sit next to the workbook and are referenced by file name.
-    openpyxl is added under the "Dependency pins" rule.
+    changes, with a plan code. `--yes` needs that code: the plan is
+    calculated again, and if its code differs, nothing is written and the
+    new plan is shown. The code covers the changes, the warnings and the
+    photo contents, but not informational lines such as the number of
+    future bookings, so a new booking that changes only those does not
+    invalidate it.
+  - **Format:** one `.xlsx` workbook per salon, one sheet per kind of data,
+    translations as per-language columns. The Salon sheet has one field per
+    line; every other sheet has fixed column codes in the first row, an
+    explanation row, then the data. A day off is written explicitly
+    as `off` in both OpeningHours and WorkingHours; an empty day is an error
+    in both. Photos sit next to the workbook and are referenced by file name.
+  - **Cell values:** the template's input cells are formatted as text,
+    because Excel changes phone numbers, times and decimals. A cell can still
+    hold a typed value (number, date, time, boolean), and openpyxl returns it
+    as such: the reader converts typed values strictly and refuses ambiguous
+    ones, naming the cell. Formulas, error cells and hidden rows or sheets
+    with data are refused too.
+  - **Untrusted file:** limits on the file size and the unpacked size, both
+    checked before parsing, and on the rows per sheet. A photo name is a bare file
+    name in the salon's own folder: no path, no symlink.
+  - **Dependencies** (approved 23.12.2026): `openpyxl` and `defusedxml`
+    (openpyxl alone does not protect against XML bombs), and `types-openpyxl`
+    for type checks in development, under the "Dependency pins" rule.
+  - **Photos before the transaction:** every photo is fully processed before
+    the import transaction starts, so no lock is held meanwhile. If the
+    import then fails, it deletes the new files that no row names.
+  - **Locks:** a second import of the same salon is refused at once. The
+    import takes the same specialist lock as booking (see "Booking",
+    "Creation"), so there is no separate check of bookings after saving.
   - **Where the files live:** salon folders are outside the repo; their
     path is set in `.env` and mounted read-only into the backend container
     (on the server: see register).
@@ -1306,9 +1405,8 @@ Decided 13.11.2026.
     The file field (`PhotoField`) refuses any other write: its `upload_to`
     raises `PhotoWriteOutsidePipelineError`, so `FileField.save()` and an
     upload through a form fail before anything reaches storage.
-  - The cover is required by the import but may be empty in the DB: an
-    empty photo field is "" (the column is NOT NULL) and `null` in the API
-    (Stage 20 shows a simple fallback).
+  - The cover is optional, in the import too (decided 23.12.2026): an
+    empty photo field is "" (the column is NOT NULL) and `null` in the API.
   - Input: JPEG, PNG and WebP only; at most 15 MB and 40 megapixels, both
     checked before decoding; animated images are rejected with a clear
     error. EXIF orientation is applied and colours are converted to sRGB
@@ -1345,6 +1443,9 @@ Decided 13.11.2026.
     resets the focus point to its default. If that transaction fails, the
     new file is deleted (a new file whose caller's outer transaction rolls
     back stays: see "Orphaned photo files" in the Open items register).
+    Intended for block F (decided 23.12.2026): `set_photo` takes a weaker
+    lock, `select_for_update(no_key=True)`, so that it does not block the
+    foreign key check of a booking; to be proven by a two-connection test.
   - Replacing or clearing a photo, or deleting the row that holds it (also
     by a cascade or in the admin; agreed 15.12.2026), deletes the old file
     after the transaction commits (`on_commit`, robust: a failed delete
@@ -1388,9 +1489,12 @@ Decided 13.11.2026.
   23.11.2026), and how specialists are called in languages with
   grammatical gender (Ukrainian, Russian): feminine, default ("майстриня",
   "Майстрині", "Обрати іншу майстриню"), or general ("майстер", "Майстри",
-  "Обрати іншого майстра"; decided 28.11.2026). The home page headline (at most 60 characters, decided
-  23.11.2026) and the salon description are salon content,
-  so they must be filled in every enabled language (see Localization). Not
+  "Обрати іншого майстра"; decided 28.11.2026). The home page headline (at
+  most 60 characters, decided 23.11.2026) and the salon description are
+  salon content, so when they have text it must be there in every enabled
+  language (see Localization). The headline is always optional, with both
+  placements, and so is the cover: all four combinations of cover and
+  headline are valid (decided 23.12.2026). Not
   settings: text size (tuned for readability on phones), the booking button
   text (platform text, translated by the platform), the order of blocks
   on the home page, and the "Сайт зроблено на SalonHub" footer, shown on
@@ -1679,7 +1783,10 @@ Decided 13.11.2026.
     is `{"x", "y"}` in percent; without a "before" photo both its keys are
     `null`. Names resolve for `?lang=`.
   - **Order:** `-created_at, -id` in the list and on the home page; `id`
-    breaks ties.
+    breaks ties. The import creates rows from the bottom of the sheet to the
+    top, so the top row is shown first and new works are added at the top.
+    Reordering existing rows does not change their order on the site; the
+    template says so (decided 23.12.2026).
   - **Home selection:** the flagged works only, even when fewer than 6; when
     none is flagged, the 6 newest. If more than 6 are flagged (the DB does
     not prevent it), the 6 newest flagged.
@@ -1695,7 +1802,8 @@ Decided 13.11.2026.
     Too large and non-numeric values follow the shared id parser (see
     "Catalog API").
   - **Specialist who no longer performs the service:** the work still shows
-    her; the booking page already has a notice for this pair.
+    her; the booking page already has a notice for this pair. The import
+    warns about such a work and does not refuse it (decided 23.12.2026).
   - **`show_gallery` off:** the API still answers. The flag is a display
     setting, not a privacy control.
 - **The design system is built on variables** (colour, font, button shape,
@@ -1783,8 +1891,9 @@ Decided 13.11.2026.
   every other `IntegrityError`, including a composite-FK
   `ForeignKeyViolation`, stays a loud 500, so the clean 400 for a bad FK
   always comes from the serializer's tenant-scoped queryset.
-- **Per-language uniqueness of names:** two functional unique constraints per
-  model, one per language, `(salon, NULLIF(name->>'<lang>', ''))`, with an
+- **Per-language uniqueness of names:** each model has one functional unique
+  constraint per supported language, `(salon, NULLIF(name->>'<lang>', ''))`,
+  inactive rows included, with an
   explicit `output_field=TextField()` on `NullIf` (without it Django's
   Python-side `UniqueConstraint.validate()` fails on admin saves). Untranslated
   languages never collide. The serializer error stays generic ("A category
@@ -1848,9 +1957,9 @@ functions touch the ORM and need tenant context.
   error, it just yields nothing).
 - **`granularity <= 0` or `occupied <= 0` raise
   `InvalidSteppingParametersError` (500):** misconfiguration, and the naive
-  loop would hang. The DB checks on granularity and duration (see "Business
-  rules") keep them out at the source. A duration longer than every window
-  returns an empty list.
+  loop would hang. The decided DB checks on granularity and duration (see
+  "Business rules"), not built yet, will keep them out at the source. A
+  duration longer than every window returns an empty list.
 - **"Any specialist" = at least one qualified active specialist is free.**
   Query count is about `1 + 3*N` (accepted). Which specialists are free at a
   chosen time is a second, separate lookup
@@ -1866,7 +1975,10 @@ functions touch the ORM and need tenant context.
   one interval per weekday; a missing weekday means closed; closing is later
   than opening (DB check, no overnight hours). Availability is still
   computed from specialist working hours only; the import refuses specialist
-  working hours that fall outside the salon's hours on that weekday.
+  working hours that fall outside the salon's hours on that weekday. The
+  Django admin will apply the same rule, but skip it while the salon has no
+  opening hours at all, and ignore inactive specialists (decided
+  23.12.2026).
   Storage (decided 19.12.2026): a separate tenant-scoped model
   `OpeningHours` with `salon`, `weekday` (0 = Monday to 6), `opens` and
   `closes`; `UniqueConstraint(salon, weekday)` for one interval per
@@ -1934,6 +2046,12 @@ functions touch the ORM and need tenant context.
   `(specialist_id, tstzrange(start, blocked_until))` for active statuses;
   a violation returns 409 `SLOT_NO_LONGER_AVAILABLE`. Not an advisory lock:
   the constraint holds even if a future path forgets to lock.
+- **Specialist lock** (decided 23.12.2026, not built yet): booking locks the
+  specialist and re-checks the availability rules under the lock, because
+  the constraint sees only other appointments, not working hours changed at
+  the same moment. The salon import locks the same specialists, and the
+  Stage 21 time blocks will reuse the lock. The exact lock mode and order
+  are settled in a separate plan for that sub-step.
 - **`now` is an explicit parameter with no default,** read once in the view.
 - **Checks in `create_appointment`:** the specialist must perform the service
   (400 `SPECIALIST_DOES_NOT_OFFER_SERVICE`, checked before the slot), the
@@ -2088,9 +2206,9 @@ functions touch the ORM and need tenant context.
 - Filtered through the tenant-scoped manager to the caller's linked
   Customer. Read-only extras computed by the backend, never by the frontend:
   `deposit_amount` (the Payment's amount, else computed by the same helper as
-  payment; null when the deposit is 0), `currency` (the Payment's, else the
-  salon's), `deposit_outcome` (`refunded`, `refund_processing`, `withheld`,
-  or null, from the Payment and `refund_due`, never inferred from
+  payment; null when the deposit is 0), `currency` (the appointment's own,
+  see "Currency"), `deposit_outcome` (`refunded`, `refund_processing`,
+  `withheld`, or null, from the Payment and `refund_due`, never inferred from
   `payment_status`), and `refund_deadline` (start minus the cutoff, null
   without a succeeded payment or once it can no longer be cancelled; the
   dashboard words its cancel dialog from it, the backend still decides).
@@ -2123,10 +2241,10 @@ functions touch the ORM and need tenant context.
 
 - **Pay** (`POST guest/appointments/<id>/pay/` with the guest token, or
   `POST appointments/<id>/pay/` for the account owner) calls
-  `initiate_payment`: amount from the appointment snapshots, currency frozen
-  from the salon. 201 when a Payment is created, 200 when a `PENDING` one is
-  reused; body `{payment, provider_data}`. A provider that returns a payment
-  URL redirects the customer; the mock returns none.
+  `initiate_payment`: amount and currency from the appointment snapshots (the
+  currency from sub-step F3 on, see "Currency"). 201 when a Payment is
+  created, 200 when a `PENDING` one is reused; body
+  `{payment, provider_data}`. A provider that returns a payment URL redirects the customer; the mock returns none.
 - **The provider call for initiation is outside the transaction** (no row
   lock held over network latency).
 - **Webhook** `POST /api/v1/webhooks/payments/` (outside any salon prefix,
@@ -2666,7 +2784,11 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   more.". The staff write serializers use
   `core.serializers.validate_translatable` (field-level 400, the generic
   `invalid` code). A row is completed before its language is enabled, so the
-  two checks never deadlock.
+  two checks never deadlock. The import writes both together and validates
+  the rows against the proposed languages. A row deactivated because it is
+  missing from the workbook would block a newly enabled language, so it
+  goes back into the workbook with "active" set to `no` and the new text
+  (decided 23.12.2026).
 - **Request language** (30.11.2026): a requested language the salon has not
   enabled is answered as if the main language was requested. The backend
   enforces this, not only the frontend.
@@ -4026,9 +4148,15 @@ language.
   (decided 14.12.2026) from a demo workbook kept in the repo (fictional
   data) with free-licence or generated photos, including full look settings
   and photos, FAQ and assistant starters; Stage 22 only changes that file's
-  content. The import does not create reviews, so `seed_bella_demo` shrinks
-  to the demo reviews with the customers and completed appointments they
-  need; everything else it does today moves to the import.
+  content. Photos (decided 23.12.2026): freely licensed ones for the
+  interior and the works, AI-generated images for specialist portraits and
+  before/after pairs; a file next to them lists the source and licence of
+  each. `reset_bella_demo` is run before the first import, because the time
+  zone changes and the import refuses that when a future active appointment
+  would change its local time. The seed's existing rows get their import
+  keys once before that, so the import takes them over. The import does not
+  create reviews, so `seed_bella_demo` shrinks to the demo reviews with the
+  customers and completed appointments they need; everything else it does today moves to the import.
 - Until then `seed_bella_demo` creates or updates demo categories, services,
   specialists, hours, FAQ, contacts, reviews and the salon name's `uk` text
   (merged in, other languages kept); it never deletes, and every
@@ -4039,11 +4167,18 @@ language.
   20.12.2026; the demo workbook in block F replaces
   the rest (decided 19.12.2026). `reset_bella_demo --yes` (kept) deletes the salon's
   bookings, payments, tokens, notifications, reviews, customers and client
-  accounts, keeping the catalogue, admin accounts, platform users, counters
-  and the test account `item8-new@example.com`. Both act only on
+  accounts, keeping the catalogue, admin accounts, platform users and
+  counters. Both act only on
   `bella-demo`, inside its tenant context, in one transaction. Today they
   refuse to run when `DEBUG` is off; they need an explicit, safe way to run
   on the production server for the demo salon only (decided 13.11.2026).
+- **`reset_bella_demo --keep-account <email>`** (decided 23.12.2026, not
+  built yet): an optional argument that replaces the test account hardcoded
+  in the command today. Without it, no client account is kept. With it, that
+  account and its linked Customer are kept; if it does not exist in
+  `bella-demo` as a client with a linked Customer, the command refuses and
+  deletes nothing. The plan output names the kept account, or says that none
+  is kept, and lists the client accounts that would be deleted.
 - Demo reviews come from "Демо-клієнтка NN" (`demo-review-NN@example.com`)
   and look real on public pages, so `bella-demo` must only ever be shown as a
   demo salon.
@@ -4055,10 +4190,16 @@ language.
   are hidden in the menu, the header and the booking step (decided
   15.11.2026), and no account email is sent. The assistant is enabled in the demo with a
   small daily limit (per salon, see "Business model").
-- **BellaBeauty is a Batumi salon** (decided 13.11.2026): time zone
-  `Asia/Tbilisi`, prices in GEL, a fictional Batumi address, a +995
-  placeholder phone, content in Georgian and the other marketing site
-  languages. A Ukrainian demo is made later, for the Ukrainian wave.
+- **BellaBeauty is a Batumi salon** (decided 13.11.2026, split into two
+  steps 23.12.2026). In block F: a fictional Batumi address, a map point,
+  time zone `Asia/Tbilisi`, and the texts that mention Chernivtsi rewritten;
+  the currency stays USD. Phone, WhatsApp and Viber use one UK number from
+  the range reserved for fiction; Telegram, Instagram and Facebook stay
+  empty, since an invented name may be someone's account. In Stage 22:
+  prices in GEL, content in Georgian and the other marketing site languages,
+  real SalonHub business contacts instead of the fictional number, and a
+  visible notice that this is a SalonHub demo, with a way to contact
+  SalonHub. A Ukrainian demo is made later, for the Ukrainian wave.
 
 ---
 

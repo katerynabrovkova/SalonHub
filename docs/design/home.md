@@ -24,8 +24,8 @@ Block order follows the customer's questions: services (what and how much), mast
 First screen:
 - Phone: interior photo in a rounded frame (radius 22, 8 from the screen edges, 440 high) with a soft accent tint (soft-light); at the bottom of the photo a glass card with rating, address and opening hours with icons.
 - Desktop: photo 520 high, under it one line with rating, address and hours. No big hero block.
-- The cover photo is required by the salon import; how the page looks without one is decided in Stage 20 (see the open items register in docs/DECISIONS.md).
-- Salon headline (written by the salon, up to 60 characters, translated like other salon content), placement is a salon setting: A, first line in the glass card (default), or B, large heading font on the photo above the card. Desktop placement of the headline is not designed yet: ask before implementing.
+- The cover photo and the salon headline are both optional, and the page must look complete in all four combinations; how it looks without a cover is decided in Stage 20 (see the open items register in docs/DECISIONS.md).
+- Salon headline (optional, written by the salon, up to 60 characters, translated like other salon content), placement is a salon setting: A, first line in the glass card (default), or B, large heading font on the photo above the card. Desktop placement of the headline is not designed yet: ask before implementing.
 Services:
 - Category switcher: a capsule when there are up to 4 categories, dark pills when there are 5 or more. Desktop: categories as a list on the left (220), services in 2 columns.
 - Row: name, duration with a clock icon, price on the right as text, small "+" (light fill, no border, 44 touch target) that starts booking for this service. Tapping the row expands the description (▾) and shows "Найближчий вільний час: …" with time buttons (the backend computes this only for the opened service). Until the backend endpoint for it exists (see docs/DECISIONS.md, open items), the expanded row shows only the booking button.
