@@ -164,7 +164,7 @@ When an item is done, delete its line here and update its topic section.
   - F3: currency stored on the appointment (done 23.12.2026).
   - F4: specialist lock and re-check in booking (done 23.12.2026; see
     "Booking", "Creation").
-  - F5: dependencies and the safe workbook reader.
+  - F5: dependencies and the safe workbook reader (done 24.12.2026).
   - F6: the Salon sheet.
   - F7: the other sheets.
   - F8: the template, reviewed by Katya before any write code.
@@ -582,6 +582,9 @@ When an item is done, delete its line here and update its topic section.
   (added 23.12.2026). [Salon onboarding]
 - Keep Pillow updated: it parses untrusted files (added 14.12.2026).
   [Salon onboarding]
+- Lock every Python package version for production, indirect ones included:
+  only direct dependencies are pinned, so a rebuild can change the others (it
+  moved four on 23.12.2026) (added 24.12.2026). [Dependency pins]
 - Where salon import folders live on the server (added 14.12.2026).
   [Salon onboarding]
 - `NUM_PROXIES` / `X-Forwarded-For`: spoofable while unset; affects every
@@ -1334,7 +1337,8 @@ Decided 13.11.2026.
     service or specialist is made in Django admin.
   - **Rows missing from the file:** categories, services and specialists
     are deactivated, gallery items are deleted with their files. The first
-    three also have an optional "active" column: `no` deactivates the row
+    three also have an "active" column whose value may be empty: `no`
+    deactivates the row
     but keeps it in the file, so gallery works can still refer to it and it
     can still receive a translation (see Localization, "How the completeness
     rule is enforced"). A row that a gallery work refers to must be in the
@@ -1379,21 +1383,44 @@ Decided 13.11.2026.
     photo contents, but not informational lines such as the number of
     future bookings, so a new booking that changes only those does not
     invalidate it.
-  - **Format:** one `.xlsx` workbook per salon, one sheet per kind of data,
-    translations as per-language columns. The Salon sheet has one field per
-    line; every other sheet has fixed column codes in the first row, an
-    explanation row, then the data. A day off is written explicitly
+  - **Format:** one `.xlsx` workbook per salon, one sheet per kind of data.
+    The Salon sheet has one field per line and no heading row: column A
+    holds the field code, B an explanation, C the value; a translated field
+    has one row per language (`name_uk`, `name_en`). Every other sheet has
+    fixed column codes in the first row, an explanation row, then the data,
+    with translations as per-language columns. Every code of a sheet is
+    required, in any order; an unused language stays as an empty column or
+    value. A missing, unknown or repeated code is an error, and so is data
+    without a code (decided 24.12.2026). A day off is written explicitly
     as `off` in both OpeningHours and WorkingHours; an empty day is an error
     in both. Photos sit next to the workbook and are referenced by file name.
   - **Cell values:** the template's input cells are formatted as text,
     because Excel changes phone numbers, times and decimals. A cell can still
-    hold a typed value (number, date, time, boolean), and openpyxl returns it
-    as such: the reader converts typed values strictly and refuses ambiguous
-    ones, naming the cell. Formulas, error cells and hidden rows or sheets
-    with data are refused too.
-  - **Untrusted file:** limits on the file size and the unpacked size, both
-    checked before parsing, and on the rows per sheet. A photo name is a bare file
-    name in the salon's own folder: no path, no symlink.
+    hold a typed value. The reader accepts text and plain numbers and refuses
+    the rest, naming the cell: formulas, error values, dates and times,
+    booleans, percent-formatted numbers. Merged cells and hidden rows,
+    columns and sheets are refused when they hold data. Text is trimmed and
+    a Windows line break becomes an ordinary one; text over 32,767
+    characters (Excel's own limit) or with a control character is refused. A
+    number never passes through a float: a whole number keeps every digit
+    stored in the file, any other number the 15 significant digits Excel
+    shows (decided 24.12.2026).
+  - **Sheets:** an expected sheet that is missing is an error, and so is an
+    unknown sheet with data (a mistyped name would lose its data silently);
+    an empty unknown sheet is ignored. So the template has no hidden sheets:
+    fixed lists are typed into the dropdown itself, and keys are taken from a
+    visible sheet (decided 24.12.2026).
+  - **Untrusted file:** at most 5 MB, 20 MB unpacked, 2,000 data rows per
+    sheet (by position: nothing below row 2002) and 100 columns (decided
+    24.12.2026). Both sizes are checked before parsing. A workbook with
+    macros or XML entities is refused, and the reader refuses to work when
+    `defusedxml` is missing or switched off. Wrong values without an error,
+    escaping exceptions and lost data in the reader are always fixed, while
+    slowness that only a deliberately crafted file can cause is recorded as a
+    known limitation, because the operator runs the command by hand (decided
+    24.12.2026). Known today: nearly 20 MB of formatted empty cells or of
+    cell styles takes about 10 seconds. A photo name is a bare file name in
+    the salon's own folder: no path, no symlink.
   - **Dependencies** (approved 23.12.2026): `openpyxl` and `defusedxml`
     (openpyxl alone does not protect against XML bombs), and `types-openpyxl`
     for type checks in development, under the "Dependency pins" rule.

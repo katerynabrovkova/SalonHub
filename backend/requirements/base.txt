@@ -33,3 +33,13 @@ Pillow==13.0.0
 # dependencies (requires_dist empty). Runtime dependency. Its metadata
 # (country rules) changes with each release; keep updated.
 phonenumbers==9.0.45
+# Reads the salon import workbook (.xlsx) — see docs/DECISIONS.md § "Salon
+# onboarding", "Dependencies". Newest stable release on 23.12.2026; requires
+# Python >= 3.8 and et-xmlfile (which has no dependencies). Runtime
+# dependency. Parses untrusted files; keep updated.
+openpyxl==3.1.5
+# Refuses XML entities in that workbook. openpyxl does not require it, but
+# uses it when it is installed; without it an entity bomb is expanded. Newest
+# stable release on 23.12.2026 (0.8.0 is a release candidate); no
+# dependencies. Runtime dependency.
+defusedxml==0.7.1

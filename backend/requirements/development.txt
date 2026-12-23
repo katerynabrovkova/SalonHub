@@ -17,3 +17,6 @@ responses==0.26.3
 # Type stubs for requests (base.txt), required for mypy per Coding
 # conventions in CLAUDE.md. Type-checking only, not a runtime dependency.
 types-requests==2.33.0.20260906
+# Type stubs for openpyxl (base.txt), same purpose. The first three parts
+# follow the openpyxl version. Type-checking only.
+types-openpyxl==3.1.5.20261223
