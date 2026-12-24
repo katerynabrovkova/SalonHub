@@ -3,19 +3,8 @@ Writes the empty import workbook for a new salon (docs/DECISIONS.md § "Salon
 onboarding", "Template"). Never touches the database and never overwrites a
 file.
 
-The output path is inside the container. To get the file into a Windows folder,
-from PowerShell in the repository root:
-
-    $name = "salon-magnolia.xlsx"
-    $target = "D:\\salons\\$name"
-    if (Test-Path $target) { "Already exists: $target" } else {
-        docker compose exec backend python manage.py create_salon_template `
-            --languages ka ru en --main-language ka --output "/tmp/$name"
-        if ($LASTEXITCODE -eq 0) {
-            docker compose cp "backend:/tmp/$name" $target
-            docker compose exec backend rm "/tmp/$name"
-        }
-    }
+The output path is inside the container. How to get the file into the salon's
+folder on Windows is in docs/ONBOARDING.md, "Create the workbook".
 """
 
 from pathlib import Path

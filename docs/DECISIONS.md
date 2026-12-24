@@ -181,23 +181,15 @@ When an item is done, delete its line here and update its topic section.
       "Sheets", "Content sheets", "Item sheets").
     - F8b: the command that writes the template (done 24.12.2026; see
       "Template").
-  - F9: photo checks. A photo name must equal a name in the salon folder's
-    listing exactly, letter case included. Opening the file by its name is not
-    enough: on a Windows folder the container ignores letter case, on Linux
-    it does not (see "Content sheets"). A letter such as "й" also has two
-    Unicode forms that look the same, and a file named on a Mac may have the
-    other one. When a photo is not found but the folder has a name that
-    differs only in letter case or in Unicode form, or that is the same name
-    with an ending, the error names that file (decided 24.12.2026). A name
-    without its ending is already refused by the sheet checks, so this hint
-    belongs to that error too.
+  - F9: photo checks (done 24.12.2026; see "Photo checks").
   - F10: the shared opening-hours rule.
   - F11: the booking conflict check.
   - F12: the plan and the command, read-only. The plan prints the final
     contact and map links that would be stored, so that the operator can open
     them before `--yes`: no format check can catch a mistyped but valid
     account name (decided 24.12.2026). It also prints the warnings of the
-    sheets (see "Item sheets", "Hours", "Content sheets"). It groups the
+    sheets and photos (see "Item sheets", "Hours", "Content sheets", "Photo
+    checks"), and the clearer photo name errors in place of the sheets' own. It groups the
     errors that one wrong `enabled_languages` cell causes: a forgotten
     language gives one error per filled cell of that language, about 75 in a
     large workbook (decided 24.12.2026).
@@ -206,7 +198,10 @@ When an item is done, delete its line here and update its topic section.
     `Meta` change needs its own approval first. [Salon onboarding,
     Specialists]
   - F13: write rows.
-  - F14: write photos. `set_photo` writes the file to storage while it holds
+  - F14: write photos. `set_photo` must accept a finished `ProcessedPhoto`:
+    today it processes the source itself, and the import has already done
+    that before its transaction (see "Photos before the transaction"; decided
+    24.12.2026). `set_photo` writes the file to storage while it holds
     the row lock; for a specialist photo that is the row booking locks, so
     decide whether the write can move out of the lock (added 23.12.2026).
     [Salon look, Booking]
@@ -1635,6 +1630,49 @@ Decided 13.11.2026.
       commas.
     - The sheets are protected without a password, against accidents only;
       rows can be added and deleted.
+    - The operator's steps for a new salon are in `docs/ONBOARDING.md`.
+  - **Photo checks** (decided 24.12.2026; `tenants/salon_import/photo_checks.py`):
+    they find and process every named photo and save nothing.
+    - The photos lie next to the workbook, without subfolders. A name must
+      equal a name in the folder's listing exactly, letter case included.
+      Opening the file by its name is not enough: on a Windows folder the
+      container ignores letter case, on Linux it does not.
+    - When there is no such file, the error names the nearest one: a name that
+      differs only in letter case, in Unicode form (a file named on a Mac may
+      have the other form of "й"), in invisible characters or in the kind of
+      space, or that has another ending, one more or one less. When the file
+      name starts or ends with a space, the advice is to rename the file: the
+      reader trims cells, so no cell can hold it. A name the sheet checks have
+      already refused gets the same hint in that error, not a second error.
+    - Only ordinary files of the folder are opened. A link, a folder or
+      anything else under that name is an error, also when it replaces the
+      file after the listing.
+    - The rules for the photo itself are those of `process_photo`, and its
+      error is reported for every cell that names the file. Its own bug
+      (`PhotoPipelineBugError`) stops the import instead of blaming the photo;
+      an upload still gets the 400 of a damaged file.
+    - At most 300 different named photos and 1 GB together, checked before any
+      photo is opened. Of a file over 15 MB only the part that would be read
+      counts, since it has its own error. Otherwise the row limits would allow
+      about 6,000 photos.
+    - The processed photos stay in memory for the write, about 25 MB for 100
+      photos. Processing them again would double the time, and a file could
+      change in between.
+    - The same content under two names as main and "before" photo of one work
+      is an error, like the same file name there. Anywhere else it is a warning
+      that names the first cell.
+    - A photo below half of the size we store is a warning with its size and
+      the recommended one, by the longest side: cover 1200 px, gallery and
+      "before" 800, specialist 400, logo 256.
+    - Files, folders and links that no cell names are one warning, because a
+      photo was probably forgotten. It gives their number and the first 20
+      names; links and other special files are listed apart, with their own
+      advice, since a cell may not name them. The workbook, hidden files and
+      folders, `Thumbs.db`, `desktop.ini`, Excel lock files and `__MACOSX` are
+      ignored. The warning is left out while a photo cell or its whole sheet
+      could not be read, or while the reader reports a value in the wrong
+      place on a sheet with photos (outside column C, or under a missing,
+      unknown or repeated code), since that may be the name of one of them.
   - **Untrusted file:** at most 5 MB, 20 MB unpacked, 2,000 data rows per
     sheet (by position: nothing below row 2002) and 100 columns (decided
     24.12.2026). Both sizes are checked before parsing. A workbook with

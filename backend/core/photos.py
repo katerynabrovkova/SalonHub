@@ -43,7 +43,7 @@ The input is untrusted, so any exception Pillow raises while opening,
 decoding or transforming it means a damaged file: it becomes
 InvalidPhotoError (a 400, never a 500) and is logged with its traceback:
 at WARNING, or at ERROR when the exception was raised in this module itself
-(our own bug). Encoding our own clean image is outside that net: a failure
+(our own bug, PhotoPipelineBugError). Encoding our own clean image is outside that net: a failure
 there is a bug and surfaces as one.
 """
 
@@ -147,6 +147,12 @@ class InvalidPhotoError(PhotoError):
     default_message = "The image is damaged and cannot be read."
 
 
+class PhotoPipelineBugError(InvalidPhotoError):
+    """The failure is in this module, not in the photo. An upload gets the same
+    400 as for a damaged file; the salon import lets it through instead of
+    blaming the photo."""
+
+
 def process_photo(source: IO[bytes], kind: PhotoKind) -> ProcessedPhoto:
     """Validate and process one photo of the given kind; raises a PhotoError
     subclass for any input that cannot be used.
@@ -195,8 +201,8 @@ def _damaged(exc: Exception) -> InvalidPhotoError:
             type(exc).__name__,
             exc_info=exc,
         )
-    else:
-        logger.warning("Photo rejected as damaged: %s", type(exc).__name__, exc_info=exc)
+        return PhotoPipelineBugError()
+    logger.warning("Photo rejected as damaged: %s", type(exc).__name__, exc_info=exc)
     return InvalidPhotoError()
 
 
