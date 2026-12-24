@@ -142,6 +142,9 @@ _UNHIDE = "Unhide it, or delete it if it is not needed."
 # Without it a deleted explanation row would silently hide the first data row.
 EXPLANATION_MARKER = "#"
 
+# The template's own page. Never opened, whatever it holds, and not required.
+INSTRUCTIONS_SHEET = "Instructions"
+
 
 class SheetLayout(Enum):
     # Row 1 holds the codes, row 2 an explanation with EXPLANATION_MARKER at the
@@ -698,6 +701,8 @@ def _read_sheets(
     sheets: dict[str, tuple[WorkbookRow, ...]] = {}
     errors: list[WorkbookError] = []
     for sheet in book.sheets:
+        if sheet.name == INSTRUCTIONS_SHEET:
+            continue
         sheet_errors = _SheetErrors(sheet.name)
         with _library_calls():
             source = archive.open(sheet.part)

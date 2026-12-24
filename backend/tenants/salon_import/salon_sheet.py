@@ -209,7 +209,7 @@ _FIELDS: tuple[_Field | _TranslatedField, ...] = (
         allowed=tuple(SUPPORTED_LANGUAGES),
     ),
     _Field("enabled_languages", _enabled_languages, required=True),
-    # Also has the code "name": one name for all languages.
+    # Also has the code "name", for every enabled language without its own name.
     _TranslatedField("name", None),
     _Field(
         "timezone",
@@ -407,30 +407,30 @@ class _SalonSheetParser:
 
     def _read_texts(self, field: _TranslatedField) -> None:
         cells = text_cells(self._row, field.name)
-        if field.name == "name" and self._read_single_name(cells):
-            return
+        if field.name == "name":
+            names = self._name_cells(cells)
+            if names is None:
+                return
+            cells = names
         texts = self._cells.read_texts(cells, self._enabled(), max_length=field.max_length)
         if texts is not None:
             self._values[field.name] = texts
 
-    def _read_single_name(self, cells: dict[str, WorkbookCell]) -> bool:
-        """The code "name", one name for all languages; False when each language has its own."""
-        single = cell_of(self._row, "name")
-        if single.refused:
-            return True
-        if single.value is None:
+    def _name_cells(self, cells: dict[str, WorkbookCell]) -> dict[str, WorkbookCell] | None:
+        """
+        The name's cell per language: its own one, or that of the code "name"
+        where it is empty. None when all of them are empty.
+        """
+        common = cell_of(self._row, "name")
+        if common.value is None and not common.refused:
             if any(cell.value is not None or cell.refused for cell in cells.values()):
-                return False
+                return cells
             self._add_error("name", "required", REQUIRED)
-            return True
-        if any(cell.value is not None for cell in cells.values()):
-            self._add_error(
-                "name",
-                "name_twice",
-                'Fill in either "name" (one name for all languages) or the name of each language.',
-            )
-            return True
+            return None
         enabled = self._enabled()
-        if enabled is not None:
-            self._values["name"] = dict.fromkeys(enabled, text_of(single.value))
-        return True
+        return {
+            language: common
+            if cell.value is None and not cell.refused and (enabled is None or language in enabled)
+            else cell
+            for language, cell in cells.items()
+        }

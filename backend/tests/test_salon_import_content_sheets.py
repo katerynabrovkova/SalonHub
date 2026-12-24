@@ -89,7 +89,7 @@ ANNA: Row = {
     "role_ka": "სტილისტი",
     "role_en": "Stylist",
 }
-MARIA = ANNA | {"key": "maria"}
+MARIA = ANNA | {"key": "maria", "name_ka": "მარია", "name_en": "Maria"}
 SHIFTS: Row = dict.fromkeys(DAYS, "9:00-18:00")
 
 WORK: Row = {"key": "red-gel", "service": "manicure", "photo": "red.jpg"}
@@ -131,6 +131,10 @@ INACTIVE_ON_HOME = (
     'The service "{}" is not active, so on the home page this work has no booking button.'
 )
 NOT_PERFORMED = 'The Services sheet does not list the specialist "{}" for the service "{}".'
+NOT_ENGLISH = (
+    "This row has Cyrillic or Georgian letters. The assistant's FAQ is stored in English, "
+    "so translate the row before the import."
+)
 
 # A cell the reader has already refused.
 REFUSED = object()
@@ -862,6 +866,36 @@ def test_faq_does_not_depend_on_the_languages_of_the_salon(languages: tuple[str,
 
     assert content.errors == ()
     assert content.faq == (TableRow(3, QUESTION | {"ordering": 0}),)
+
+
+def test_faq_in_cyrillic_or_georgian_letters_is_a_warning() -> None:
+    """One per row, on its first such cell; one letter is enough, also in a row with an
+    error. Other letters and signs say nothing."""
+    texts: list[tuple[object, object]] = [
+        ("Можно оплатить картой?", "Да."),
+        ("Чи є парковка?", "Yes."),
+        ("Where are you?", "At 1 რუსთაველის Ave."),
+        # Georgian capitals; a Cyrillic letter that looks like a Latin one.
+        ("ᲡᲐᲓ ᲮᲐᲠᲗ?", "Batumi."),
+        ("\u0421an I pay by card?", "Yes."),
+        ("Где вы?", None),
+        ("Do you speak français?", "Oui, 20 ₾ — 100 %."),
+        (REFUSED, "Да."),
+        (REFUSED, "Yes."),
+    ]
+
+    content = _parse(
+        FAQ=[{"question": question, "answer": answer} for question, answer in texts],
+    )
+
+    rows = {3: "question", 4: "question", 5: "answer", 6: "question", 7: "question"}
+    assert content.warnings == tuple(
+        _error("not_in_english", NOT_ENGLISH, "FAQ", row, on)
+        for row, on in (rows | {8: "question", 10: "answer"}).items()
+    )
+    assert content.errors == (_error("required", EMPTY, "FAQ", 8, "answer"),)
+    # The text is kept as typed: SalonHub translates it in the workbook.
+    assert content.faq[0].values["question"] == "Можно оплатить картой?"
 
 
 def test_a_repeated_question_names_the_first_row() -> None:

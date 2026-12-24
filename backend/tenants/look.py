@@ -57,6 +57,6 @@ DEFAULT_HEADLINE_PLACEMENT: Final = "card"
 EMPTY_BLOCK_DISPLAYS: Final[tuple[str, ...]] = ("hidden", "caption")
 DEFAULT_EMPTY_BLOCK_DISPLAY: Final = "hidden"
 
-# How specialists are called in languages with grammatical gender (uk, ru).
+# How specialists are called in Ukrainian; Russian always uses "мастер".
 SPECIALIST_WORDINGS: Final[tuple[str, ...]] = ("feminine", "general")
 DEFAULT_SPECIALIST_WORDING: Final = "feminine"

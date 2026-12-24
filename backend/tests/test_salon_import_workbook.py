@@ -679,6 +679,37 @@ def test_missing_and_unknown_sheets(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("state", ["visible", "hidden"])
+def test_instructions_sheet_is_skipped_whatever_it_holds(tmp_path: Path, state: str) -> None:
+    """The template's own page. The sheets after it are read as usual."""
+    book = _things(("a", "A", True))
+    page = book.create_sheet("Instructions", 0)
+    for row in (("key", "key"), ("Read me", "=1+1"), (dt.date(2026, 5, 4), True)):
+        page.append(row)
+    page["A3000"] = "below the last row"
+    page["ZZ1"] = "beyond the last column"
+    page.merge_cells("A5:C6")
+    page.row_dimensions[2].hidden = True
+    page.sheet_state = state
+    book.active = 1
+
+    contents = read_workbook(_save(book, tmp_path), [THINGS])
+
+    assert contents.errors == (_error("boolean", BOOLEAN, "Things", 3, "C"),)
+    assert set(contents.sheets) == {"Things"}
+
+
+@pytest.mark.parametrize("name", ["instructions", "Instruction", "Instructions (2)"])
+def test_only_the_exact_name_makes_an_instructions_sheet(tmp_path: Path, name: str) -> None:
+    book = _things(("a", "A", 1))
+    book.create_sheet(name).append(("Read me",))
+
+    contents = read_workbook(_save(book, tmp_path), [THINGS])
+
+    message = "This sheet is not part of the template."
+    assert contents.errors == (_error("unknown_sheet", message, name),)
+
+
 # --- refused cells -----------------------------------------------------------------------
 
 

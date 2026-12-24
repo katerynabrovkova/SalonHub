@@ -175,6 +175,10 @@ ALL_OFF = "This specialist is active but has every day off, so clients cannot bo
 NO_SERVICES = (
     "This specialist is active but no active service lists them, so clients cannot book a time."
 )
+SAME_NAME = (
+    "The active specialist in row {} has exactly the same name, so clients cannot tell them apart "
+    "on the site and in emails. Add a surname or an initial."
+)
 CLOSED = "The salon is closed on every day of the week."
 NO_PHOTO = (
     "The focus points have no effect without a photo. "
@@ -1102,6 +1106,77 @@ def test_names_that_the_database_keeps_apart() -> None:
     ]
 
 
+def _team(*names: tuple[str | None, str | None, object]) -> dict[str, list[Row]]:
+    """Specialists given by their Georgian name, English name and "active", all listed
+    in the service."""
+    keys = [f"key-{number}" for number in range(len(names))]
+    return {
+        "Categories": [CATEGORY | {"name_en": "Nails"}],
+        "Services": [SERVICE | {"name_en": "Manicure", "specialists": ", ".join(keys)}],
+        "Specialists": [
+            SPECIALIST
+            | {"key": key, "name_ka": ka, "name_en": en, "role_en": "Stylist", "active": active}
+            for key, (ka, en, active) in zip(keys, names, strict=True)
+        ],
+        "WorkingHours": [SHIFTS | {"specialist": key} for key in keys],
+    }
+
+
+def test_active_specialists_with_the_same_name_are_a_warning() -> None:
+    """One per row, on its first such name. The exact text in one language counts, and
+    only active specialists do."""
+    team = _team(
+        ("ანა", "Anna", "no"),
+        ("ანა", "Anna", None),
+        ("ანა", "Anna", "yes"),
+        ("ანა", "Ann", None),
+        # Another letter case, and the same text in another language.
+        ("ანი", "anna", None),
+        ("Anna", "Annie", None),
+        ("მარია", "Ann", None),
+        ("ანა", "Anna", "no"),
+    )
+
+    tables = _parse("ka", "en", **team)
+
+    assert tables.errors == ()
+    assert tables.warnings == (
+        _error("same_name", SAME_NAME.format(4), "Specialists", 5, "name_en"),
+        _error("same_name", SAME_NAME.format(4), "Specialists", 6, "name_ka"),
+        _error("same_name", SAME_NAME.format(6), "Specialists", 9, "name_en"),
+    )
+    assert [row.values["name"] for row in tables.specialists[1:3]] == [
+        {"ka": "ანა", "en": "Anna"}
+    ] * 2
+
+
+def test_no_warning_about_a_name_while_the_row_has_an_error() -> None:
+    """In its key, "active" or name: a copied row is not finished yet."""
+    team = _team(("ანა", "Anna", None), ("ანა", "Anna", None))
+    first, second = team["Specialists"]
+    changes: list[Row] = [
+        {"key": "key-0"},
+        {"key": None},
+        {"active": "off"},
+        {"name_en": None},
+        {"name_en": REFUSED},
+    ]
+
+    parsed = [
+        _parse("ka", "en", **team | {"Specialists": [first, second | change]}) for change in changes
+    ]
+    languages_wrong = parse_tables(_contents(MINIMAL | team), _salon())
+
+    assert [([error.code for error in tables.errors], tables.warnings) for tables in parsed] == [
+        (["duplicate_key"], ()),
+        (["required"], ()),
+        (["not_allowed"], ()),
+        (["required"], ()),
+        ([], ()),
+    ]
+    assert (languages_wrong.errors, languages_wrong.warnings) == ((), ())
+
+
 def test_text_limits_are_in_characters() -> None:
     """Each Georgian letter takes three bytes."""
     longest = _parse(
@@ -1509,7 +1584,10 @@ def test_focus_without_a_specialist_photo_is_a_warning() -> None:
 
     tables = _parse(
         Services=[SERVICE | {"specialists": ", ".join(keys)}],
-        Specialists=[SPECIALIST | {"key": key} | row for key, row in zip(keys, rows, strict=True)],
+        Specialists=[
+            SPECIALIST | {"key": key, "name_ka": key} | row
+            for key, row in zip(keys, rows, strict=True)
+        ],
         WorkingHours=[SHIFTS | {"specialist": key} for key in keys],
     )
 
@@ -1705,7 +1783,7 @@ def test_active_specialist_with_every_day_off_is_a_warning() -> None:
     tables = _parse(
         Services=[SERVICE | {"specialists": "anna, nino, lali"}],
         Specialists=[
-            SPECIALIST | {"key": key, "active": active}
+            SPECIALIST | {"key": key, "name_ka": key, "active": active}
             for key, active in zip(keys, (None, "no", "yes", "yes"), strict=True)
         ],
         WorkingHours=[
@@ -1728,7 +1806,7 @@ def test_active_specialist_without_services_is_a_warning() -> None:
     """Not for an inactive one, nor while a row that may name her has an error."""
     team: dict[str, list[Row]] = {
         "Specialists": [
-            SPECIALIST | {"key": key, "active": active}
+            SPECIALIST | {"key": key, "name_ka": key, "active": active}
             for key, active in (("anna", None), ("maria", None), ("nino", "no"))
         ],
         "WorkingHours": [SHIFTS | {"specialist": key} for key in ("anna", "maria", "nino")],
@@ -1764,7 +1842,7 @@ def test_active_specialist_whose_services_are_all_inactive_is_a_warning() -> Non
             SERVICE | {"key": key, "name_ka": key, "specialists": specialists, "active": active}
             for key, specialists, active in (*services, ("d", "nino", "TRUE"))
         ],
-        Specialists=[SPECIALIST | {"key": key} for key in keys],
+        Specialists=[SPECIALIST | {"key": key, "name_ka": key} for key in keys],
         WorkingHours=[SHIFTS | {"specialist": key} for key in keys],
     )
 

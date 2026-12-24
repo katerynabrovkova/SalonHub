@@ -313,6 +313,7 @@ class _TablesParser(SheetsParser):
         specialists = self._read_items(_SPECIALISTS)
         for specialist in specialists.rows:
             self._check_focus(_SPECIALISTS.name, specialist, "photo", "a photo")
+        self._check_same_names(specialists)
         services = self._read_items(_SERVICES)
         for service in services.rows:
             self._read_references(service, categories, specialists)
@@ -330,6 +331,35 @@ class _TablesParser(SheetsParser):
             errors=self._all_errors(),
             warnings=self._all_warnings(),
         )
+
+    # Specialists
+
+    def _check_same_names(self, specialists: Items) -> None:
+        """Warns about active specialists whom clients cannot tell apart."""
+        # Language and name -> the first row that has it.
+        first: dict[tuple[str, str], int] = {}
+        for specialist in specialists.rows:
+            row, values = specialist.result.row, specialist.result.values
+            names = values.get("name")
+            # A row with an error in its key may be a copy that is not finished.
+            if not specialist.active or KEY.field not in values or not isinstance(names, dict):
+                continue
+            earlier = {
+                language: first[language, name]
+                for language, name in names.items()
+                if first.setdefault((language, name), row) != row
+            }
+            if earlier:
+                language, other = next(iter(earlier.items()))
+                self._warnings.append(
+                    self._readers[_SPECIALISTS.name].problem(
+                        cell_of(specialist.cells, f"name_{language}"),
+                        "same_name",
+                        f"The active specialist in row {other} has exactly the same name, "
+                        "so clients cannot tell them apart on the site and in emails. "
+                        "Add a surname or an initial.",
+                    )
+                )
 
     # Services
 

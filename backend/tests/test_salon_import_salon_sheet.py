@@ -146,7 +146,6 @@ LANGUAGE_LIST = "Allowed values: en, uk, ka, ru."
 LANGUAGES_LIST = "Allowed values: en, uk, ka, ru, separated by commas."
 NOT_ENABLED = "This language is not in enabled_languages. Enable it, or empty this cell."
 MISSING_TEXT = "This text is filled in for another language, so it is needed here too."
-NAME_TWICE = 'Fill in either "name" (one name for all languages) or the name of each language.'
 NO_COUNTRY_CODE = "Enter the number in international format, starting with + and the country code."
 INVALID_NUMBER = "This is not a valid phone number."
 NOT_TELEGRAM = (
@@ -501,9 +500,49 @@ def test_one_salon_name_for_all_enabled_languages() -> None:
 
 
 def test_one_salon_name_and_a_name_per_language() -> None:
-    sheet = _parse(name="Bella", name_ka="ბელა")
+    """The name of a language replaces the common one there only."""
+    some = _parse(enabled_languages="en, ka, ru", name="Bella", name_ka="ბელა")
+    every = _parse(name="Bella", name_ka="ბელა")
 
-    _assert_refused(sheet, _error("name_twice", NAME_TWICE, on="name"), without={"name"})
+    _assert_parsed(
+        some,
+        enabled_languages=["en", "ka", "ru"],
+        name={"en": "Bella", "ka": "ბელა", "ru": "Bella"},
+    )
+    _assert_parsed(every, name={"ka": "ბელა"})
+
+
+def test_salon_name_in_a_language_that_is_not_enabled() -> None:
+    """An error beside the common name too: enabled_languages may lack that language."""
+    sheet = _parse(name="Bella", name_ru="Белла")
+
+    _assert_refused(
+        sheet, _error("language_not_enabled", NOT_ENABLED, on="name_ru"), without={"name"}
+    )
+
+
+@pytest.mark.parametrize(
+    "cells",
+    [
+        {"name": REFUSED},
+        {"name": REFUSED, "name_ka": "ბელა"},
+        {"name": "Bella", "name_ka": REFUSED},
+        {"name": None, "name_ka": REFUSED, "name_en": "Bella"},
+    ],
+    ids=["common", "common_beside_another", "one_language", "without_a_common_name"],
+)
+def test_refused_salon_name_is_not_reported_again(cells: dict[str, object]) -> None:
+    """A refused cell is not empty: it neither lacks a name nor takes the common one."""
+    sheet = _parse(enabled_languages="ka, en", **cells)
+
+    _assert_refused(sheet, without={"name"})
+
+
+def test_salon_names_while_the_languages_are_wrong() -> None:
+    sheet = _parse(enabled_languages="ge", name="Bella", name_ka="ბელა")
+
+    assert [error.code for error in sheet.errors] == ["invalid_languages"]
+    assert "name" not in sheet.values
 
 
 def test_longest_texts_in_georgian() -> None:

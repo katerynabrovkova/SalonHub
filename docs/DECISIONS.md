@@ -174,16 +174,24 @@ When an item is done, delete its line here and update its topic section.
     focus warning for the cover and the specialist photo, and the hint about
     invisible characters (done 24.12.2026; see "Format", "Cell values",
     "Focus points", "Invisible characters").
-  - F8: the template, reviewed by Katya before any write code. It writes the
-    `#` marker into A2 of every sheet but Salon.
+  - F8, split in two (decided 24.12.2026):
+    - F8a: a salon name with a different name per language, the
+      Instructions sheet, and the warnings about FAQ letters and about two
+      specialists with one name (done 24.12.2026; see "Salon sheet",
+      "Sheets", "Content sheets", "Item sheets").
+    - F8b: the template, reviewed by Katya before any write code. It writes
+      the `#` marker into A2 of every sheet but Salon and Instructions. Its
+      colours are in "Template".
   - F9: photo checks. A photo name must equal a name in the salon folder's
     listing exactly, letter case included. Opening the file by its name is not
     enough: on a Windows folder the container ignores letter case, on Linux
     it does not (see "Content sheets"). A letter such as "й" also has two
     Unicode forms that look the same, and a file named on a Mac may have the
     other one. When a photo is not found but the folder has a name that
-    differs only in letter case or in Unicode form, the error names that file
-    (decided 24.12.2026).
+    differs only in letter case or in Unicode form, or that is the same name
+    with an ending, the error names that file (decided 24.12.2026). A name
+    without its ending is already refused by the sheet checks, so this hint
+    belongs to that error too.
   - F10: the shared opening-hours rule.
   - F11: the booking conflict check.
   - F12: the plan and the command, read-only. The plan prints the final
@@ -212,7 +220,7 @@ When an item is done, delete its line here and update its topic section.
     23.12.2026). [Booking]
   - F16: demo workbook and photos.
   - F17: shrink the seed and close the docs.
-- In F8: decide the language of the explanation row in the import template
+- In F8b: decide the language of the explanation row in the import template
   (added 23.12.2026). [Salon onboarding]
 - The import refuses a change of specialist working hours (a weekday
   changed to "off" included) that would leave existing bookings outside
@@ -284,6 +292,9 @@ When an item is done, delete its line here and update its topic section.
   Then the real-browser check that the manage, pay and reset-password pages
   still find their token after a switch. [Frontend: site language]
 - Salon home page (today "Сторінка салону в розробці."). [Frontend]
+- An "About the salon" block on the home page for `Salon.about`, above "how
+  to find us", hidden when the text is empty (decided 24.12.2026). [Salon
+  look]
 - Site navigation: nothing links to `/specialists` or `/services`. [Frontend]
 - Per-salon look settings applied on every page of the pilot template.
   [Salon look]
@@ -489,6 +500,10 @@ When an item is done, delete its line here and update its topic section.
   as "Оплата при візиті" and the no-deposit sentence; `BOOKING_CREATED`,
   `PAYMENT_FAILED`, `BOOKING_EXPIRED` and the refund email not sent.
   [Business model, Notifications]
+- The default of `Salon.deposit_percentage` changes from 20 to 0 together
+  with that flow, not before: until then a booking at 0% still waits for a
+  payment. No real salon is imported before it (decided 24.12.2026).
+  [Business rules, Salon onboarding]
 - Two `Salon` rules that only the import checks today, so Django admin still
   accepts the wrong values: `deposit_percentage` 0-100 and a `slug` that can
   be a subdomain (`salon_slug_validator`; `Bella_Spa` or `www` gives a site
@@ -801,6 +816,8 @@ Re-check each item after the Stage 20 widget redesign.
 - Collapse older chat parts or lengthen the 30-minute session: if wanted.
 - FAQ in English only: revisit when salon owners start editing FAQ in the
   dashboard. [Localization]
+- A translation tool for the texts SalonHub translates before an import: an
+  idea for after the pilot (added 24.12.2026). [Salon onboarding]
 - WhatsApp usernames are rolling out in 2026: revisit the salon's WhatsApp
   link (today `wa.me/<digits>`) when an official username link exists
   (added 19.12.2026). [Salon look]
@@ -1165,7 +1182,8 @@ Re-check each item after the Stage 20 widget redesign.
 `docs/ARCHITECTURE.md` describes the mechanisms; the numbers live here, once.
 
 - **Deposit: a per-salon percentage of the service price, paid online at
-  booking** (`Salon.deposit_percentage`, default 20%, salon-wide, no
+  booking** (`Salon.deposit_percentage`, default 20%, 0 from Stage 22 on (see
+  register), salon-wide, no
   per-service override in v1); 0% means no payment step (see "Business
   model"). Rounded half-up to whole currency units. The remaining amount is
   paid in person and not tracked by the platform.
@@ -1313,6 +1331,12 @@ Decided 13.11.2026.
 - **For the pilot the platform operator onboards each salon by hand.**
   Self-signup comes later, when there are too many salons to onboard
   personally.
+- **SalonHub fills in the import workbook for the pilot** (decided
+  24.12.2026). The owner sends a price list, working hours and photos in any
+  form and answers a few questions; later owners fill in their data
+  themselves, in the dashboard. So the workbook has no shortcuts for owners:
+  references are exact keys and photos are full file names. Texts may come
+  in any language: SalonHub translates them before the import.
 - **An import management command, one data file per salon:** salon settings
   and look, salon profile and opening hours, categories, services with
   translations, specialists, their services and weekly hours, gallery, FAQ,
@@ -1321,9 +1345,8 @@ Decided 13.11.2026.
   and reports all errors together by sheet, row and column; writes
   everything in one transaction; is idempotent (a re-run updates instead of
   duplicating); and
-  works on one salon per run. The file template doubles as the
-  questionnaire for the salon owner; it asks for the logo as PNG (the upload
-  pipeline does not accept SVG). Salon data files contain personal data
+  works on one salon per run. The template asks for the logo as PNG (the
+  upload pipeline does not accept SVG). Salon data files contain personal data
   and are kept outside the repository. Decided 14.12.2026, details
   23.12.2026:
   - **Create or update:** it updates an existing salon and creates a new one
@@ -1425,11 +1448,12 @@ Decided 13.11.2026.
       never relies on it: a forgotten time zone would give a salon in
       Georgia Kyiv hours. Everything else is optional, the address included,
       and an empty cell gives the model default.
-    - The name is either the code `name`, one name for all enabled languages
-      (many salons keep one brand name; decided 01.12.2026), or `name_uk`,
-      `name_en` and so on; both at once is an error. A single filled
-      `name_en` is never copied to the other languages: that would hide a
-      forgotten translation.
+    - The code `name` is the name for every enabled language (many salons
+      keep one brand name; decided 01.12.2026); `name_uk`, `name_en` and so
+      on replace it for that language only (decided 24.12.2026). Without
+      `name`, every enabled language needs its own: a single filled
+      `name_en` is never copied to the other languages, since that would
+      hide a forgotten translation.
     - `enabled_languages` is one cell with codes separated by commas. The
       switches (`show_reviews`, `show_gallery`, `show_team`) take `yes` or
       `no`.
@@ -1487,7 +1511,12 @@ Decided 13.11.2026.
       `specialists`, each at most once.
     - A name is unique per language within Categories and within Services,
       compared exactly, inactive rows included, like the DB constraints. Two
-      specialists may share a name.
+      specialists may share a name, but two active ones with exactly the same
+      name in one enabled language are a warning, because clients cannot tell
+      them apart on the site and in emails. It is on the later row, one per
+      row, names the first row and suggests a surname or an initial. A row
+      with an error in its key, name or `active` cell is not compared: it may
+      be a copied row that is not finished (decided 24.12.2026).
     - A price is from 0 up to what the column holds, with at most 2 decimals.
       The lower limit is one constant, shared with the write API; the model
       has none, so Django admin accepts less.
@@ -1537,9 +1566,11 @@ Decided 13.11.2026.
       two services. The same file as main and "before" photo of one work is
       an error. File names are compared exactly, letter case included.
     - FAQ: `question` and `answer`, both required, in English whatever the
-      salon's languages are (nothing checks the language of the text), at
-      most 50 rows. There is no `active` column: every question of the file
-      is active. Two exactly equal questions are an error.
+      salon's languages are, at most 50 rows. A row with a Cyrillic or
+      Georgian letter in either text is one warning: it was not translated
+      yet (decided 24.12.2026). Other languages in Latin letters are not
+      noticed. There is no `active` column: every question of the file is
+      active. Two exactly equal questions are an error.
     - Starters: one row per starter with one column per language
       (`text_uk`), required in every enabled language, at most 3 rows. Two
       starters whose texts are exactly equal in every language are an error.
@@ -1580,7 +1611,14 @@ Decided 13.11.2026.
     unknown sheet with data (a mistyped name would lose its data silently);
     an empty unknown sheet is ignored. So the template has no hidden sheets:
     fixed lists are typed into the dropdown itself, and keys are taken from a
-    visible sheet (decided 24.12.2026).
+    visible sheet (decided 24.12.2026). A sheet with exactly the name
+    `Instructions` is neither required nor unknown: it is skipped, whatever
+    it holds, also when it is hidden (decided 24.12.2026).
+  - **Template** (decided 24.12.2026): an empty required cell is light green
+    and turns white once it is filled; optional cells are white; grey cells
+    are filled in already or rarely needed. Required headings also have `*`.
+    In the table sheets a required cell turns green only when its row has
+    been started.
   - **Untrusted file:** at most 5 MB, 20 MB unpacked, 2,000 data rows per
     sheet (by position: nothing below row 2002) and 100 columns (decided
     24.12.2026). Both sizes are checked before parsing. A workbook with
@@ -1732,10 +1770,11 @@ Decided 13.11.2026.
   first line in the glass card on the cover, default; or B, large heading
   font on the cover above the card; decided 23.11.2026), and how empty works
   and reviews blocks look (hidden, default, or a caption card; decided
-  23.11.2026), and how specialists are called in languages with
-  grammatical gender (Ukrainian, Russian): feminine, default ("майстриня",
-  "Майстрині", "Обрати іншу майстриню"), or general ("майстер", "Майстри",
-  "Обрати іншого майстра"; decided 28.11.2026). The home page headline (at
+  23.11.2026), and how specialists are called in Ukrainian: feminine,
+  default ("майстриня", "Майстрині", "Обрати іншу майстриню"), or general
+  ("майстер", "Майстри", "Обрати іншого майстра"; decided 28.11.2026). The
+  setting matters only for Ukrainian: Russian always uses "мастер" (decided
+  24.12.2026). The home page headline (at
   most 60 characters, decided 23.11.2026) and the salon description are
   salon content, so when they have text it must be there in every enabled
   language (see Localization). The headline is always optional, with both

@@ -11,6 +11,7 @@ service and specialist only when both references and the rows they name could
 be read.
 """
 
+import unicodedata
 from dataclasses import dataclass
 
 from core.i18n import SUPPORTED_LANGUAGES
@@ -139,6 +140,13 @@ FIELDS_NEVER_IMPORTED: frozenset[str] = frozenset(
 )
 
 
+def _has_foreign_letters(text: str) -> bool:
+    return any(
+        character.isalpha() and unicodedata.name(character, "").startswith(("CYRILLIC", "GEORGIAN"))
+        for character in text
+    )
+
+
 # --- the sheets --------------------------------------------------------------------------
 
 
@@ -259,6 +267,7 @@ class _ContentParser(SheetsParser):
         # Question -> the first row that has it.
         first: dict[str, int] = {}
         for item in faq.rows:
+            self._check_english(item)
             question, row = item.result.values.get("question"), item.result.row
             if isinstance(question, str) and first.setdefault(question, row) != row:
                 del item.result.values["question"]
@@ -268,6 +277,20 @@ class _ContentParser(SheetsParser):
                     f"This question is already used in row {first[question]}.",
                 )
         return faq
+
+    def _check_english(self, item: Item) -> None:
+        """One warning per row, on its first cell with Cyrillic or Georgian letters."""
+        for code in ("question", "answer"):
+            cell = cell_of(item.cells, code)
+            if isinstance(cell.value, str) and _has_foreign_letters(cell.value):
+                message = (
+                    "This row has Cyrillic or Georgian letters. The assistant's FAQ is stored in "
+                    "English, so translate the row before the import."
+                )
+                self._warnings.append(
+                    self._readers[_FAQ.name].problem(cell, "not_in_english", message)
+                )
+                return
 
     # Starters
 

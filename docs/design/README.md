@@ -8,7 +8,7 @@ How to use:
 - Build from these rules, not from pixel values seen in screenshots. Spacing, font sizes, radii and colours must come only from named tokens defined in foundations.md (no arbitrary numbers in components).
 - Phone and desktop share the same markup and look; only sizes and placement differ. Desktop sizes come only from the "Desktop" values. Phone-only rules never apply on desktop.
 - Product and behaviour decisions live in docs/DECISIONS.md, not here.
-- Ukrainian/Russian specialist wording follows the salon setting (feminine by default); the design files show the feminine form.
+- Ukrainian specialist wording follows the salon setting (feminine by default); the design files show the feminine form. Russian always uses "мастер".
 
 Files (added one by one):
 - foundations.md: colours, themes, palettes, fonts, type scale, spacing, radii, glass, overlays
