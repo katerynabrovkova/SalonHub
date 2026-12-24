@@ -179,9 +179,8 @@ When an item is done, delete its line here and update its topic section.
       Instructions sheet, and the warnings about FAQ letters and about two
       specialists with one name (done 24.12.2026; see "Salon sheet",
       "Sheets", "Content sheets", "Item sheets").
-    - F8b: the template, reviewed by Katya before any write code. It writes
-      the `#` marker into A2 of every sheet but Salon and Instructions. Its
-      colours are in "Template".
+    - F8b: the command that writes the template (done 24.12.2026; see
+      "Template").
   - F9: photo checks. A photo name must equal a name in the salon folder's
     listing exactly, letter case included. Opening the file by its name is not
     enough: on a Windows folder the container ignores letter case, on Linux
@@ -220,8 +219,6 @@ When an item is done, delete its line here and update its topic section.
     23.12.2026). [Booking]
   - F16: demo workbook and photos.
   - F17: shrink the seed and close the docs.
-- In F8b: decide the language of the explanation row in the import template
-  (added 23.12.2026). [Salon onboarding]
 - The import refuses a change of specialist working hours (a weekday
   changed to "off" included) that would leave existing bookings outside
   working time, and reports which bookings are affected (decided 13.11.2026;
@@ -1619,6 +1616,25 @@ Decided 13.11.2026.
     are filled in already or rarely needed. Required headings also have `*`.
     In the table sheets a required cell turns green only when its row has
     been started.
+    - `create_salon_template --languages ka ru en --main-language ka --output
+      PATH` writes the file for one new salon. It never touches the database
+      and refuses an unknown language, a main language that is not one of
+      `--languages` and a file that already exists. Only the operator uses
+      it, for the pilot salons.
+    - The explanations are in Russian only. All texts are in one module, so
+      another language can be added.
+    - Codes, required marks, defaults, limits and allowed values come from the
+      import's own code; there is no second list. So the explanation of
+      `deposit_percentage` says 20 until the default changes in Stage 22.
+    - Languages the salon does not use are hidden, and so is
+      `specialist_wording` without Ukrainian. The languages, the time zone
+      (`Asia/Tbilisi`) and the currency (`GEL`) are filled in and can be
+      changed.
+    - The lists of `category`, `service` and `specialist` show the keys of the
+      other sheets; the `specialists` of a service are typed, separated by
+      commas.
+    - The sheets are protected without a password, against accidents only;
+      rows can be added and deleted.
   - **Untrusted file:** at most 5 MB, 20 MB unpacked, 2,000 data rows per
     sheet (by position: nothing below row 2002) and 100 columns (decided
     24.12.2026). Both sizes are checked before parsing. A workbook with
