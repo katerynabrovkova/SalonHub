@@ -34,6 +34,7 @@ bug in it surfaces as one.
 import io
 import logging
 import re
+import unicodedata
 import warnings
 import zipfile
 from collections.abc import Iterator, Sequence
@@ -118,6 +119,15 @@ _ESCAPE = re.compile(r"_x([0-9A-Fa-f]{4})_")
 # Control characters except tab and line feed, halves of surrogate pairs and
 # two code points that are no characters.
 _UNUSABLE_CHARACTER = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff\ufffe\uffff]")
+# Invisible, though Unicode counts them as letters, marks or symbols: joiners
+# and fillers of Korean and Khmer, the empty Braille cell, variation selectors
+# (Mongolian, ordinary and supplementary ones).
+# The other invisible ones (zero-width spaces, direction marks) are its
+# category Cf.
+_BLANK_CHARACTERS = frozenset(
+    "\u034f\u115f\u1160\u17b4\u17b5\u180b\u180c\u180d\u180f\u2800\u3164\uffa0"
+    + "".join(chr(code) for code in (*range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0)))
+)
 # Quoted text, and one character after \, _ (a space as wide) or * (a filler).
 _FORMAT_LITERALS = re.compile(r'"[^"]*"|[\\_*].')
 
@@ -147,7 +157,8 @@ class SheetSpec:
 
 @dataclass(frozen=True)
 class WorkbookCell:
-    # Trimmed text, an exact number, or None for an empty or refused cell.
+    # Trimmed text, an exact number, or None for an empty or refused cell. A
+    # text made only of invisible characters is empty; in any other they stay.
     value: str | Decimal | None
     # As Excel shows them: row 5, column "C".
     row: int
@@ -619,7 +630,17 @@ def _clean(text: str) -> str | _Refusal | None:
         return _TOO_LONG_REFUSED
     if _UNUSABLE_CHARACTER.search(text):
         return _CHARACTER_REFUSED
-    return text or None
+    return None if _is_blank(text) else text
+
+
+def _is_blank(text: str) -> bool:
+    """Nothing to see in the cell, so its author takes it for empty."""
+    return all(
+        character.isspace()
+        or character in _BLANK_CHARACTERS
+        or unicodedata.category(character) == "Cf"
+        for character in text
+    )
 
 
 @lru_cache

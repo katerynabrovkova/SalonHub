@@ -12,7 +12,7 @@ from rest_framework import serializers
 
 from catalog.models import SERVICE_DESCRIPTION_MAX_LENGTH, Service, ServiceCategory
 from core.serializers import resolve_for_request, validate_translatable
-from core.validators import validate_service_duration
+from core.validators import SERVICE_PRICE_MIN, validate_service_duration
 
 
 def resolve_description(context: Mapping[str, Any], service: Service) -> str | None:
@@ -154,7 +154,7 @@ class ServiceWriteSerializer(serializers.ModelSerializer):
     category_id = serializers.PrimaryKeyRelatedField(
         source="category", queryset=ServiceCategory.unscoped_objects.none()
     )
-    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=SERVICE_PRICE_MIN)
     duration_minutes = serializers.IntegerField(validators=[validate_service_duration])
 
     class Meta:

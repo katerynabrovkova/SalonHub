@@ -166,9 +166,15 @@ When an item is done, delete its line here and update its topic section.
     "Booking", "Creation").
   - F5: dependencies and the safe workbook reader (done 24.12.2026).
   - F6: the Salon sheet (done 24.12.2026).
-  - F7: the other sheets, the assistant starters' own sheet included. Decide
-    here, for every sheet, whether a text made only of invisible characters
-    counts as empty; today it counts as filled (added 24.12.2026).
+  - F7a: OpeningHours, Categories, Services, Specialists, WorkingHours and
+    the references between them (done 24.12.2026).
+  - F7b: Gallery, FAQ and the assistant starters' own sheet.
+  - F7c: two fixes in the workbook reader (decided 24.12.2026). In every sheet
+    with codes in row 1, cell A2 must start with `#`, which marks the
+    explanation row. Without it the sheet gets one clear error, so that a
+    deleted explanation row can never hide the first data row; F8 writes the
+    marker into the template. A merged cell is reported once, without
+    follow-on "required" errors for the cells under it.
   - F8: the template, reviewed by Katya before any write code.
   - F9: photo checks.
   - F10: the shared opening-hours rule.
@@ -176,7 +182,12 @@ When an item is done, delete its line here and update its topic section.
   - F12: the plan and the command, read-only. The plan prints the final
     contact and map links that would be stored, so that the operator can open
     them before `--yes`: no format check can catch a mistyped but valid
-    account name (decided 24.12.2026).
+    account name (decided 24.12.2026). It also prints the warnings of the
+    sheets (see "Item sheets").
+  - F12b: a new `Specialist.ordering`, set from the row position, so that the
+    order of the sheet is the order on the site (decided 24.12.2026). The
+    `Meta` change needs its own approval first. [Salon onboarding,
+    Specialists]
   - F13: write rows.
   - F14: write photos. `set_photo` writes the file to storage while it holds
     the row lock; for a specialist photo that is the row booking locks, so
@@ -197,8 +208,8 @@ When an item is done, delete its line here and update its topic section.
   changed to "off" included) that would leave existing bookings outside
   working time, and reports which bookings are affected (decided 13.11.2026;
   the full resolution flow comes after the pilot); it also refuses
-  specialist hours outside the salon's opening hours, overlapping intervals
-  of one specialist on one day (the dashboard write API checks overlaps too,
+  specialist hours outside the salon's opening hours, overlapping or touching
+  intervals of one specialist on one day (the dashboard write API checks overlaps too,
   after the pilot), and deactivating a specialist with future bookings
   (decided 14.12.2026). [Salon onboarding,
   Business rules, Scheduling]
@@ -1353,8 +1364,10 @@ Decided 13.11.2026.
     cell clears the value or restores its default, and the plan shows it.
   - **Never in the workbook:** the salon's active flag, `assistant_enabled`,
     dated `TimeOff` rows (the import never touches them), customers,
-    bookings, payments, reviews and accounts. `ordering` comes from the row
-    position.
+    bookings, payments, reviews and accounts. `ordering` of categories and
+    services comes from the row position. Specialists have no such field yet
+    and are shown in the order of creation, so moving a row changes nothing
+    on the site until F12b (see register).
   - **Optional salon photos and texts:** the cover and `home_headline` are
     optional (see "Salon look"); an empty headline is neither an error nor a
     warning. A missing specialist photo is a warning.
@@ -1363,7 +1376,8 @@ Decided 13.11.2026.
     exactly as in booking, decided 23.12.2026); a time zone change that
     would change the local time of at least one future active appointment;
     specialist hours outside the salon's opening hours on that weekday;
-    overlapping working-hour intervals of one specialist on one day; more
+    overlapping or touching working-hour intervals of one specialist on one
+    day; more
     than 6 gallery items flagged for the home page (checked by the import
     with a test, not by the DB); a photo file named in the workbook that is
     missing.
@@ -1411,7 +1425,7 @@ Decided 13.11.2026.
       switches (`show_reviews`, `show_gallery`, `show_team`) take `yes` or
       `no`.
     - The assistant starters are a `Salon` field but have their own sheet
-      (F7).
+      (F7b).
     - A test fails when a `Salon` field has no code and is in neither list of
       exceptions (never imported, or filled from another sheet).
   - **Salon sheet values** (decided 24.12.2026). The import rewrites a value
@@ -1443,9 +1457,70 @@ Decided 13.11.2026.
     - `max_advance_days` over 365 (the model has no limit);
     - a slug that cannot be a subdomain (see "Routing and hosts", "Host
       rules"), stricter than the model (see register);
-    - a value that differs from its fixed list, in letter case too;
+    - a value that differs from its fixed list, in letter case too, except
+      `yes` and `no` (see "Letter case");
     - a photo name with a folder, or not ending in `.jpg`, `.jpeg`, `.png` or
       `.webp` (any case).
+  - **Letter case** (decided 24.12.2026): `yes`, `no`, `off` and the weekday
+    names are accepted in any letter case, in every sheet, because phones
+    write the first letter as a capital. Keys, language codes, the currency
+    and the look values are exact.
+  - **Item sheets** (decided 24.12.2026): Categories, Services and
+    Specialists (`tenants/salon_import/tables.py`), one row per item. The
+    codes are the model's field names, except `key` for `import_key` and
+    `active` for `is_active`.
+    - Required: `key`; the name, and a specialist's role, in every enabled
+      language; of a service also `category`, `duration_minutes`, `price`
+      and `specialists`. Everything else is optional: an empty cell gives the
+      model default, so an empty `active` means yes. Descriptions and bios
+      follow the completeness rule: all enabled languages or none.
+    - References are keys: one in `category`, several separated by commas in
+      `specialists`, each at most once.
+    - A name is unique per language within Categories and within Services,
+      compared exactly, inactive rows included, like the DB constraints. Two
+      specialists may share a name.
+    - A price is from 0 up to what the column holds, with at most 2 decimals.
+      The lower limit is one constant, shared with the write API; the model
+      has none, so Django admin accepts less.
+    - A service and its buffer take at most 24 hours together. The model has
+      no upper limit, and a longer service could never be booked.
+    - An active service must be bookable: its category is active and at least
+      one of its specialists is. Otherwise it is an error on its `active`
+      cell; the import never switches a service off by itself. An inactive
+      service may have an empty `specialists` cell. Apart from that, an
+      inactive row is checked like any other.
+    - An active specialist whom no service lists is a warning.
+    - A sheet without rows is an error: a salon always has all three, so it is
+      most likely a mistake. An empty WorkingHours is one error too.
+  - **Hours** (decided 24.12.2026): OpeningHours has one line per weekday with
+    one interval or `off`; WorkingHours one line per specialist, inactive ones
+    included, with a column per day holding `off` or intervals separated by
+    commas, in any order.
+    - An interval is `9:00-18:00` or `09:00-18:00`, with a hyphen, an en dash
+      or an em dash, and ordinary or no-break spaces around it. Everything
+      else is refused, never guessed: `9-18`, `9.00-18.00`, `9:00`, AM and PM,
+      seconds, words, another separator, a trailing comma.
+    - The end is later than the start, so there are no hours past midnight.
+      Intervals of one day may not overlap, nor touch: two that touch are one
+      interval, or a mistyped break.
+    - An active specialist with every day off is a warning, not an error: she
+      may be on a long leave. So is a salon closed on all seven days.
+    - Known limitation: `24:00` is refused, because the time columns cannot
+      hold it. A salon open until midnight writes `23:59`, and a service that
+      would end at 24:00 is then not offered.
+  - **One mistake, one error** (decided 24.12.2026): a cell that depends on
+    another one is judged only when that one could be read. While a
+    key of a sheet is wrong, empty or repeated, no reference to that sheet is
+    reported as unknown, since it may name that very row; whether an active service is
+    bookable is not said while the service, its category or one of its
+    specialists has an error in its key or `active` cell; a missing weekday or
+    a specialist without a line is reported only when every line of the sheet
+    names one that is known. The cost: a second, real mistake may show up only
+    on the next run.
+  - **Invisible characters** (decided 24.12.2026): a text made only of them
+    counts as empty, in every sheet; the reader does this, so a row or an
+    unknown sheet with nothing else counts as empty too. In any other text
+    they are kept, since some scripts and emoji need them.
   - **Cell values:** the template's input cells are formatted as text,
     because Excel changes phone numbers, times and decimals. A cell can still
     hold a typed value. The reader accepts text and plain numbers and refuses

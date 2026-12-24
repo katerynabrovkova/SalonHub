@@ -71,6 +71,14 @@ SLOT_STEP_MESSAGE = (
 )
 SERVICE_DURATION_MIN_MINUTES = 5
 SERVICE_DURATION_MULTIPLE_MINUTES = 5
+SERVICE_DURATION_MESSAGE = (
+    f"The duration must be at least {SERVICE_DURATION_MIN_MINUTES} minutes and a "
+    f"multiple of {SERVICE_DURATION_MULTIPLE_MINUTES}."
+)
+
+# The lowest service price, 0 for a free one: for the write API and the salon
+# import. `Service.price` has no such rule, so Django admin still takes less.
+SERVICE_PRICE_MIN = 0
 
 
 def validate_slot_step(value: int) -> None:
@@ -83,11 +91,7 @@ def validate_service_duration(value: int) -> None:
     """The `Service.duration_minutes` field validator, also used by the
     service write serializer: there the DB check alone would be a 500."""
     if value < SERVICE_DURATION_MIN_MINUTES or value % SERVICE_DURATION_MULTIPLE_MINUTES != 0:
-        raise ValidationError(
-            f"The duration must be at least {SERVICE_DURATION_MIN_MINUTES} minutes and a "
-            f"multiple of {SERVICE_DURATION_MULTIPLE_MINUTES}.",
-            code="invalid_service_duration",
-        )
+        raise ValidationError(SERVICE_DURATION_MESSAGE, code="invalid_service_duration")
 
 
 # A percentage: the cover focus checks of `Salon`, and the salon import's focus
