@@ -7,8 +7,11 @@ from django.http import HttpRequest
 
 from core.admin import PhotoPreviewAdminMixin, SalonScopedAdmin, TenantBoundModelForm
 from core.i18n import resolve_display_name
+from core.models import DayOfWeek
 from core.tenancy import tenant_context
 from core.validators import valid_timezones
+from specialists.hours import Interval, outside_opening_hours_messages, saved_opening_hours
+from specialists.models import WorkingHours
 from tenants.models import (
     OPENING_HOURS_DUPLICATE_WEEKDAY_MESSAGE,
     FAQItem,
@@ -55,6 +58,45 @@ class OpeningHoursFormSet(BaseInlineFormSet):
         salon_id = self.instance.pk if self.instance.pk is not None else -1
         with tenant_context(salon_id):
             super().add_fields(form, index)
+
+    def clean(self) -> None:
+        """Every active specialist's hours must lie inside the new opening
+        hours, on the weekdays this save changes (docs/DECISIONS.md
+        § Scheduling, "Salon opening hours are content only")."""
+        super().clean()
+        # A new salon has no specialists; a wrong row has its own error.
+        if self.instance.pk is None or any(self.errors):
+            return
+        before = saved_opening_hours(self.instance.pk)
+        after = self._opening_hours_after_save()
+        # Without saved hours the rule did not apply, so every day is new.
+        changed = {day for day in DayOfWeek if not before or before.get(day) != after.get(day)}
+        rows = (
+            WorkingHours.unscoped_objects.filter(
+                salon_id=self.instance.pk, specialist__is_active=True, day_of_week__in=changed
+            )
+            .select_related("specialist__salon")
+            .order_by("specialist__created_at", "specialist_id", "day_of_week", "start_time", "id")
+        )
+        messages = outside_opening_hours_messages(rows, after)
+        if messages:
+            raise forms.ValidationError(messages)
+
+    def _opening_hours_after_save(self) -> dict[int, Interval]:
+        """From the saved rows, so a row the page did not show still counts."""
+        saved = OpeningHours.unscoped_objects.filter(salon_id=self.instance.pk)
+        rows = {row.pk: row for row in saved}
+        for form in self.initial_forms:
+            if form in self.deleted_forms:
+                rows.pop(form.instance.pk, None)
+            else:
+                rows[form.instance.pk] = form.instance
+        added = [
+            form.instance
+            for form in self.extra_forms
+            if form.has_changed() and form not in self.deleted_forms
+        ]
+        return {row.weekday: Interval(row.opens, row.closes) for row in [*rows.values(), *added]}
 
 
 class OpeningHoursForm(TenantBoundModelForm):

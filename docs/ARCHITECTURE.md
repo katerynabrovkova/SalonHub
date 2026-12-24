@@ -110,7 +110,8 @@ Domain entities, all modeled in code (field-level detail lives in the models):
   itself can carry the composite cross-tenant FK protection on both sides
   (§ 5).
 - **WorkingHours** — specialist FK, day-of-week, start/end time (recurring weekly
-  template).
+  template). An active specialist's hours must lie inside the salon's `OpeningHours`;
+  the salon import and Django admin check it with one shared rule, not the database.
 - **TimeOff** — specialist FK, date range, reason (exception to `WorkingHours`).
 - **Appointment** — salon FK, customer FK, specialist FK, service FK, start/end
   timestamp (UTC) for the service itself, `blocked_until` (UTC — `end` plus the

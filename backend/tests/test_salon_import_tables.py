@@ -1381,7 +1381,10 @@ def test_yes_no_off_and_weekdays_in_any_letter_case() -> None:
         Categories=[CATEGORY | {"active": "Yes"}],
         Services=[SERVICE | {"active": "YES"}],
         Specialists=[SPECIALIST, SPECIALIST | {"key": "maria", "active": "No"}],
-        WorkingHours=[SHIFTS | {"sunday": "Off"}, SHIFTS | {"specialist": "maria"}],
+        WorkingHours=[
+            SHIFTS | {"saturday": "off", "sunday": "Off"},
+            SHIFTS | {"specialist": "maria"},
+        ],
     )
 
     assert tables.errors == ()
@@ -1446,13 +1449,18 @@ def test_working_hours_without_rows() -> None:
 def test_salon_closed_on_every_day_is_a_warning() -> None:
     """About the sheet. One open day is enough; not while a day has an error or two lines."""
     closed: list[Row] = [{"weekday": day, "hours": "off"} for day in DAYS]
+    # Nobody active, so no working hours are outside the opening hours.
+    nobody: dict[str, list[Row]] = {
+        "Services": [SERVICE | {"active": "no"}],
+        "Specialists": [SPECIALIST | {"active": "no"}],
+    }
 
-    tables = _parse(OpeningHours=closed)
-    one_open_day = _parse(OpeningHours=[*closed[:6], WEEK[6]])
+    tables = _parse(OpeningHours=closed, **nobody)
+    one_open_day = _parse(OpeningHours=[*closed[:6], WEEK[6]], **nobody)
     uncertain = [
-        _parse(OpeningHours=[*closed[:6], {"weekday": "sunday", "hours": "9-18"}]),
-        _parse(OpeningHours=[*closed, WEEK[0]]),
-        _parse(OpeningHours=closed[:6]),
+        _parse(OpeningHours=[*closed[:6], {"weekday": "sunday", "hours": "9-18"}], **nobody),
+        _parse(OpeningHours=[*closed, WEEK[0]], **nobody),
+        _parse(OpeningHours=closed[:6], **nobody),
     ]
 
     assert tables.errors == ()
@@ -1665,7 +1673,7 @@ def test_wrong_opening_hours() -> None:
         {"weekday": day, "hours": hours} for day, hours in zip(DAYS, typed, strict=True)
     ]
 
-    tables = _parse(OpeningHours=week)
+    tables = _parse(OpeningHours=week, WorkingHours=[SHIFTS | {"sunday": "off"}])
 
     order = "In {} the end is not later than the start. Hours past midnight are not supported."
     expected = [
@@ -1690,7 +1698,9 @@ def test_several_intervals_come_in_time_order() -> None:
     """With a gap of one minute they are still two."""
     line = SHIFTS | {"monday": "18:00-20:00, 9:00-12:59,13:00-17:00", "tuesday": "off"}
 
-    tables = _parse(WorkingHours=[line])
+    tables = _parse(
+        OpeningHours=[WEEK[0] | {"hours": "9:00-20:00"}, *WEEK[1:]], WorkingHours=[line]
+    )
 
     assert tables.errors == ()
     monday = (
@@ -1915,7 +1925,14 @@ def _parse_hours(opening: object, working: object) -> SalonTables:
 
 def test_accepted_spellings() -> None:
     parsed = {
-        typed: _parse_hours(typed, f"0:00-0:07 ,{typed}, 18:05-23:59")
+        typed: _parse(
+            OpeningHours=[
+                WEEK[0] | {"hours": typed},
+                WEEK[1] | {"hours": "0:00-23:59"},
+                *WEEK[2:],
+            ],
+            WorkingHours=[SHIFTS | {"tuesday": f"0:00-0:07 ,{typed}, 18:05-23:59"}],
+        )
         for typed in ACCEPTED_SPELLINGS
     }
 
@@ -1925,7 +1942,7 @@ def test_accepted_spellings() -> None:
         Interval(dt.time(18, 5), dt.time(23, 59)),
     )
     assert {
-        typed: (tables.errors, tables.opening_hours.get(0), tables.working_hours[0].days.get(0))
+        typed: (tables.errors, tables.opening_hours.get(0), tables.working_hours[0].days.get(1))
         for typed, tables in parsed.items()
         if tables.working_hours
     } == dict.fromkeys(ACCEPTED_SPELLINGS, ((), NINE_TO_SIX, intervals))

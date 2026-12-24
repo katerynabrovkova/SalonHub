@@ -298,6 +298,18 @@ def test_clock_changes_count_real_time(day, real_hours):
     assert _fits(start, end + dt.timedelta(minutes=1), hours) is False
 
 
+def test_period_whose_end_looks_earlier_when_the_clocks_go_back_fits():
+    """From 03:45 to the second 03:15 is half an hour. Python compares two times
+    of one zone by the wall clock, so both stay local here, unlike in _at."""
+    kyiv = ZoneInfo(KYIV)
+    start = dt.datetime.combine(AUTUMN_SUNDAY, _time("03:45"), tzinfo=kyiv)
+    end = dt.datetime.combine(AUTUMN_SUNDAY, _time("03:15"), tzinfo=kyiv).replace(fold=1)
+    assert end < start
+    assert end.astimezone(UTC) - start.astimezone(UTC) == dt.timedelta(minutes=30)
+
+    assert _fits(start, end, _planned(AUTUMN_SUNDAY, ("01:00", "06:00"))) is True
+
+
 @pytest.mark.parametrize("naive", ["start", "end"])
 def test_naive_period_raises_value_error(naive):
     period = {"start": _at(MONDAY, "10:00"), "end": _at(MONDAY, "11:00")}

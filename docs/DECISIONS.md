@@ -186,12 +186,8 @@ When an item is done, delete its line here and update its topic section.
     hours (done 24.12.2026; see "Scheduling", "Does a period fit the working
     hours").
   - F10b: the rule "specialist working hours must fit inside the salon's
-    opening hours", for the import and both admin checks (the bullet on it
-    below); before F11, which relies on it (decided 24.12.2026). To decide
-    there: what happens for a salon with no opening hours saved (already
-    recorded: the import requires them, see below, and the admin skips the
-    rule, see "Scheduling"), and for existing salons whose specialist hours
-    are already outside. [Scheduling, Django admin, Salon onboarding]
+    opening hours", for the import and Django admin (done 25.12.2026; see
+    "Scheduling", "Specialist hours inside the opening hours").
   - F11: the booking conflict check, with the rule of F10. A booking during
     the specialist's time off is only a warning, as already outside before
     the import, since the import never changes time off (decided 24.12.2026).
@@ -203,7 +199,10 @@ When an item is done, delete its line here and update its topic section.
     checks"), and the clearer photo name errors in place of the sheets' own. It groups the
     errors that one wrong `enabled_languages` cell causes: a forgotten
     language gives one error per filled cell of that language, about 75 in a
-    large workbook (decided 24.12.2026).
+    large workbook (decided 24.12.2026). In the same way it groups the errors
+    that one wrong day in OpeningHours causes: `10:00-13:00` typed instead of
+    `10:00-23:00` gives one error per specialist who works later that day
+    (decided 25.12.2026).
   - F12b: a new `Specialist.ordering`, set from the row position, so that the
     order of the sheet is the order on the site (decided 24.12.2026). The
     `Meta` change needs its own approval first. [Salon onboarding,
@@ -223,13 +222,18 @@ When an item is done, delete its line here and update its topic section.
     the 15-minute payment hold, and an account booking keeps its Account row
     locked meanwhile, so a password or email change waits too (added
     23.12.2026). [Booking]
-  - F16: demo workbook and photos.
+  - F16: demo workbook and photos. Its specialist hours must fit its opening
+    hours (added 25.12.2026). The hours of the seed do not fit the opening
+    hours the demo salon has in the dev database (Monday to Friday
+    10:00-20:00, Saturday 11:00-20:00, Sunday closed). Eight rows are
+    outside: Anna Monday to Friday 9:00-18:00 (five rows), Mariia Saturday
+    10:00-15:00, Iryna Wednesday 9:00-13:00, Sofiia Saturday 9:00-14:00.
   - F17: shrink the seed and close the docs.
 - The import refuses a change of specialist working hours (a weekday
   changed to "off" included) that would leave existing bookings outside
   working time, and reports which bookings are affected (decided 13.11.2026;
-  the full resolution flow comes after the pilot); it also refuses
-  specialist hours outside the salon's opening hours, overlapping or touching
+  the full resolution flow comes after the pilot); it also refuses an active
+  specialist's hours outside the salon's opening hours, overlapping or touching
   intervals of one specialist on one day (the dashboard write API checks overlaps too,
   after the pilot), and deactivating a specialist with future bookings
   (decided 14.12.2026). [Salon onboarding,
@@ -237,14 +241,6 @@ When an item is done, delete its line here and update its topic section.
 - In block F (the import): the import requires the salon's opening hours,
   since it validates specialist hours against them (decided 19.12.2026).
   [Salon onboarding, Scheduling]
-- In block F (the import): the rule "specialist working hours must fit
-  inside the salon's opening hours" is written once and used by both the
-  import and the Django admin. The admin checks it from both sides: when
-  specialist hours change, and when salon opening hours are shortened or a
-  day is removed. Until then the admin accepts such hours and availability
-  offers those slots (decided 22.12.2026, when the admin skips the rule:
-  23.12.2026). [Scheduling, Django admin, Salon
-  onboarding]
 - In block F (the import): removing a client's photo on request must be
   quick, since the only way is to remove its row and re-import (added
   22.12.2026). [Django admin, Salon onboarding]
@@ -486,6 +482,10 @@ When an item is done, delete its line here and update its topic section.
   specialist from an object loaded earlier and takes no lock, so one that
   overlaps a `DELETE` can set `is_active` back to true (added 23.12.2026).
   [Specialists]
+- Setting `is_active=true` through the staff API (`PATCH`) must check that
+  the specialist's hours lie inside the salon's opening hours, with the rule
+  Django admin uses. Until then the API can reactivate a specialist whose
+  hours are outside (decided 25.12.2026). [Scheduling, Specialists]
 - Staff dashboard language, chosen per user. [Localization]
 - Customer-base CSV export, a download in the owner dashboard: only the
   salon's own owner, only that salon's data, two-salon isolation tests.
@@ -1406,7 +1406,8 @@ Decided 13.11.2026.
     outside working time (see "Business rules"; the service buffer counts,
     exactly as in booking, decided 23.12.2026); a time zone change that
     would change the local time of at least one future active appointment;
-    specialist hours outside the salon's opening hours on that weekday;
+    an active specialist's hours outside the salon's opening hours on that
+    weekday (see "Hours");
     overlapping or touching working-hour intervals of one specialist on one
     day; more
     than 6 gallery items flagged for the home page (checked by the import
@@ -1528,8 +1529,9 @@ Decided 13.11.2026.
     - An active service must be bookable: its category is active and at least
       one of its specialists is. Otherwise it is an error on its `active`
       cell; the import never switches a service off by itself. An inactive
-      service may have an empty `specialists` cell. Apart from that, an
-      inactive row is checked like any other.
+      service may have an empty `specialists` cell, and an inactive
+      specialist's hours may lie outside the opening hours (see "Hours").
+      Apart from that, an inactive row is checked like any other.
     - An active specialist whom no active service lists is a warning.
     - A sheet without rows is an error: a salon always has all three, so it is
       most likely a mistake. An empty WorkingHours is one error too.
@@ -1545,7 +1547,16 @@ Decided 13.11.2026.
       Intervals of one day may not overlap, nor touch: two that touch are one
       interval, or a mistyped break.
     - An active specialist with every day off is a warning, not an error: she
-      may be on a long leave. So is a salon closed on all seven days.
+      may be on a long leave. So is a salon closed on all seven days, but then
+      every working day of an active specialist is an error too: otherwise
+      clients could book a closed salon (decided 25.12.2026).
+    - An active specialist's hours must lie inside the salon's opening hours
+      (decided 25.12.2026, the rule is in "Scheduling", "Specialist hours
+      inside the opening hours"). The error is on the specialist's day and
+      shows both sets of hours, one per day. A day is compared only when the
+      salon's cell, the specialist's cell, their line and their `active` cell
+      have no error, so a mistake in the salon's day is reported once. A day
+      with two lines in OpeningHours is not compared.
     - Known limitation: `24:00` is refused, because the time columns cannot
       hold it. A salon open until midnight writes `23:59`, and a service that
       would end at 24:00 is then not offered.
@@ -2333,8 +2344,8 @@ functions touch the ORM and need tenant context.
     overlap or touch) minus time off, in the salon's time zone. For a booking
     it ends at `blocked_until`, so the buffer counts.
   - The salon's opening hours are not part of it: booking does not use them,
-    and the import refuses specialist hours outside them, so a booking that
-    fits the specialist's new hours also fits the salon's.
+    and the import refuses an active specialist's hours outside them, so a
+    booking that fits the specialist's new hours also fits the salon's.
   - The slot grid is not part of it: when hours move from 9:00 to 9:10, a
     booking at 10:00 is off the new grid but still in working time, and
     refusing the change would be wrong.
@@ -2345,11 +2356,8 @@ functions touch the ORM and need tenant context.
 - **Salon opening hours are content only** (decided 14.12.2026): weekly,
   one interval per weekday; a missing weekday means closed; closing is later
   than opening (DB check, no overnight hours). Availability is still
-  computed from specialist working hours only; the import refuses specialist
-  working hours that fall outside the salon's hours on that weekday. The
-  Django admin will apply the same rule, but skip it while the salon has no
-  opening hours at all, and ignore inactive specialists (decided
-  23.12.2026).
+  computed from specialist working hours only, which the import and Django
+  admin keep inside the opening hours (the last point here).
   Storage (decided 19.12.2026): a separate tenant-scoped model
   `OpeningHours` with `salon`, `weekday` (0 = Monday to 6), `opens` and
   `closes`; `UniqueConstraint(salon, weekday)` for one interval per
@@ -2387,14 +2395,44 @@ functions touch the ORM and need tenant context.
   `(salon, weekday)` only compares the submitted rows among themselves.
   Known edge: freeing a weekday and taking it again in the same save
   (deleting a row, or moving it to another weekday, and adding a row for
-  that weekday) is refused, though the DB would accept it; save in two
-  steps. Known race: two admin saves at the same moment can both pass the
+  that weekday) is refused, though the DB would accept it; change the
+  times in the existing row instead. Saving in two steps works only while no
+  active specialist works that day, since the first step closes it (see the
+  last point here). Known race: two admin saves at the same moment can both pass the
   form check, and the DB constraint then refuses the second with a 500,
   as with Django's own uniqueness checks. The plural name "opening hours"
   is `Meta.verbose_name_plural` (agreed 20.12.2026). Rejected: 14 time
   fields on `Salon` (rigid if the shape changes later) and a `JSONField`
   (no clean DB check). The profile endpoint's `opening_hours` key: see
   "Salon look", "Salon APIs".
+  - **Specialist hours inside the opening hours** (decided 22.12.2026,
+    details 23.12.2026 and 25.12.2026): every interval of an active
+    specialist's working hours must lie inside the salon's interval on that
+    weekday; equal edges fit, and on a closed day only a day off does. The
+    rule and its message are written once, in `specialists/hours.py`, for the
+    import (see "Salon onboarding", "Hours") and Django admin. Booking and
+    the slots do not use it.
+    - **In Django admin** it is checked when working hours are added or
+      changed, when the salon's opening hours change, and when a specialist
+      becomes active again. The salon's page checks the hours as they will be
+      after saving and names each specialist and day.
+    - **Inactive specialists are ignored,** in the import too: the old hours
+      of a former employee must not block shortening the salon's day. That is
+      why reactivation is checked. The staff API does not check it yet (see
+      register, Stage 21).
+    - **A salon without any opening hours:** the admin skips the rule, since
+      they were not entered yet; the import requires them. The first opening
+      hours entered are checked against the whole week, because a day left
+      out becomes a closed day. A salon imported as closed all week has no
+      rows either, so the admin skips the rule for it, while the import
+      refuses its working days.
+    - **Hours that are already outside** do not block other changes: only the
+      weekdays and the row that a save changes are checked, and those must
+      then fit completely, not just come closer.
+    - **No lock:** two admins saving at the same moment (one shortens Monday,
+      the other adds Monday hours) can both pass. No booking breaks, and the
+      next change of that row, or of the salon's hours on that day, reports
+      it.
 - **"Is this start offered"** is one shared function used by booking and the
   assistant.
 - **Slots endpoint:** one `GET` with service, date range and optional

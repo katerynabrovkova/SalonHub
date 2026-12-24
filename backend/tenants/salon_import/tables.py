@@ -23,6 +23,7 @@ from django.db import models
 from catalog.models import SERVICE_DESCRIPTION_MAX_LENGTH, Service, ServiceCategory
 from core.models import DayOfWeek
 from core.validators import SERVICE_DURATION_MESSAGE, SERVICE_PRICE_MIN
+from specialists.hours import Interval, fits_opening_hours, outside_opening_hours_message
 from specialists.models import (
     SPECIALIST_ROLE_MAX_LENGTH,
     Specialist,
@@ -61,22 +62,13 @@ from tenants.salon_import.item_sheets import (
     row_number,
 )
 from tenants.salon_import.salon_sheet import SalonSheet
-from tenants.salon_import.workbook import SheetSpec, WorkbookContents, WorkbookError
+from tenants.salon_import.workbook import SheetSpec, WorkbookContents, WorkbookError, WorkbookRow
 
 # No working day is longer, so a longer service could never be booked. The
 # model has no upper limit.
 SERVICE_MAX_MINUTES = 24 * 60
 
 _WEEKDAYS = {day.name.lower(): day.value for day in DayOfWeek}
-
-
-@dataclass(frozen=True)
-class Interval:
-    start: dt.time
-    end: dt.time
-
-    def __str__(self) -> str:
-        return f"{self.start:%H:%M}-{self.end:%H:%M}"
 
 
 @dataclass(frozen=True)
@@ -308,7 +300,7 @@ def parse_tables(contents: WorkbookContents, salon: SalonSheet) -> SalonTables:
 
 class _TablesParser(SheetsParser):
     def parse(self) -> SalonTables:
-        opening_hours = self._read_opening_hours()
+        opening_hours, certain_days = self._read_opening_hours()
         categories = self._read_items(_CATEGORIES)
         specialists = self._read_items(_SPECIALISTS)
         for specialist in specialists.rows:
@@ -319,7 +311,7 @@ class _TablesParser(SheetsParser):
             self._read_references(service, categories, specialists)
             self._check_length(service)
         self._check_services(specialists, services)
-        working_hours = self._read_working_hours(specialists)
+        working_hours = self._read_working_hours(specialists, certain_days)
         return SalonTables(
             opening_hours=opening_hours,
             categories=categories.results(),
@@ -466,13 +458,16 @@ class _TablesParser(SheetsParser):
 
     # OpeningHours, WorkingHours
 
-    def _read_opening_hours(self) -> dict[int, Interval | None]:
+    def _read_opening_hours(
+        self,
+    ) -> tuple[dict[int, Interval | None], dict[int, Interval | None]]:
+        """The first line of every weekday, and those of weekdays with one line only."""
         reader = self._readers[_OPENING_HOURS]
         rows, complete = self._rows(_OPENING_HOURS)
         opening_hours: dict[int, Interval | None] = {}
         # Weekday -> its first row.
         lines: dict[int, int] = {}
-        repeated = False
+        repeated: set[int] = set()
         for row in rows:
             cell = cell_of(row, "weekday")
             weekday = reader.read(cell, one_of(_WEEKDAYS, any_case=True), required=True)
@@ -481,7 +476,7 @@ class _TablesParser(SheetsParser):
                 # It may be the one that seems to be missing.
                 complete = False
             elif weekday in lines:
-                repeated = True
+                repeated.add(weekday)
                 message = f"This weekday is already in row {lines[weekday]}."
                 reader.add_error(cell, "duplicate_weekday", message)
             else:
@@ -496,9 +491,12 @@ class _TablesParser(SheetsParser):
         if every_day_known and not any(opening_hours.values()):
             message = "The salon is closed on every day of the week."
             self._warnings.append(WorkbookError("closed_every_day", message, _OPENING_HOURS))
-        return opening_hours
+        certain = {day: hours for day, hours in opening_hours.items() if day not in repeated}
+        return opening_hours, certain
 
-    def _read_working_hours(self, specialists: Items) -> tuple[SpecialistWeek, ...]:
+    def _read_working_hours(
+        self, specialists: Items, opening_hours: dict[int, Interval | None]
+    ) -> tuple[SpecialistWeek, ...]:
         reader = self._readers[_WORKING_HOURS]
         rows, complete = self._rows(_WORKING_HOURS)
         if complete and not rows:
@@ -544,7 +542,27 @@ class _TablesParser(SheetsParser):
                         "so clients cannot book a time.",
                     )
                 )
+            if specialists.active(week.specialist):
+                self._check_inside_opening_hours(row, week, opening_hours)
         return tuple(weeks)
+
+    def _check_inside_opening_hours(
+        self, row: WorkbookRow, week: SpecialistWeek, opening_hours: dict[int, Interval | None]
+    ) -> None:
+        """Not on a day whose opening hours have an error: that is one mistake."""
+        for name, weekday in _WEEKDAYS.items():
+            if weekday not in week.days or weekday not in opening_hours:
+                continue
+            working, opening = week.days[weekday], opening_hours[weekday]
+            if fits_opening_hours(working, opening):
+                continue
+            del week.days[weekday]
+            message = outside_opening_hours_message("The specialist", weekday, working, opening)
+            self._readers[_WORKING_HOURS].add_error(
+                cell_of(row, name),
+                "outside_opening_hours",
+                f"{message} Correct this cell or the OpeningHours sheet.",
+            )
 
     def _check_lines(self, specialists: Items, lines: dict[str, int]) -> None:
         for key, specialist in specialists.by_key.items():
