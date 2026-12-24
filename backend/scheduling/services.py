@@ -191,6 +191,64 @@ def _fetch_appointments(
     )
 
 
+def _working_windows(
+    hours: Sequence[WorkingHours],
+    blocking_intervals: Sequence[Window],
+    date_from: dt.date,
+    date_to: dt.date,
+    tz: ZoneInfo,
+) -> list[Window]:
+    """
+    Pure: `hours` as UTC windows on each salon-local date of the range, joined
+    where they overlap or touch, minus `blocking_intervals`. The one
+    computation behind both the slots and period_fits_hours.
+    """
+    raw_windows = [
+        _localize_window(date, row.start_time, row.end_time, tz)
+        for date in _dates_in_range(date_from, date_to)
+        for row in hours
+        if row.day_of_week == date.weekday()
+    ]
+    return _subtract_intervals(_merge_intervals(raw_windows), blocking_intervals)
+
+
+def period_fits_hours(
+    *,
+    start: dt.datetime,
+    end: dt.datetime,
+    hours: Sequence[WorkingHours],
+    time_off: Sequence[TimeOff],
+    salon_timezone: str,
+) -> bool:
+    """
+    Whether [start, end) lies inside one specialist's `hours` minus `time_off`
+    (docs/DECISIONS.md § Scheduling, "Does a period fit the working hours").
+    For a booking, `end` is its blocked_until, so the buffer counts.
+
+    Pure: `hours` may be saved rows or unsaved WorkingHours objects with
+    planned hours, and no tenant context is needed. The caller passes the rows
+    of one specialist. The slot grid, the booking window, other appointments
+    and the salon's opening hours play no part.
+    """
+    if timezone.is_naive(start):
+        raise ValueError("start must be a timezone-aware datetime.")
+    if timezone.is_naive(end):
+        raise ValueError("end must be a timezone-aware datetime.")
+    # Swapped arguments would otherwise count as fitting and hide a conflict.
+    # In UTC: Python compares two times of one zone by the wall clock, which is
+    # wrong in the hour that repeats when the clocks go back.
+    if end.astimezone(dt.UTC) <= start.astimezone(dt.UTC):
+        raise ValueError("end must be after start.")
+
+    tz = ZoneInfo(salon_timezone)
+    # Hours never cross midnight, so only this date's windows can hold `start`.
+    local_date = start.astimezone(tz).date()
+    windows = _working_windows(
+        hours, _time_off_to_blocking_intervals(time_off), local_date, local_date, tz
+    )
+    return any(window.start <= start and end <= window.end for window in windows)
+
+
 def compute_open_windows(
     specialist: Specialist,
     date_from: dt.date,
@@ -242,13 +300,6 @@ def _open_windows(
     tz = ZoneInfo(salon_timezone)
 
     working_hours_rows = list(_fetch_working_hours(specialist))
-    raw_windows = [
-        _localize_window(date, row.start_time, row.end_time, tz)
-        for date in _dates_in_range(date_from, date_to)
-        for row in working_hours_rows
-        if row.day_of_week == date.weekday()
-    ]
-    open_windows = _merge_intervals(raw_windows)
 
     range_start_utc = _localize_window(date_from, dt.time(0, 0), dt.time(0, 0), tz).start
     range_end_utc = _localize_window(
@@ -260,7 +311,7 @@ def _open_windows(
         appointment_rows = list(_fetch_appointments(specialist, range_start_utc, range_end_utc))
         blocking_intervals += _appointments_to_blocking_intervals(appointment_rows)
 
-    return _subtract_intervals(open_windows, blocking_intervals)
+    return _working_windows(working_hours_rows, blocking_intervals, date_from, date_to, tz)
 
 
 def _step_windows(

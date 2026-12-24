@@ -182,8 +182,19 @@ When an item is done, delete its line here and update its topic section.
     - F8b: the command that writes the template (done 24.12.2026; see
       "Template").
   - F9: photo checks (done 24.12.2026; see "Photo checks").
-  - F10: the shared opening-hours rule.
-  - F11: the booking conflict check.
+  - F10: the shared rule for whether a period fits a specialist's working
+    hours (done 24.12.2026; see "Scheduling", "Does a period fit the working
+    hours").
+  - F10b: the rule "specialist working hours must fit inside the salon's
+    opening hours", for the import and both admin checks (the bullet on it
+    below); before F11, which relies on it (decided 24.12.2026). To decide
+    there: what happens for a salon with no opening hours saved (already
+    recorded: the import requires them, see below, and the admin skips the
+    rule, see "Scheduling"), and for existing salons whose specialist hours
+    are already outside. [Scheduling, Django admin, Salon onboarding]
+  - F11: the booking conflict check, with the rule of F10. A booking during
+    the specialist's time off is only a warning, as already outside before
+    the import, since the import never changes time off (decided 24.12.2026).
   - F12: the plan and the command, read-only. The plan prints the final
     contact and map links that would be stored, so that the operator can open
     them before `--yes`: no format check can catch a mistyped but valid
@@ -2312,6 +2323,25 @@ functions touch the ORM and need tenant context.
   stays as the last line of defence for a direct save.
 - **Buffer at shift end must fit inside the specialist's own window** (the
   salon's opening hours are not used by the engine, see below).
+- **Does a period fit the working hours** (decided 24.12.2026):
+  `period_fits_hours` answers it for one specialist, with the same window
+  computation as the slots, so the import and booking read the hours the same
+  way. It takes the hours as objects, saved or only planned, and makes no
+  queries. It does not know whether the specialist is active: deactivation
+  has its own rule (see "Salon onboarding").
+  - The period must lie inside one interval of the hours (joined where they
+    overlap or touch) minus time off, in the salon's time zone. For a booking
+    it ends at `blocked_until`, so the buffer counts.
+  - The salon's opening hours are not part of it: booking does not use them,
+    and the import refuses specialist hours outside them, so a booking that
+    fits the specialist's new hours also fits the salon's.
+  - The slot grid is not part of it: when hours move from 9:00 to 9:10, a
+    booking at 10:00 is off the new grid but still in working time, and
+    refusing the change would be wrong.
+- **23:59 is not midnight** (known limitation): with hours until 23:59, a
+  service of 75 minutes with its buffer cannot start at 22:45, because it
+  would end at 24:00. With hours 20:00-23:59 and a 15-minute grid the last
+  start is 22:30. Hours from 00:00 on the next day do not help.
 - **Salon opening hours are content only** (decided 14.12.2026): weekly,
   one interval per weekday; a missing weekday means closed; closing is later
   than opening (DB check, no overnight hours). Availability is still

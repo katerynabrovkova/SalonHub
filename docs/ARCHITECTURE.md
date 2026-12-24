@@ -333,6 +333,11 @@ range —
 4. Drop candidates violating minimum lead time or the max-advance-booking window.
 5. Convert to salon-local time (`zoneinfo`) for the response.
 
+The window computation of steps 1 and 2 is one pure function. A second rule uses it
+too: whether a given period lies inside a specialist's working hours minus `TimeOff`,
+for hours that are saved or only planned. It ignores appointments, the slot grid and
+the booking window.
+
 Concretely: a 90-minute service with a 15-minute buffer blocks 105 minutes of the
 specialist's calendar. The client is only ever offered the 90-minute window itself
 as a bookable start — never a start time that would fall inside someone else's
