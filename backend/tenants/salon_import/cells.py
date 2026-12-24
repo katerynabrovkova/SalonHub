@@ -146,6 +146,24 @@ def one_of(values: Mapping[str, object], *, any_case: bool = False) -> Rule:
 yes_or_no = one_of(YES_NO, any_case=True)
 
 
+def _too_long(text: str, max_length: int) -> str | None:
+    """The error text for more than ``max_length`` characters."""
+    if len(text) <= max_length:
+        return None
+    return f"The text has {len(text)} characters; at most {max_length} are allowed."
+
+
+def text_within(max_length: int) -> Rule:
+    def rule(value: CellValue) -> object:
+        text = text_of(value)
+        message = _too_long(text, max_length)
+        if message is not None:
+            raise InvalidValueError("too_long", message)
+        return text
+
+    return rule
+
+
 def photo_name(value: CellValue) -> object:
     """A bare file name; whether the file exists is checked later (F9)."""
     name = text_of(value)
@@ -232,12 +250,10 @@ class CellReader:
                     "language_not_enabled",
                     "This language is not in enabled_languages. Enable it, or empty this cell.",
                 )
-            elif max_length is not None and len(text) > max_length:
-                self.add_error(
-                    cells[language],
-                    "too_long",
-                    f"The text has {len(text)} characters; at most {max_length} are allowed.",
-                )
+            elif max_length is not None:
+                message = _too_long(text, max_length)
+                if message is not None:
+                    self.add_error(cells[language], "too_long", message)
         if enabled is not None:
             # A refused cell is not empty, whatever it holds.
             filled = texts | dict.fromkeys(refused, "?")

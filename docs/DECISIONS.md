@@ -168,22 +168,38 @@ When an item is done, delete its line here and update its topic section.
   - F6: the Salon sheet (done 24.12.2026).
   - F7a: OpeningHours, Categories, Services, Specialists, WorkingHours and
     the references between them (done 24.12.2026).
-  - F7b: Gallery, FAQ and the assistant starters' own sheet.
+  - F7b: Gallery, FAQ and the assistant starters' own sheet (done
+    24.12.2026).
   - F7c: two fixes in the workbook reader (decided 24.12.2026). In every sheet
     with codes in row 1, cell A2 must start with `#`, which marks the
     explanation row. Without it the sheet gets one clear error, so that a
     deleted explanation row can never hide the first data row; F8 writes the
     marker into the template. A merged cell is reported once, without
-    follow-on "required" errors for the cells under it.
+    follow-on "required" errors for the cells under it. Also the warning
+    about focus points without a photo for the Salon cover and the specialist
+    photo, as F7b has it for the "before" photo (decided 24.12.2026). And a
+    hint in the error when a key or a photo name holds an invisible
+    character: today it says that the other sheet has no key "manicure",
+    though the operator can see that key there (decided 24.12.2026).
   - F8: the template, reviewed by Katya before any write code.
-  - F9: photo checks.
+  - F9: photo checks. A photo name must equal a name in the salon folder's
+    listing exactly, letter case included. Opening the file by its name is not
+    enough: on a Windows folder the container ignores letter case, on Linux
+    it does not (see "Content sheets"). A letter such as "й" also has two
+    Unicode forms that look the same, and a file named on a Mac may have the
+    other one. When a photo is not found but the folder has a name that
+    differs only in letter case or in Unicode form, the error names that file
+    (decided 24.12.2026).
   - F10: the shared opening-hours rule.
   - F11: the booking conflict check.
   - F12: the plan and the command, read-only. The plan prints the final
     contact and map links that would be stored, so that the operator can open
     them before `--yes`: no format check can catch a mistyped but valid
     account name (decided 24.12.2026). It also prints the warnings of the
-    sheets (see "Item sheets").
+    sheets (see "Item sheets", "Hours", "Content sheets"). It groups the
+    errors that one wrong `enabled_languages` cell causes: a forgotten
+    language gives one error per filled cell of that language, about 75 in a
+    large workbook (decided 24.12.2026).
   - F12b: a new `Specialist.ordering`, set from the row position, so that the
     order of the sheet is the order on the site (decided 24.12.2026). The
     `Meta` change needs its own approval first. [Salon onboarding,
@@ -224,11 +240,6 @@ When an item is done, delete its line here and update its topic section.
   offers those slots (decided 22.12.2026, when the admin skips the rule:
   23.12.2026). [Scheduling, Django admin, Salon
   onboarding]
-- In block F (the import): refuse more than 6 gallery items flagged for the
-  home page, with a test; the DB does not check it (decided 14.12.2026).
-  [Salon onboarding, Salon look]
-- In block F (the import): require the main photo of every gallery item; the
-  DB allows `""` (added 22.12.2026). [Salon look, Salon onboarding]
 - In block F (the import): removing a client's photo on request must be
   quick, since the only way is to remove its row and re-import (added
   22.12.2026). [Django admin, Salon onboarding]
@@ -1425,7 +1436,7 @@ Decided 13.11.2026.
       switches (`show_reviews`, `show_gallery`, `show_team`) take `yes` or
       `no`.
     - The assistant starters are a `Salon` field but have their own sheet
-      (F7b).
+      (see "Content sheets").
     - A test fails when a `Salon` field has no code and is in neither list of
       exceptions (never imported, or filled from another sheet).
   - **Salon sheet values** (decided 24.12.2026). The import rewrites a value
@@ -1489,7 +1500,7 @@ Decided 13.11.2026.
       cell; the import never switches a service off by itself. An inactive
       service may have an empty `specialists` cell. Apart from that, an
       inactive row is checked like any other.
-    - An active specialist whom no service lists is a warning.
+    - An active specialist whom no active service lists is a warning.
     - A sheet without rows is an error: a salon always has all three, so it is
       most likely a mistake. An empty WorkingHours is one error too.
   - **Hours** (decided 24.12.2026): OpeningHours has one line per weekday with
@@ -1508,6 +1519,34 @@ Decided 13.11.2026.
     - Known limitation: `24:00` is refused, because the time columns cannot
       hold it. A salon open until midnight writes `23:59`, and a service that
       would end at 24:00 is then not offered.
+  - **Content sheets** (decided 24.12.2026): Gallery, FAQ and Starters
+    (`tenants/salon_import/content_sheets.py`). Each may have no rows; the
+    sheet itself must be there.
+    - Gallery, one row per work. Required: `key`, `service` and `photo` (the
+      DB allows an empty main photo). Optional: `specialist`, `before_photo`,
+      the focus points of both photos and `show_on_home` (`yes` or `no`,
+      empty means no). Rows keep the order of the sheet and are created from
+      bottom to top (see "Gallery of works").
+    - More than 6 works with `show_on_home` are one error that names the
+      rows.
+    - A work may name an inactive service or specialist. On the home page a
+      work of an inactive service is a warning, since it has no booking
+      button there.
+    - A specialist who does not perform the work's service is a warning, but
+      not when the service is inactive and its `specialists` cell is empty.
+    - The same photo in two works is a warning that names the first row,
+      whether it is the main or the "before" photo there: one photo can show
+      two services. The same file as main and "before" photo of one work is
+      an error. File names are compared exactly, letter case included.
+    - Focus points without a "before" photo are a warning, because the extra
+      number breaks nothing.
+    - FAQ: `question` and `answer`, both required, in English whatever the
+      salon's languages are (nothing checks the language of the text), at
+      most 50 rows. There is no `active` column: every question of the file
+      is active. Two exactly equal questions are an error.
+    - Starters: one row per starter with one column per language
+      (`text_uk`), required in every enabled language, at most 3 rows. Two
+      starters whose texts are exactly equal in every language are an error.
   - **One mistake, one error** (decided 24.12.2026): a cell that depends on
     another one is judged only when that one could be read. While a
     key of a sheet is wrong, empty or repeated, no reference to that sheet is

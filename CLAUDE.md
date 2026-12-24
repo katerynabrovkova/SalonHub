@@ -250,6 +250,9 @@ docker compose exec frontend npm run typecheck
   the frontend checks when frontend files changed, never a run limited to the changed files.
   Shards are fine for intermediate runs; the final backend test run is one plain `pytest`.
   Pre-existing failures in untouched files are reported to Katya, not silently fixed.
+- **Never run variants (mutations) or other tests beside the full backend suite,** in a subagent
+  either: every test flushes the shared Redis test database, so the runs break each other
+  (24.12.2026: 27 false failures). ruff and mypy may run beside it.
 - **Errors inside `frontend/.next/` mean the generated types are corrupt** (`next dev` rewrites
   them non-atomically), not that the source is broken: `docker compose restart frontend` and
   re-run. `typecheck` passes `--incremental false` because `tsc` cannot write

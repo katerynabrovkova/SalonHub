@@ -171,7 +171,9 @@ NOBODY = (
 )
 TOO_LONG = "The duration and the buffer together can be at most 24 hours (1440 minutes)."
 ALL_OFF = "This specialist is active but has every day off, so clients cannot book a time."
-NO_SERVICES = "This specialist is active but no service lists them, so clients cannot book a time."
+NO_SERVICES = (
+    "This specialist is active but no active service lists them, so clients cannot book a time."
+)
 CLOSED = "The salon is closed on every day of the week."
 
 # A cell the reader has already refused.
@@ -1635,6 +1637,24 @@ def test_active_specialist_without_services_is_a_warning() -> None:
         (["empty_sheet"], ()),
         (["duplicate_key"], ()),
     ]
+
+
+def test_active_specialist_whose_services_are_all_inactive_is_a_warning() -> None:
+    """Not while a service that lists them may be active."""
+    keys = ("anna", "maria", "nino")
+    services = (("a", "anna, maria", "no"), ("b", "maria", "no"), ("c", "anna", None))
+
+    tables = _parse(
+        Services=[
+            SERVICE | {"key": key, "name_ka": key, "specialists": specialists, "active": active}
+            for key, specialists, active in (*services, ("d", "nino", "TRUE"))
+        ],
+        Specialists=[SPECIALIST | {"key": key} for key in keys],
+        WorkingHours=[SHIFTS | {"specialist": key} for key in keys],
+    )
+
+    assert tables.errors == (_error("not_allowed", YES_NO_LIST, "Services", 6, "active"),)
+    assert tables.warnings == (_error("no_services", NO_SERVICES, "Specialists", 4, "key"),)
 
 
 def test_no_warning_while_the_line_or_the_specialist_has_an_error() -> None:

@@ -301,7 +301,7 @@ FIELDS_NEVER_IMPORTED = frozenset(
     }
 )
 
-# Salon fields that another sheet of the workbook fills (F7b).
+# Salon fields that another sheet of the workbook fills (content_sheets.py).
 FIELDS_FROM_OTHER_SHEETS = frozenset({"assistant_starters"})
 
 
