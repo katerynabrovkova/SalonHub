@@ -10,11 +10,18 @@ from django.db.models.functions import Cast, Concat, TruncMinute
 
 from core import translation_completeness as completeness
 from core.fields import PhotoField
-from core.i18n import SUPPORTED_LANGUAGES, resolve_display_name
+from core.i18n import (
+    SUPPORTED_LANGUAGES,
+    enabled_languages_error,
+    main_language_error,
+    resolve_display_name,
+)
 from core.models import DayOfWeek, TenantScopedModel, TimeStamped, max_length_per_language
 from core.photo_kinds import PHOTO_SPECS, PhotoKind
 from core.validators import (
     ISO_4217_PATTERN,
+    PERCENT_MAX,
+    PERCENT_MIN,
     SLOT_STEPS_MINUTES,
     iso_4217_validator,
     validate_slot_step,
@@ -118,20 +125,6 @@ def default_enabled_languages() -> list[str]:
     (docs/DECISIONS.md § Localization (content)). Keep this function; the
     migration imports it by path."""
     return ["uk"]
-
-
-def _enabled_languages_error(value: list[str]) -> str | None:
-    """Return the first problem with an `enabled_languages` value, or None.
-    Empty, unsupported codes and duplicates; the first two are also DB
-    constraints, duplicates are checked only here."""
-    if not value:
-        return "At least one language must be enabled."
-    for lang in value:
-        if lang not in SUPPORTED_LANGUAGES:
-            return f"Unsupported language code: {lang!r}"
-    if len(set(value)) != len(value):
-        return "Each language can be enabled only once."
-    return None
 
 
 def _assistant_starters_error(value: object) -> str | None:
@@ -421,11 +414,11 @@ class Salon(TimeStamped):
             # its photo, and each stored name in the salon's own folder
             # (the row's own id, see _photo_path_condition).
             models.CheckConstraint(
-                condition=models.Q(cover_focus_x__gte=0, cover_focus_x__lte=100),
+                condition=models.Q(cover_focus_x__gte=PERCENT_MIN, cover_focus_x__lte=PERCENT_MAX),
                 name="salon_cover_focus_x_range",
             ),
             models.CheckConstraint(
-                condition=models.Q(cover_focus_y__gte=0, cover_focus_y__lte=100),
+                condition=models.Q(cover_focus_y__gte=PERCENT_MIN, cover_focus_y__lte=PERCENT_MAX),
                 name="salon_cover_focus_y_range",
             ),
             models.CheckConstraint(
@@ -492,11 +485,13 @@ class Salon(TimeStamped):
             errors["assistant_starters"] = starters_error
         # The main language is checked only against a valid enabled list, so
         # one bad list doesn't also report the main language.
-        languages_error = _enabled_languages_error(self.enabled_languages)
+        languages_error = enabled_languages_error(self.enabled_languages)
         if languages_error is not None:
             errors["enabled_languages"] = languages_error
-        elif self.main_language not in self.enabled_languages:
-            errors["main_language"] = "The main language must be one of the enabled languages."
+        else:
+            main_error = main_language_error(self.main_language, self.enabled_languages)
+            if main_error is not None:
+                errors["main_language"] = main_error
         # Contact numbers: stored as E.164, an invalid one refused on its field.
         for field in CONTACT_NUMBER_FIELDS:
             value = getattr(self, field)

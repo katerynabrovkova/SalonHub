@@ -18,6 +18,9 @@ of the languages that exist (also the write-side key allowlist).
   with a salon's main language, for code with no request (notifications,
   the assistant, account emails).
 
+- enabled_languages_error, main_language_error: the rules for a salon's own
+  languages, for Salon.clean() and the salon import.
+
 API serializers do not call these directly: they go through
 core.serializers.resolve_for_request, which takes the salon from the request.
 
@@ -58,6 +61,28 @@ class TranslationSource:
 def _filled(value: dict[str, str], lang: str) -> str | None:
     text = value.get(lang)
     return text if isinstance(text, str) and text != "" else None
+
+
+def enabled_languages_error(value: Sequence[str]) -> str | None:
+    """The first problem with a salon's enabled languages, or None: empty,
+    unsupported codes and duplicates. The first two are also DB constraints,
+    duplicates are checked only here. For Salon.clean() and the salon import."""
+    if not value:
+        return "At least one language must be enabled."
+    for lang in value:
+        if lang not in SUPPORTED_LANGUAGES:
+            return f"Unsupported language code: {lang!r}"
+    if len(set(value)) != len(value):
+        return "Each language can be enabled only once."
+    return None
+
+
+def main_language_error(main_language: str, enabled_languages: Sequence[str]) -> str | None:
+    """The problem with a salon's main language, or None. Only for a list that
+    enabled_languages_error accepts, so one bad list gives one error."""
+    if main_language not in enabled_languages:
+        return "The main language must be one of the enabled languages."
+    return None
 
 
 def translation_shape_error(value: object) -> str | None:

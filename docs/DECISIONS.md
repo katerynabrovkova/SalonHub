@@ -165,13 +165,18 @@ When an item is done, delete its line here and update its topic section.
   - F4: specialist lock and re-check in booking (done 23.12.2026; see
     "Booking", "Creation").
   - F5: dependencies and the safe workbook reader (done 24.12.2026).
-  - F6: the Salon sheet.
-  - F7: the other sheets.
+  - F6: the Salon sheet (done 24.12.2026).
+  - F7: the other sheets, the assistant starters' own sheet included. Decide
+    here, for every sheet, whether a text made only of invisible characters
+    counts as empty; today it counts as filled (added 24.12.2026).
   - F8: the template, reviewed by Katya before any write code.
   - F9: photo checks.
   - F10: the shared opening-hours rule.
   - F11: the booking conflict check.
-  - F12: the plan and the command, read-only.
+  - F12: the plan and the command, read-only. The plan prints the final
+    contact and map links that would be stored, so that the operator can open
+    them before `--yes`: no format check can catch a mistyped but valid
+    account name (decided 24.12.2026).
   - F13: write rows.
   - F14: write photos. `set_photo` writes the file to storage while it holds
     the row lock; for a specialist photo that is the row booking locks, so
@@ -188,13 +193,6 @@ When an item is done, delete its line here and update its topic section.
   - F17: shrink the seed and close the docs.
 - In F8: decide the language of the explanation row in the import template
   (added 23.12.2026). [Salon onboarding]
-- The salon import requires the main and enabled languages explicitly in the
-  data file and never relies on the model default (decided 30.11.2026).
-  [Salon onboarding, Localization]
-- The salon import may accept a single salon name and write it to every
-  enabled language (many salons keep one brand name, often in English); the
-  completeness rule still applies to the stored value (decided 01.12.2026).
-  [Salon onboarding, Localization]
 - The import refuses a change of specialist working hours (a weekday
   changed to "off" included) that would leave existing bookings outside
   working time, and reports which bookings are affected (decided 13.11.2026;
@@ -207,10 +205,6 @@ When an item is done, delete its line here and update its topic section.
 - In block F (the import): the import requires the salon's opening hours,
   since it validates specialist hours against them (decided 19.12.2026).
   [Salon onboarding, Scheduling]
-- In block F (the import): the contact input normalisers (`@name`, pasted
-  profile URLs) live in the import, not in the model, which only turns a
-  phone number with a leading `+` in any spacing into E.164 (decided
-  19.12.2026). [Salon look, Salon onboarding]
 - In block F (the import): the rule "specialist working hours must fit
   inside the salon's opening hours" is written once and used by both the
   import and the Django admin. The admin checks it from both sides: when
@@ -479,8 +473,12 @@ When an item is done, delete its line here and update its topic section.
   as "Оплата при візиті" and the no-deposit sentence; `BOOKING_CREATED`,
   `PAYMENT_FAILED`, `BOOKING_EXPIRED` and the refund email not sent.
   [Business model, Notifications]
-- `Salon.deposit_percentage` 0-100 `CheckConstraint` (a `Meta` change, needs
-  approval first). [Money]
+- Two `Salon` rules that only the import checks today, so Django admin still
+  accepts the wrong values: `deposit_percentage` 0-100 and a `slug` that can
+  be a subdomain (`salon_slug_validator`; `Bella_Spa` or `www` gives a site
+  that never opens). Both need a model change and a migration, so approval
+  first (the slug added 24.12.2026). [Money, Salon onboarding, Routing and
+  hosts]
 - Rate limiting on booking creation (guest and account): with 0% a booking is
   confirmed at once with no hold, so without a limit a bot can fill a
   salon's calendar. [Booking]
@@ -1394,6 +1392,60 @@ Decided 13.11.2026.
     without a code (decided 24.12.2026). A day off is written explicitly
     as `off` in both OpeningHours and WorkingHours; an empty day is an error
     in both. Photos sit next to the workbook and are referenced by file name.
+  - **Salon sheet** (decided 24.12.2026): the codes are the `Salon` field
+    names, in one list with their rules
+    (`tenants/salon_import/salon_sheet.py`), from which the template is
+    generated.
+    - Required: `slug`, `main_language`, `enabled_languages`, the name,
+      `timezone`, `currency`, `contact_email`. The languages (decided
+      30.11.2026) and the time zone have a model default, but the import
+      never relies on it: a forgotten time zone would give a salon in
+      Georgia Kyiv hours. Everything else is optional, the address included,
+      and an empty cell gives the model default.
+    - The name is either the code `name`, one name for all enabled languages
+      (many salons keep one brand name; decided 01.12.2026), or `name_uk`,
+      `name_en` and so on; both at once is an error. A single filled
+      `name_en` is never copied to the other languages: that would hide a
+      forgotten translation.
+    - `enabled_languages` is one cell with codes separated by commas. The
+      switches (`show_reviews`, `show_gallery`, `show_team`) take `yes` or
+      `no`.
+    - The assistant starters are a `Salon` field but have their own sheet
+      (F7).
+    - A test fails when a `Salon` field has no code and is in neither list of
+      exceptions (never imported, or filled from another sheet).
+  - **Salon sheet values** (decided 24.12.2026). The import rewrites a value
+    only in these cases:
+    - The spelling of a phone, WhatsApp or Viber number: spaces, dots,
+      brackets, dashes and invisible direction marks are dropped, then the
+      model's rule gives E.164.
+    - A Telegram, Instagram or Facebook account: `@name` or a link to the
+      profile becomes the name; a Facebook `profile.php?id=` link becomes the
+      number. Facebook links may be on `m.`, `web.` or a language subdomain
+      (`ka-ge.facebook.com`).
+    - An Instagram name is lowercased: capitals name the same account, and
+      the model stores lowercase only.
+    - Coordinates are rounded to 6 decimals, a half away from zero: map
+      services copy far more digits, and the shift is under 10 cm. The range
+      is checked before rounding.
+
+    Refused, never guessed:
+    - a number without `+`, or on two lines;
+    - a link to another site, with credentials, to a post, group or invite,
+      or to a known page of the site itself (`explore`, `share`, `photo`; a
+      fixed list per site, so it cannot be complete);
+    - a bare site address as an account name (`facebook.com`, `fb.me`);
+    - an account typed as a number of more than 15 digits: Excel has already
+      changed its last digits, so the cell must be text;
+    - a text in a language that is not enabled;
+    - a fraction where a whole number is expected, a deposit with more than 2
+      decimals, a decimal comma, a `%` sign;
+    - `max_advance_days` over 365 (the model has no limit);
+    - a slug that cannot be a subdomain (see "Routing and hosts", "Host
+      rules"), stricter than the model (see register);
+    - a value that differs from its fixed list, in letter case too;
+    - a photo name with a folder, or not ending in `.jpg`, `.jpeg`, `.png` or
+      `.webp` (any case).
   - **Cell values:** the template's input cells are formatted as text,
     because Excel changes phone numbers, times and decimals. A cell can still
     hold a typed value. The reader accepts text and plain numbers and refuses
@@ -1737,12 +1789,14 @@ Decided 13.11.2026.
     starting with a letter and not ending with `_`; link
     `https://t.me/<name>`.
   - `instagram`: 1 to 30 characters of `a-z 0-9 . _`, lowercase only
-    (uppercase is refused, not lowercased; agreed 20.12.2026), no leading,
+    (the model refuses uppercase and never lowercases it, agreed 20.12.2026;
+    the import lowercases it first, decided 24.12.2026), no leading,
     trailing or double dot; link `https://www.instagram.com/<name>/`.
   - `facebook`: a page username or a numeric id, `[A-Za-z0-9.]{5,50}`;
     link `https://www.facebook.com/<value>`. A numeric id has its own test.
-  - Input normalisers (`@name`, pasted profile URLs) belong to the import
-    (block F), not to the model.
+  - Input normalisers (`@name`, pasted profile URLs) belong to the import, not
+    to the model (`tenants/salon_import/contacts.py`; rules in "Salon
+    onboarding", "Salon sheet values").
   - Migration: there is no Instagram URL parser. A data step (implemented
     20.12.2026, in `tenants` migration 0016) refuses to run, listing the
     salon ids, while any `instagram_url` is non-empty; then the field is
@@ -2848,7 +2902,9 @@ Language decisions dated 13.11.2026 unless marked otherwise.
   `CharField(max_length=8)`; model defaults `uk` and `[uk]`. Neither has
   `choices`, so adding a language never alters the fields (same as
   `Customer.preferred_language`); `Salon.clean()` checks the codes against
-  `SUPPORTED_LANGUAGES`. Three DB `CheckConstraint`s hold on every write
+  `SUPPORTED_LANGUAGES`, through `enabled_languages_error` and
+  `main_language_error` in `core/i18n.py`, which the salon import uses too.
+  Three DB `CheckConstraint`s hold on every write
   path: `salon_enabled_languages_not_empty`,
   `salon_enabled_languages_supported` (an enumerated list, so adding a
   language changes it in a migration) and `salon_main_language_enabled`.

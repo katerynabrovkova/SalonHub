@@ -1,8 +1,8 @@
 """
 Shared field validators and the constants behind them: the currency format,
-the salon time zone, the slot step, the service duration and the import key
-(docs/DECISIONS.md § Currency, § Timezone, § Business rules, § Salon
-onboarding).
+the salon time zone, the slot step, the service duration, the percentage, the
+salon slug and the import key (docs/DECISIONS.md § Currency, § Timezone,
+§ Business rules, § Salon onboarding).
 
 A validator is Python-level: it fires on full_clean() (Django admin, the
 salon import) and where a serializer uses it. For the currency, the slot
@@ -65,6 +65,10 @@ def validate_timezone(value: str) -> None:
 # validators below and the CheckConstraints in tenants.models and
 # catalog.models are both built from them, so changing one needs a migration.
 SLOT_STEPS_MINUTES = (5, 10, 15, 20, 30, 60)
+SLOT_STEP_MESSAGE = (
+    f"The slot step must be {', '.join(map(str, SLOT_STEPS_MINUTES[:-1]))} "
+    f"or {SLOT_STEPS_MINUTES[-1]} minutes."
+)
 SERVICE_DURATION_MIN_MINUTES = 5
 SERVICE_DURATION_MULTIPLE_MINUTES = 5
 
@@ -72,9 +76,7 @@ SERVICE_DURATION_MULTIPLE_MINUTES = 5
 def validate_slot_step(value: int) -> None:
     """The `Salon.slot_granularity_minutes` field validator."""
     if value not in SLOT_STEPS_MINUTES:
-        *first, last = SLOT_STEPS_MINUTES
-        steps = f"{', '.join(map(str, first))} or {last}"
-        raise ValidationError(f"The slot step must be {steps} minutes.", code="invalid_slot_step")
+        raise ValidationError(SLOT_STEP_MESSAGE, code="invalid_slot_step")
 
 
 def validate_service_duration(value: int) -> None:
@@ -87,6 +89,23 @@ def validate_service_duration(value: int) -> None:
             code="invalid_service_duration",
         )
 
+
+# A percentage: the cover focus checks of `Salon`, and the salon import's focus
+# points and deposit. Changing it needs a migration.
+PERCENT_MIN = 0
+PERCENT_MAX = 100
+
+# A slug that can be a subdomain: one lowercase DNS label, never "www"
+# (docs/DECISIONS.md § Frontend, "Host rules"; the frontend has the same rule in
+# resolveSlugFromHost.ts). At most the 50 characters of the column. Only the
+# salon import uses it: `Salon.slug` still takes any SlugField value (see the
+# Open items register).
+SALON_SLUG_PATTERN = r"\A(?!www\Z)[a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?\Z"
+SALON_SLUG_MESSAGE = (
+    "Enter 1-50 lowercase letters (a-z), digits or hyphens, with no hyphen at the start or end. "
+    '"www" is reserved.'
+)
+salon_slug_validator = RegexValidator(SALON_SLUG_PATTERN, SALON_SLUG_MESSAGE)
 
 # The salon import's stable row key (docs/DECISIONS.md § Salon onboarding,
 # "Stable keys"): 1-50 characters of a-z 0-9 and single hyphens between them.
