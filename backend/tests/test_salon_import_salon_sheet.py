@@ -924,3 +924,32 @@ def test_invalid_photo_names(cover: str, logo: str, message: str) -> None:
         _error("invalid_photo", message, on="logo"),
         without={"cover", "logo"},
     )
+
+
+def test_focus_without_a_cover_is_a_warning() -> None:
+    """One, on the cover cell. None while the cover or a focus point has an error."""
+    message = (
+        "The focus points have no effect without a cover photo. "
+        "Enter its file name here, or empty the focus points."
+    )
+    warned = [
+        _parse(cover_focus_x="20", cover_focus_y="30"),
+        _parse(cover_focus_y=Decimal(50)),
+    ]
+    silent = [
+        _parse(),
+        _parse(cover_focus_x="20", cover="cover.jpg"),
+        _parse(cover_focus_x="20", cover="cover.gif"),
+        _parse(cover_focus_x="20", cover=REFUSED),
+        _parse(cover_focus_x="20", cover_focus_y="low"),
+    ]
+
+    warning = _error("focus_without_photo", message, on="cover")
+    assert [(sheet.errors, sheet.warnings) for sheet in warned] == [((), (warning,))] * 2
+    assert [([error.code for error in sheet.errors], sheet.warnings) for sheet in silent] == [
+        ([], ()),
+        ([], ()),
+        (["invalid_photo"], ()),
+        ([], ()),
+        (["invalid_number"], ()),
+    ]

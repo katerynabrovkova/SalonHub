@@ -33,6 +33,7 @@ from tenants.salon_import.workbook import (
     WorkbookContents,
     WorkbookError,
     WorkbookRow,
+    without_invisible,
 )
 
 
@@ -121,8 +122,19 @@ def _key(value: CellValue) -> object:
     try:
         import_key_validator(text)
     except ValidationError as error:
-        raise InvalidValueError("invalid_key", error.messages[0]) from error
+        message = error.messages[0]
+        if _is_key(without_invisible(text)):
+            message = "The key holds an invisible character. Empty the cell and type the key again."
+        raise InvalidValueError("invalid_key", message) from error
     return text
+
+
+def _is_key(text: str) -> bool:
+    try:
+        import_key_validator(text)
+    except ValidationError:
+        return False
+    return True
 
 
 KEY = Column("key", "import_key", _key, required=True)
@@ -336,5 +348,19 @@ class SheetsParser:
             return True
         if items.all_keys:
             message = f'The {items.sheet} sheet has no key "{key}".{hint}'
+            seen = without_invisible(key)
+            if seen in items.by_key:
+                # The operator can see that very key there.
+                message = (
+                    "The cell holds an invisible character. Without it, this is the key "
+                    f'"{seen}" of the {items.sheet} sheet. Empty the cell and type its text again.'
+                )
             reader.add_error(cell, "unknown_key", message)
         return False
+
+    def _check_focus(self, sheet: str, item: Item, photo: str, called: str) -> None:
+        warning = self._readers[sheet].focus_without_photo(
+            item.cells, photo, called, item.result.photos, item.result.values
+        )
+        if warning is not None:
+            self._warnings.append(warning)

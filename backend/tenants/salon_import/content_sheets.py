@@ -175,7 +175,7 @@ class _ContentParser(SheetsParser):
             self._read_reference(work, "service", services, required=True)
             self._read_reference(work, "specialist", specialists, required=False)
             self._check_performed(work, services, specialists)
-            self._check_focus(work)
+            self._check_focus(_GALLERY.name, work, "before_photo", 'a "before" photo')
             self._check_service_on_home(work, services)
         self._check_photos(gallery)
         self._check_home_limit(gallery)
@@ -207,22 +207,6 @@ class _ContentParser(SheetsParser):
                 "service_not_performed",
                 f'The Services sheet does not list the specialist "{specialist}" '
                 f'for the service "{service}".',
-            )
-
-    def _check_focus(self, work: Item) -> None:
-        """Warns about focus points of a "before" photo that is not there."""
-        names = ("before_photo_focus_x", "before_photo_focus_y")
-        if work.result.photos.get("before_photo") != "":
-            return
-        if any(name not in work.result.values for name in names):
-            return
-        if any(cell_of(work.cells, name).value is not None for name in names):
-            self._warn(
-                work,
-                "before_photo",
-                "focus_without_photo",
-                'The focus points have no effect without a "before" photo. '
-                "Enter its file name here, or empty the focus points.",
             )
 
     def _check_service_on_home(self, work: Item, services: Items) -> None:

@@ -170,18 +170,12 @@ When an item is done, delete its line here and update its topic section.
     the references between them (done 24.12.2026).
   - F7b: Gallery, FAQ and the assistant starters' own sheet (done
     24.12.2026).
-  - F7c: two fixes in the workbook reader (decided 24.12.2026). In every sheet
-    with codes in row 1, cell A2 must start with `#`, which marks the
-    explanation row. Without it the sheet gets one clear error, so that a
-    deleted explanation row can never hide the first data row; F8 writes the
-    marker into the template. A merged cell is reported once, without
-    follow-on "required" errors for the cells under it. Also the warning
-    about focus points without a photo for the Salon cover and the specialist
-    photo, as F7b has it for the "before" photo (decided 24.12.2026). And a
-    hint in the error when a key or a photo name holds an invisible
-    character: today it says that the other sheet has no key "manicure",
-    though the operator can see that key there (decided 24.12.2026).
-  - F8: the template, reviewed by Katya before any write code.
+  - F7c: the `#` marker of the explanation row, one error per merge, the
+    focus warning for the cover and the specialist photo, and the hint about
+    invisible characters (done 24.12.2026; see "Format", "Cell values",
+    "Focus points", "Invisible characters").
+  - F8: the template, reviewed by Katya before any write code. It writes the
+    `#` marker into A2 of every sheet but Salon.
   - F9: photo checks. A photo name must equal a name in the salon folder's
     listing exactly, letter case included. Opening the file by its name is not
     enough: on a Windows folder the container ignores letter case, on Linux
@@ -1414,7 +1408,11 @@ Decided 13.11.2026.
     with translations as per-language columns. Every code of a sheet is
     required, in any order; an unused language stays as an empty column or
     value. A missing, unknown or repeated code is an error, and so is data
-    without a code (decided 24.12.2026). A day off is written explicitly
+    without a code (decided 24.12.2026). In every sheet but Salon, cell A2
+    must start with `#`, which marks the explanation row, so that a deleted
+    explanation row can never hide the first data row. Without the marker the
+    sheet gets one error and is not read further, and no other sheet reports
+    its references to it (decided 24.12.2026). A day off is written explicitly
     as `off` in both OpeningHours and WorkingHours; an empty day is an error
     in both. Photos sit next to the workbook and are referenced by file name.
   - **Salon sheet** (decided 24.12.2026): the codes are the `Salon` field
@@ -1538,8 +1536,6 @@ Decided 13.11.2026.
       whether it is the main or the "before" photo there: one photo can show
       two services. The same file as main and "before" photo of one work is
       an error. File names are compared exactly, letter case included.
-    - Focus points without a "before" photo are a warning, because the extra
-      number breaks nothing.
     - FAQ: `question` and `answer`, both required, in English whatever the
       salon's languages are (nothing checks the language of the text), at
       most 50 rows. There is no `active` column: every question of the file
@@ -1547,6 +1543,9 @@ Decided 13.11.2026.
     - Starters: one row per starter with one column per language
       (`text_uk`), required in every enabled language, at most 3 rows. Two
       starters whose texts are exactly equal in every language are an error.
+  - **Focus points** (decided 24.12.2026): focus points without their photo
+    are a warning, because the extra number breaks nothing. One rule for the
+    Salon cover, the specialist photo and the "before" photo of a work.
   - **One mistake, one error** (decided 24.12.2026): a cell that depends on
     another one is judged only when that one could be read. While a
     key of a sheet is wrong, empty or repeated, no reference to that sheet is
@@ -1559,13 +1558,19 @@ Decided 13.11.2026.
   - **Invisible characters** (decided 24.12.2026): a text made only of them
     counts as empty, in every sheet; the reader does this, so a row or an
     unknown sheet with nothing else counts as empty too. In any other text
-    they are kept, since some scripts and emoji need them.
+    they are kept, since some scripts and emoji need them. A key, a reference
+    or a photo name that is wrong only because of them is still an error, never
+    corrected, but the error says so: the operator would otherwise read that a
+    sheet has no key "manicure" while seeing that key there.
   - **Cell values:** the template's input cells are formatted as text,
     because Excel changes phone numbers, times and decimals. A cell can still
     hold a typed value. The reader accepts text and plain numbers and refuses
     the rest, naming the cell: formulas, error values, dates and times,
     booleans, percent-formatted numbers. Merged cells and hidden rows,
-    columns and sheets are refused when they hold data. Text is trimmed and
+    columns and sheets are refused when they hold data. A merge is one error:
+    the cells under it count as refused, not as empty, so nothing else is
+    reported about them; a merge of explanations only is allowed (decided
+    24.12.2026). Text is trimmed and
     a Windows line break becomes an ordinary one; text over 32,767
     characters (Excel's own limit) or with a control character is refused. A
     number never passes through a float: a whole number keeps every digit

@@ -157,6 +157,7 @@ PRICE = (
 )
 FOCUS = "Enter a whole number from 0 to 100, without %."
 PHOTO_PATH = "Enter only the file name, without a folder. The photo lies next to the workbook."
+PHOTO_TYPE = "The photo must be a .jpg, .jpeg, .png or .webp file."
 OPENING_HOURS = "Enter the hours as 9:00-18:00, or off."
 WORKING_HOURS = (
     "Enter the hours as 9:00-18:00, several intervals as 9:00-13:00, 14:00-18:00, or off."
@@ -175,6 +176,18 @@ NO_SERVICES = (
     "This specialist is active but no active service lists them, so clients cannot book a time."
 )
 CLOSED = "The salon is closed on every day of the week."
+NO_PHOTO = (
+    "The focus points have no effect without a photo. "
+    "Enter its file name here, or empty the focus points."
+)
+HIDDEN_IN_REFERENCE = (
+    'The cell holds an invisible character. Without it, this is the key "{}" of the {} sheet. '
+    "Empty the cell and type its text again."
+)
+HIDDEN_IN_KEY = "The key holds an invisible character. Empty the cell and type the key again."
+HIDDEN_IN_PHOTO = (
+    "The file name holds an invisible character. Empty the cell and type the name again."
+)
 
 # A cell the reader has already refused.
 REFUSED = object()
@@ -247,7 +260,7 @@ def _save(tmp_path: Path, sheets: dict[str, list[Row]], salon: Row | None = None
     for sheet, rows in sheets.items():
         page = book.create_sheet(sheet)
         page.append(CODES[sheet])
-        page.append(["What it is"] * len(CODES[sheet]))
+        page.append(["# What it is"] * len(CODES[sheet]))
         for row in rows:
             page.append([row.get(code) for code in CODES[sheet]])
     book.save(tmp_path / "salon.xlsx")
@@ -486,7 +499,7 @@ def test_errors_come_in_workbook_order(tmp_path: Path) -> None:
         page = book.create_sheet(sheet)
         codes = list(reversed(CODES[sheet]))
         page.append(codes)
-        page.append(["What it is"] * len(codes))
+        page.append(["# What it is"] * len(codes))
         for row in sheets[sheet]:
             page.append([row.get(code) for code in codes])
     book.save(tmp_path / "salon.xlsx")
@@ -755,6 +768,79 @@ def test_references_to_unknown_keys() -> None:
     )
     _assert_values(tables.services, _without(SERVICE_VALUES, "category", "specialists"))
     assert [week.specialist for week in tables.working_hours] == ["anna", None]
+
+
+def test_reference_with_an_invisible_character() -> None:
+    """The text says so only when the key exists without it, whatever the character is."""
+    tables = _parse(
+        Services=[
+            SERVICE | {"category": "\u200bnails", "specialists": "an\u00adna, maria\ufe0f"},
+            SERVICE | {"key": "gel", "name_ka": "გელი", "category": "hair\u200b"},
+        ],
+        WorkingHours=[SHIFTS, SHIFTS | {"specialist": "anna \u200e"}],
+    )
+
+    assert tables.errors == (
+        _error(
+            "unknown_key",
+            HIDDEN_IN_REFERENCE.format("nails", "Categories"),
+            "Services",
+            3,
+            "category",
+        ),
+        _error(
+            "unknown_key",
+            HIDDEN_IN_REFERENCE.format("anna", "Specialists"),
+            "Services",
+            3,
+            "specialists",
+        ),
+        _error(
+            "unknown_key",
+            'The Specialists sheet has no key "maria\ufe0f". Separate several keys with commas.',
+            "Services",
+            3,
+            "specialists",
+        ),
+        _error(
+            "unknown_key",
+            'The Categories sheet has no key "hair\u200b".',
+            "Services",
+            4,
+            "category",
+        ),
+        _error(
+            "unknown_key",
+            HIDDEN_IN_REFERENCE.format("anna", "Specialists"),
+            "WorkingHours",
+            4,
+            "specialist",
+        ),
+    )
+
+
+def test_key_or_photo_name_with_an_invisible_character() -> None:
+    """The text says so only when nothing else is wrong. One error, also when the
+    references hold the same character."""
+    tables = _parse(
+        Categories=[
+            CATEGORY | {"key": "nails\u200b"},
+            CATEGORY | {"key": "Hair\u200b", "name_ka": "თმა"},
+        ],
+        Services=[SERVICE | {"category": "nails\u200b"}],
+        Specialists=[
+            SPECIALIST | {"photo": "anna.jpg\u200e"},
+            SPECIALIST | {"key": "maria", "active": "no", "photo": "maria.gif\u200e"},
+        ],
+        WorkingHours=[SHIFTS, SHIFTS | {"specialist": "maria"}],
+    )
+
+    assert tables.errors == (
+        _error("invalid_key", HIDDEN_IN_KEY, "Categories", 3, "key"),
+        _error("invalid_key", KEY, "Categories", 4, "key"),
+        _error("invalid_photo", HIDDEN_IN_PHOTO, "Specialists", 3, "photo"),
+        _error("invalid_photo", PHOTO_TYPE, "Specialists", 4, "photo"),
+    )
 
 
 @pytest.mark.parametrize("specialists", [None, " , "], ids=["empty", "only_a_comma"])
@@ -1405,6 +1491,35 @@ def test_empty_duration_and_price() -> None:
         _error("required", EMPTY, "Services", 3, "duration_minutes"),
         _error("required", EMPTY, "Services", 3, "price"),
     )
+
+
+def test_focus_without_a_specialist_photo_is_a_warning() -> None:
+    """One, on the photo cell. None while the photo or a focus point has an error."""
+    x, y = "photo_focus_x", "photo_focus_y"
+    rows: list[Row] = [
+        {x: "20", y: "30"},
+        {y: "50"},
+        {},
+        {x: "20", "photo": "anna.jpg"},
+        {x: "20", "photo": "anna.gif"},
+        {x: "20", "photo": REFUSED},
+        {x: "20", y: "low"},
+    ]
+    keys = [f"anna-{number}" for number in range(len(rows))]
+
+    tables = _parse(
+        Services=[SERVICE | {"specialists": ", ".join(keys)}],
+        Specialists=[SPECIALIST | {"key": key} | row for key, row in zip(keys, rows, strict=True)],
+        WorkingHours=[SHIFTS | {"specialist": key} for key in keys],
+    )
+
+    assert tables.warnings == tuple(
+        _error("focus_without_photo", NO_PHOTO, "Specialists", row, "photo") for row in (3, 4)
+    )
+    assert [(error.row, error.code) for error in tables.errors] == [
+        (7, "invalid_photo"),
+        (9, "invalid_number"),
+    ]
 
 
 def test_invalid_specialist_photo_and_focus() -> None:

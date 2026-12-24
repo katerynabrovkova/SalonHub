@@ -18,7 +18,12 @@ from django.db import models
 
 from core.i18n import SUPPORTED_LANGUAGES, missing_languages
 from core.validators import PERCENT_MAX, PERCENT_MIN
-from tenants.salon_import.workbook import WorkbookCell, WorkbookError, WorkbookRow
+from tenants.salon_import.workbook import (
+    WorkbookCell,
+    WorkbookError,
+    WorkbookRow,
+    without_invisible,
+)
 
 # By name only: what the file really is, the photo pipeline checks.
 PHOTO_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
@@ -164,21 +169,27 @@ def text_within(max_length: int) -> Rule:
     return rule
 
 
-def photo_name(value: CellValue) -> object:
-    """A bare file name; whether the file exists is checked later (F9)."""
-    name = text_of(value)
+def _photo_name_problem(name: str) -> str | None:
     if name in (".", "..") or any(character in name for character in "/\\:"):
-        raise InvalidValueError(
-            "invalid_photo",
-            "Enter only the file name, without a folder. The photo lies next to the workbook.",
-        )
+        return "Enter only the file name, without a folder. The photo lies next to the workbook."
     stem, dot, extension = name.rpartition(".")
     if not stem or dot + extension.lower() not in PHOTO_EXTENSIONS:
         *first, last = PHOTO_EXTENSIONS
-        raise InvalidValueError(
-            "invalid_photo", f"The photo must be a {', '.join(first)} or {last} file."
+        return f"The photo must be a {', '.join(first)} or {last} file."
+    return None
+
+
+def photo_name(value: CellValue) -> object:
+    """A bare file name; whether the file exists is checked later (F9)."""
+    name = text_of(value)
+    problem = _photo_name_problem(name)
+    if problem is None:
+        return name
+    if _photo_name_problem(without_invisible(name)) is None:
+        problem = (
+            "The file name holds an invisible character. Empty the cell and type the name again."
         )
-    return name
+    raise InvalidValueError("invalid_photo", problem)
 
 
 # --- the cells of one sheet --------------------------------------------------------------
@@ -222,6 +233,30 @@ class CellReader:
         except InvalidValueError as error:
             self.add_error(cell, error.code, error.message)
             return NO_VALUE
+
+    def focus_without_photo(
+        self,
+        row: WorkbookRow,
+        photo: str,
+        called: str,
+        photos: Mapping[str, str],
+        values: Mapping[str, object],
+    ) -> WorkbookError | None:
+        """
+        The warning about focus points of a ``photo`` that is not there. None
+        while the photo or one of the points has an error, and so no value.
+        """
+        points = (f"{photo}_focus_x", f"{photo}_focus_y")
+        if photos.get(photo) != "" or any(point not in values for point in points):
+            return None
+        if all(cell_of(row, point).value is None for point in points):
+            return None
+        return self.problem(
+            cell_of(row, photo),
+            "focus_without_photo",
+            f"The focus points have no effect without {called}. "
+            "Enter its file name here, or empty the focus points.",
+        )
 
     def read_texts(
         self,

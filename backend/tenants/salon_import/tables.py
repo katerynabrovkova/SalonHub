@@ -311,6 +311,8 @@ class _TablesParser(SheetsParser):
         opening_hours = self._read_opening_hours()
         categories = self._read_items(_CATEGORIES)
         specialists = self._read_items(_SPECIALISTS)
+        for specialist in specialists.rows:
+            self._check_focus(_SPECIALISTS.name, specialist, "photo", "a photo")
         services = self._read_items(_SERVICES)
         for service in services.rows:
             self._read_references(service, categories, specialists)

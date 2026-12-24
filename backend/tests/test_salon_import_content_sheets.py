@@ -696,6 +696,90 @@ def test_a_mistake_in_another_sheet_is_not_reported_in_gallery(
     assert content.warnings == ()
 
 
+def _save_all(
+    tmp_path: Path, *, without_marker: str = "", merged: tuple[str, str] = ("", "")
+) -> Path:
+    """A valid workbook with a work of maria. ``without_marker`` names the sheet whose
+    explanation row was deleted, ``merged`` a sheet and the cells merged in it."""
+    sheets = CATALOGUE | {
+        "Gallery": [WORK | {"specialist": "maria"}, WORK | {"key": "blue", "photo": "blue.jpg"}],
+        "FAQ": [QUESTION],
+        "Starters": [{"text_ka": "სად ხართ?", "text_en": "Where are you?"}],
+    }
+    book = Workbook()
+    book.remove(book.worksheets[0])
+    for sheet, rows in sheets.items():
+        page = book.create_sheet(sheet)
+        page.append(CODES[sheet])
+        page.append(["# What it is"] * len(CODES[sheet]))
+        for row in rows:
+            page.append([row.get(code) for code in CODES[sheet]])
+        if sheet == without_marker:
+            page.delete_rows(2)
+        if sheet == merged[0]:
+            page.merge_cells(merged[1])
+    book.save(tmp_path / "salon.xlsx")
+    return tmp_path / "salon.xlsx"
+
+
+def _all_problems(path: Path) -> list[tuple[str, str | None, int | None, str | None]]:
+    """Errors and warnings of the reader and of all item sheets together."""
+    contents = read_workbook(path, (*TABLE_SHEET_SPECS, *CONTENT_SHEET_SPECS))
+    salon = SalonSheet({"enabled_languages": ["ka", "en"]}, {}, ())
+    tables = parse_tables(contents, salon)
+    content = parse_content(contents, salon, tables)
+    return [
+        (problem.code, problem.sheet, problem.row, problem.column)
+        for problem in (
+            *contents.errors,
+            *tables.errors,
+            *tables.warnings,
+            *content.errors,
+            *content.warnings,
+        )
+    ]
+
+
+@pytest.mark.parametrize("sheet", [*TABLE_CODES, *SHEETS])
+def test_deleted_explanation_row_is_one_error(tmp_path: Path, sheet: str) -> None:
+    """Neither this sheet nor one that refers to it reports anything else."""
+    path = _save_all(tmp_path, without_marker=sheet)
+
+    assert _all_problems(path) == [("missing_marker", sheet, 2, "A")]
+
+
+@pytest.mark.parametrize(
+    ("sheet", "cells"),
+    [
+        ("WorkingHours", "B3:F3"),
+        ("Services", "B3:B4"),
+        ("Specialists", "A3:A4"),
+        ("Gallery", "A1:B1"),
+        ("Gallery", "C3:D3"),
+        ("FAQ", "A3:B3"),
+    ],
+)
+def test_merged_cells_are_one_error(tmp_path: Path, sheet: str, cells: str) -> None:
+    """The cells under the merge are not reported as empty, nor as unknown keys."""
+    first = cells.split(":")[0]
+    path = _save_all(tmp_path, merged=(sheet, cells))
+
+    assert _all_problems(path) == [("merged_cells", sheet, int(first[1:]), first[0])]
+
+
+def test_work_that_names_a_key_with_an_invisible_character() -> None:
+    content = _parse(Gallery=[WORK | {"service": "mani\u200bcure", "specialist": "maria\u200e"}])
+
+    message = (
+        'The cell holds an invisible character. Without it, this is the key "{}" of the {} sheet. '
+        "Empty the cell and type its text again."
+    )
+    assert content.errors == (
+        _error("unknown_key", message.format("manicure", "Services"), "Gallery", 3, "service"),
+        _error("unknown_key", message.format("maria", "Specialists"), "Gallery", 3, "specialist"),
+    )
+
+
 def test_a_missing_sheet_is_not_reported_in_gallery() -> None:
     """The reader has reported it."""
     contents = _contents(CATALOGUE | EMPTY_SHEETS | {"Gallery": [WORK | {"specialist": "maria"}]})

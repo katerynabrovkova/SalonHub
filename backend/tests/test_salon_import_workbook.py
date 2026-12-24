@@ -66,6 +66,10 @@ FORMULA = "The cell holds a formula. Replace it with its value."
 BOOLEAN = "The cell holds TRUE or FALSE. Format the cell as text and type the value again."
 DATE_OR_TIME = "The cell holds a date or time. Format the cell as text and type the value again."
 PERCENT = "The cell holds a percentage. Format the cell as text and type the number without %."
+NO_MARKER = (
+    "Cell A2 must start with #, which marks the explanation row. That row was probably deleted or "
+    "overwritten. Put rows 1 and 2 of the template back above the first data row."
+)
 
 
 # --- helpers ---------------------------------------------------------------------------
@@ -78,7 +82,7 @@ def _things(*rows: tuple[object, ...]) -> Workbook:
     assert isinstance(sheet, Worksheet)
     sheet.title = "Things"
     sheet.append(("key", "name", "price"))
-    sheet.append(("What it is called inside", "Shown to clients", "In lari"))
+    sheet.append(("# What it is called inside", "Shown to clients", "In lari"))
     for row in rows:
         sheet.append(row)
     return book
@@ -290,7 +294,9 @@ def test_file_cut_short(tmp_path: Path) -> None:
 def test_broken_part_inside_a_good_zip(tmp_path: Path) -> None:
     """The first sheet is fine: a file that breaks half-way returns no sheets at all."""
     book = _things(("a", "A", 1))
-    book.create_sheet("Other").append(("key", "note"))
+    other = book.create_sheet("Other")
+    for row in (("key", "note"), ("#",)):
+        other.append(row)
     path = _save(book, tmp_path)
     _patch(path, "xl/worksheets/sheet2.xml", lambda xml: xml[:-20])
 
@@ -419,7 +425,7 @@ def test_more_than_2000_rows_is_one_error_and_other_sheets_are_still_checked(
 ) -> None:
     book = _things(*((f"k{n}", True, n) for n in range(1, 2003)))
     other = book.create_sheet("Other")
-    for row in (("key", "note"), (), ("a", True)):
+    for row in (("key", "note"), ("#",), ("a", True)):
         other.append(row)
 
     contents = read_workbook(_save(book, tmp_path), [THINGS, OTHER])
@@ -442,7 +448,7 @@ def test_column_limit(tmp_path: Path) -> None:
     book.remove(book["Sheet"])
     for name, extra in (("Wide", ()), ("Wider", ("x",))):
         sheet = book.create_sheet(name)
-        for row in (codes, (), ("v",) * 100 + extra, ("v",) * 100 + extra):
+        for row in (codes, ("#",), ("v",) * 100 + extra, ("v",) * 100 + extra):
             sheet.append(row)
 
     contents = read_workbook(
@@ -494,11 +500,14 @@ def test_formatted_empty_cells_do_not_count_and_do_not_slow_reading(tmp_path: Pa
 
 
 def test_table_sheet_is_read_by_code_with_positions(tmp_path: Path) -> None:
-    """Codes in any order; row 2 is ignored whatever it holds, an empty cell keeps its position."""
+    """
+    Codes in any order; row 2 is ignored whatever it holds after the marker in
+    A2, an empty cell keeps its position.
+    """
     book = _things()
     sheet = book["Things"]
     sheet["A1"], sheet["B1"], sheet["C1"] = "price", " key ", "name"
-    sheet["A2"], sheet["B2"], sheet["D2"] = True, "=1+1", "a note"
+    sheet["A2"], sheet["B2"], sheet["C2"], sheet["D2"] = "\u200b #1", "=1+1", True, "a note"
     sheet.append((50, "manicure", None))
 
     contents = read_workbook(_save(book, tmp_path), [THINGS])
@@ -515,6 +524,75 @@ def test_table_sheet_is_read_by_code_with_positions(tmp_path: Path) -> None:
             "name": (None, 3, "C", False),
         }
     ]
+
+
+def _merge(path: Path, *references: str) -> None:
+    """Merges cells but keeps the values Excel would hide, as some programs do."""
+    merges = "".join(f'<mergeCell ref="{reference}"/>' for reference in references)
+    _patch(
+        path,
+        SHEET_XML,
+        lambda xml: xml.replace(
+            b"</sheetData>", f"</sheetData><mergeCells>{merges}</mergeCells>".encode()
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "row_2",
+    [
+        ("manicure", "Manicure", 50),
+        ("What it is", "Name", "Price"),
+        ("Gel #1", "Gel", 50),
+        (None, "#"),
+        ("#N/A",),
+        (),
+    ],
+    ids=["deleted", "without_marker", "marker_inside", "marker_in_b2", "error_value", "empty"],
+)
+def test_missing_marker_is_the_only_error_of_the_sheet(
+    tmp_path: Path, row_2: tuple[object, ...]
+) -> None:
+    """The first data row may stand in row 2, so nothing of the sheet is trusted.
+    The other sheets are still read."""
+    book = _things()
+    sheet = book["Things"]
+    sheet["B1"] = "nmae"
+    for column, value in enumerate((*row_2, None, None, None)[:3], start=1):
+        sheet.cell(2, column).value = value
+    # Each of these would be an error too.
+    sheet.append(("a", True, 1, "no code"))
+    sheet.append(("b", "B", 2))
+    sheet.row_dimensions[4].hidden = True
+    sheet.merge_cells("A4:B4")
+    sheet["CW5"] = "too far"
+    sheet["A2003"] = "too low"
+    other = book.create_sheet("Other")
+    for row in (("key", "note"), ("#",), ("a", True)):
+        other.append(row)
+
+    contents = read_workbook(_save(book, tmp_path), [THINGS, OTHER])
+
+    assert contents.errors == (
+        _error("missing_marker", NO_MARKER, "Things", 2, "A"),
+        _error("boolean", BOOLEAN, "Other", 3, "B"),
+    )
+    assert set(contents.sheets) == {"Other"}
+
+
+def test_missing_marker_in_a_sheet_without_data(tmp_path: Path) -> None:
+    """Only the codes, or nothing at all: still one error."""
+    book = Workbook()
+    book.remove(book["Sheet"])
+    book.create_sheet("Things").append(THINGS.codes)
+    book.create_sheet("Other")
+
+    contents = read_workbook(_save(book, tmp_path), [THINGS, OTHER])
+
+    assert contents == WorkbookContents(
+        {},
+        tuple(_error("missing_marker", NO_MARKER, name, 2, "A") for name in ("Things", "Other")),
+    )
 
 
 def test_wrong_column_codes(tmp_path: Path) -> None:
@@ -656,6 +734,95 @@ def test_merged_cells(tmp_path: Path) -> None:
     )
 
 
+def test_cells_under_a_merge_are_refused_not_empty(tmp_path: Path) -> None:
+    """
+    So nobody reports them as empty. The first cell of a merge keeps its value,
+    but when it is empty (row 7) it is refused too: the value is hidden. What is
+    hidden under a merge gives no error of its own, and the cells of an empty
+    merge (row 6) are just empty.
+    """
+    path = _save(
+        _things(
+            ("a", "A", None),
+            ("b", "B", 1),
+            (None, True, 2),
+            ("d", None, None),
+            (None, "hidden", 3),
+        ),
+        tmp_path,
+    )
+    _merge(path, "B3:C3", "A4:B5", "B6:C6", "A7:B7")
+
+    contents = read_workbook(path, [THINGS])
+
+    assert contents.errors == (
+        _error("merged_cells", "The cells B3:C3 are merged. Unmerge them.", "Things", 3, "B"),
+        _error("merged_cells", "The cells A4:B5 are merged. Unmerge them.", "Things", 4, "A"),
+        _error("merged_cells", "The cells A7:B7 are merged. Unmerge them.", "Things", 7, "A"),
+    )
+    assert _values(contents) == [
+        {"key": "a", "name": "A", "price": None},
+        {"key": "b", "name": None, "price": Decimal(1)},
+        {"key": None, "name": None, "price": Decimal(2)},
+        {"key": "d", "name": None, "price": None},
+        {"key": None, "name": None, "price": Decimal(3)},
+    ]
+    refused = [
+        "".join(code[0] for code, cell in row.items() if cell.refused)
+        for row in contents.sheets["Things"]
+    ]
+    assert refused == ["p", "n", "kn", "", "kn"]
+
+
+def test_merged_codes_are_one_error(tmp_path: Path) -> None:
+    """The code under the merge is not reported as missing, nor its data as nameless.
+    It is not used either, though the file still holds it."""
+    path = _save(_things(("a", "A", 1)), tmp_path)
+    _merge(path, "A1:B1")
+
+    contents = read_workbook(path, [THINGS])
+
+    assert contents.errors == (
+        _error("merged_cells", "The cells A1:B1 are merged. Unmerge them.", "Things", 1, "A"),
+    )
+    assert _values(contents) == [{"key": "a", "price": Decimal(1)}]
+
+
+def test_merge_in_the_data_does_not_hide_a_missing_code(tmp_path: Path) -> None:
+    book = _things(("a", None, 1))
+    book["Things"]["B1"] = None
+    path = _save(book, tmp_path)
+    _merge(path, "A3:B3")
+
+    contents = read_workbook(path, [THINGS])
+
+    assert contents.errors == (
+        _error("missing_code", 'The column "name" is missing.', "Things", 1),
+        _error("merged_cells", "The cells A3:B3 are merged. Unmerge them.", "Things", 3, "A"),
+    )
+
+
+def test_explanation_merged_with_a_value(tmp_path: Path) -> None:
+    """What is typed into such a cell lands in the explanation and would be lost silently."""
+    things = _things(("a", "A", 1))
+    things["Things"].merge_cells("C2:C3")
+    card = things.create_sheet("Card")
+    for line in (("title", "Name", None), ("phone", "Number", "+995"), ("city", "City", "Batumi")):
+        card.append(line)
+    card.merge_cells("B1:C1")
+    # Only explanations: harmless.
+    card.merge_cells("B2:B3")
+
+    contents = read_workbook(_save(things, tmp_path), [THINGS, CARD])
+
+    assert contents.errors == (
+        _error("merged_cells", "The cells C2:C3 are merged. Unmerge them.", "Things", 2, "C"),
+        _error("merged_cells", "The cells B1:C1 are merged. Unmerge them.", "Card", 1, "B"),
+    )
+    assert [row["price"].refused for row in contents.sheets["Things"]] == [True]
+    assert [row["title"].refused for row in contents.sheets["Card"]] == [True]
+
+
 def test_hidden_rows_and_columns(tmp_path: Path) -> None:
     """Refused only where they hold data; B..C is one hidden block with data in C only."""
     book = _things(("a", None, 1), ("b", None, 2))
@@ -691,7 +858,9 @@ def test_hidden_sheets(tmp_path: Path) -> None:
     lists = book.create_sheet("Lists")
     lists.append(("x",))
     lists.sheet_state = "veryHidden"
-    book.create_sheet("Other").append(("key", "note"))
+    other = book.create_sheet("Other")
+    for row in (("key", "note"), ("#",)):
+        other.append(row)
     book.active = 3
 
     contents = read_workbook(_save(book, tmp_path), [THINGS, OTHER])
@@ -838,10 +1007,11 @@ def test_all_errors_are_reported_together_in_reading_order(tmp_path: Path) -> No
     assert isinstance(wide, Worksheet)
     wide.title = "Wide"
     wide.append(codes)
+    wide.append(("#",))
     for cell in ("AA9", "Z9", "B10", "A10"):
         wide[cell] = True
     other = book.create_sheet("Other")
-    for row in (("key", "note"), (), ("a", "=1+1")):
+    for row in (("key", "note"), ("#",), ("a", "=1+1")):
         other.append(row)
 
     contents = read_workbook(_save(book, tmp_path), [OTHER, SheetSpec("Wide", codes)])

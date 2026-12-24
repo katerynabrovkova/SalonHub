@@ -37,7 +37,8 @@ import re
 import unicodedata
 import warnings
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections import defaultdict
+from collections.abc import Iterator, Sequence, Set
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Context, Decimal
@@ -63,6 +64,7 @@ MAX_UNPACKED_BYTES = 20 * 1024 * 1024
 MAX_DATA_ROWS = 2000
 MAX_COLUMNS = 100
 
+_EXPLANATION_LINE = 2
 FIRST_DATA_LINE = 3
 LAST_ROW = FIRST_DATA_LINE + MAX_DATA_ROWS - 1
 
@@ -137,9 +139,13 @@ _ALL_DIGITS = Context(prec=_EXCEL_MAX_EXPONENT + 2)
 
 _UNHIDE = "Unhide it, or delete it if it is not needed."
 
+# Without it a deleted explanation row would silently hide the first data row.
+EXPLANATION_MARKER = "#"
+
 
 class SheetLayout(Enum):
-    # Row 1 holds the codes, row 2 an explanation, data starts in row 3.
+    # Row 1 holds the codes, row 2 an explanation with EXPLANATION_MARKER at the
+    # start of A2, data starts in row 3.
     CODES_IN_ROW_1 = "codes_in_row_1"
     # One field per line: column A holds the codes, column B an explanation,
     # column C the values. No heading row.
@@ -630,17 +636,17 @@ def _clean(text: str) -> str | _Refusal | None:
         return _TOO_LONG_REFUSED
     if _UNUSABLE_CHARACTER.search(text):
         return _CHARACTER_REFUSED
-    return None if _is_blank(text) else text
+    # With nothing to see in it, its author takes the cell for empty.
+    return text if without_invisible(text) else None
 
 
-def _is_blank(text: str) -> bool:
-    """Nothing to see in the cell, so its author takes it for empty."""
-    return all(
-        character.isspace()
-        or character in _BLANK_CHARACTERS
-        or unicodedata.category(character) == "Cf"
+def without_invisible(text: str) -> str:
+    """What its author sees: no invisible characters, and no spaces around the rest."""
+    return "".join(
+        character
         for character in text
-    )
+        if character not in _BLANK_CHARACTERS and unicodedata.category(character) != "Cf"
+    ).strip()
 
 
 @lru_cache
@@ -728,7 +734,7 @@ def _read_expected_sheet(
     reader: _SheetReader, sheet: _SheetPart, spec: SheetSpec, errors: _SheetErrors
 ) -> tuple[WorkbookRow, ...] | None:
     """
-    The rows of the sheet, or None when it is over a limit.
+    The rows of the sheet, or None when it is over a limit or has no marker.
 
     A CODES_IN_COLUMN_A sheet is the same table turned on its side, so both
     layouts are read as lines: line 1 holds the codes, line 2 the explanation,
@@ -737,10 +743,18 @@ def _read_expected_sheet(
     sideways = spec.layout is SheetLayout.CODES_IN_COLUMN_A
     # Line -> place in the line -> the cell.
     lines: dict[int, dict[int, _FilledCell]] = {}
+    explanation: list[_FilledCell] = []
+    marked = sideways
     for cell in reader.cells():
         line, place = (cell.column, cell.row) if sideways else (cell.row, cell.column)
-        if line == FIRST_DATA_LINE - 1:
+        if line == _EXPLANATION_LINE:
+            if place == 1 and isinstance(cell.content, str):
+                marked = marked or without_invisible(cell.content).startswith(EXPLANATION_MARKER)
+            if cell.row <= LAST_ROW and cell.column <= MAX_COLUMNS:
+                explanation.append(cell)
             continue
+        if line > _EXPLANATION_LINE and not marked:
+            break
         if cell.row > LAST_ROW:
             errors.add(
                 "too_many_rows",
@@ -759,47 +773,68 @@ def _read_expected_sheet(
             )
             return None
         lines.setdefault(line, {})[place] = cell
-
-    for cell in (cell for line in lines.values() for cell in line.values()):
-        if isinstance(cell.content, _Refusal):
-            errors.add(cell.content.code, cell.content.message, cell.row, cell.column)
+    if not marked:
+        errors.add(
+            "missing_marker",
+            f"Cell A2 must start with {EXPLANATION_MARKER}, which marks the explanation row. "
+            "That row was probably deleted or overwritten. "
+            "Put rows 1 and 2 of the template back above the first data row.",
+            _EXPLANATION_LINE,
+            1,
+        )
+        return None
 
     header = lines.pop(1, {})
     data_lines = sorted(lines)
     data_cells = [lines[line][place] for line in data_lines for place in sorted(lines[line])]
-    places = _check_codes(header, spec, sideways, errors)
-    _check_places(data_cells, header, sideways, errors)
+    covered = _check_merges(
+        reader.merges, sideways, [*header.values(), *explanation, *data_cells], errors
+    )
+    for cell in (*header.values(), *data_cells):
+        if isinstance(cell.content, _Refusal) and (cell.row, cell.column) not in covered:
+            errors.add(cell.content.code, cell.content.message, cell.row, cell.column)
+    places = _check_codes(header, spec, sideways, covered, errors)
+    _check_places(data_cells, header, sideways, covered, errors)
     _check_hidden(reader, sheet, data_cells, errors)
-    _check_merges(reader.merges, [*header.values(), *data_cells], errors)
 
     if sideways:
         data_lines = [FIRST_DATA_LINE]
     return tuple(
         {
-            code: _cell(lines.get(line, {}).get(place), line, place, sideways)
+            code: _cell(lines.get(line, {}).get(place), line, place, sideways, covered)
             for code, place in places.items()
         }
         for line in data_lines
     )
 
 
-def _cell(found: _FilledCell | None, line: int, place: int, sideways: bool) -> WorkbookCell:
+def _cell(
+    found: _FilledCell | None,
+    line: int,
+    place: int,
+    sideways: bool,
+    covered: Set[tuple[int, int]],
+) -> WorkbookCell:
     row, column = (place, line) if sideways else (line, place)
     content = None if found is None else found.content
-    if isinstance(content, _Refusal):
+    if isinstance(content, _Refusal) or (row, column) in covered:
         return WorkbookCell(None, row, get_column_letter(column), refused=True)
     return WorkbookCell(content, row, get_column_letter(column))
 
 
 def _check_codes(
-    header: dict[int, _FilledCell], spec: SheetSpec, sideways: bool, errors: _SheetErrors
+    header: dict[int, _FilledCell],
+    spec: SheetSpec,
+    sideways: bool,
+    covered: Set[tuple[int, int]],
+    errors: _SheetErrors,
 ) -> dict[str, int]:
     """The place of every known code; the first one counts when a code is repeated."""
     kind = "field" if sideways else "column"
     found: dict[str, _FilledCell] = {}
     places: dict[str, int] = {}
     for place, cell in sorted(header.items()):
-        if isinstance(cell.content, _Refusal):
+        if isinstance(cell.content, _Refusal) or (cell.row, cell.column) in covered:
             continue
         code = str(cell.content)
         if code not in spec.codes:
@@ -817,6 +852,9 @@ def _check_codes(
         else:
             found[code] = cell
             places[code] = place
+    if any((column if sideways else row) == 1 for row, column in covered):
+        # A code that seems to be missing may have been where the merge is now.
+        return places
     for code in spec.codes:
         if code not in places:
             row, column = (None, 1) if sideways else (1, None)
@@ -828,11 +866,15 @@ def _check_places(
     data_cells: list[_FilledCell],
     header: dict[int, _FilledCell],
     sideways: bool,
+    covered: Set[tuple[int, int]],
     errors: _SheetErrors,
 ) -> None:
     """Data that no code names would be lost silently; one error per column or line."""
     reported: set[int] = set()
     for cell in data_cells:
+        code_cell = (cell.row, 1) if sideways else (1, cell.column)
+        if (cell.row, cell.column) in covered or code_cell in covered:
+            continue
         if sideways and cell.column > FIRST_DATA_LINE:
             errors.add(
                 "value_outside_column_c", "Only column C may hold values.", cell.row, cell.column
@@ -865,21 +907,32 @@ def _check_hidden(
 
 
 def _check_merges(
-    merges: list[_Merge], filled_cells: list[_FilledCell], errors: _SheetErrors
-) -> None:
+    merges: list[_Merge], sideways: bool, filled_cells: list[_FilledCell], errors: _SheetErrors
+) -> Set[tuple[int, int]]:
     """
+    Reports every merge that holds something, and returns the cells (row,
+    column) it covers: all but its first one, which shows the value. When the
+    first one is empty, that one too. A merge of explanations only is harmless.
+
     A file can hold hundreds of thousands of merges, so each is answered from
     a table of running totals (filled cells above and to the left of a point)
-    and not by going through the cells.
+    and not by going through the cells. The covered cells are found the same
+    way: a merge only marks its corners, and the totals of the marks say how
+    many merges a cell is in.
     """
     if not merges:
-        return
+        return frozenset()
     filled = {(cell.row, cell.column) for cell in filled_cells}
+    first_cells: set[tuple[int, int]] = set()
+    marks: defaultdict[tuple[int, int], int] = defaultdict(int)
     totals = [[0] * (MAX_COLUMNS + 1)]
     for row in range(1, LAST_ROW + 1):
         in_row = accumulate((row, column) in filled for column in range(MAX_COLUMNS + 1))
         totals.append([above + here for above, here in zip(totals[-1], in_row, strict=True)])
     for merge in merges:
+        lines = (merge.left, merge.right) if sideways else (merge.top, merge.bottom)
+        if lines == (_EXPLANATION_LINE, _EXPLANATION_LINE):
+            continue
         top, left = min(merge.top - 1, LAST_ROW), min(merge.left - 1, MAX_COLUMNS)
         bottom, right = min(merge.bottom, LAST_ROW), min(merge.right, MAX_COLUMNS)
         count = (
@@ -892,3 +945,17 @@ def _check_merges(
                 merge.top,
                 merge.left,
             )
+            first_cells.add((merge.top, merge.left))
+            marks[top + 1, left + 1] += 1
+            marks[top + 1, right + 1] -= 1
+            marks[bottom + 1, left + 1] -= 1
+            marks[bottom + 1, right + 1] += 1
+    if not marks:
+        return frozenset()
+    covered: set[tuple[int, int]] = set()
+    depths = [0] * (MAX_COLUMNS + 1)
+    for row in range(1, LAST_ROW + 1):
+        steps = accumulate(marks.get((row, column), 0) for column in range(MAX_COLUMNS + 1))
+        depths = [above + here for above, here in zip(depths, steps, strict=True)]
+        covered.update((row, column) for column, depth in enumerate(depths) if depth)
+    return covered - (first_cells & filled)

@@ -105,6 +105,8 @@ class SalonSheet:
     photos: dict[str, str]
     # This layer's errors only, in sheet order; the reader's are not repeated.
     errors: tuple[WorkbookError, ...]
+    # Allowed, but worth a look; in the same order.
+    warnings: tuple[WorkbookError, ...] = ()
 
 
 # --- rules only this sheet has -----------------------------------------------------------
@@ -356,7 +358,11 @@ class _SalonSheetParser:
             name: str(self._values.pop(name)) for name in _PHOTO_FIELDS if name in self._values
         }
         errors = sorted(self._cells.errors, key=lambda error: error.row or 0)
-        return SalonSheet(self._values, photos, tuple(errors))
+        warning = self._cells.focus_without_photo(
+            self._row, "cover", "a cover photo", photos, self._values
+        )
+        warnings = () if warning is None else (warning,)
+        return SalonSheet(self._values, photos, tuple(errors), warnings)
 
     def _add_error(self, on: str, code: str, message: str) -> None:
         self._cells.add_error(self._row[on], code, message)
