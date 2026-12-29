@@ -85,6 +85,7 @@ How a request is tied to one salon:
 | [Double booking](excerpts/02-double-booking/) | Two clients cannot get the same time, even at the same moment |
 | [Refund on cancellation](excerpts/03-refund-on-cancellation/) | The refund decision is saved together with the cancellation |
 | [Assistant tools](excerpts/04-assistant-tools/) | The AI model has no way to ask for another salon's data |
+| [Idempotent webhooks](excerpts/05-idempotent-webhooks/) | Two copies of one payment event are applied once, even at the same moment |
 
 These are excerpts and do not run on their own. The code is copied from the project as it is; only comments and docstrings were shortened, and `# ...` marks the places where code is left out.
 
@@ -95,7 +96,7 @@ These are excerpts and do not run on their own. The code is copied from the proj
 - Tests and checks: pytest, Vitest, mypy, ruff, ESLint
 - Everything runs locally in Docker. The backend tests run on PostgreSQL, never on SQLite.
 
-Number of tests on 29 December 2026: 4662 in the backend and 1896 in the frontend.
+Number of tests on 29 December 2026: 4670 in the backend and 1896 in the frontend.
 
 ## How I work
 
